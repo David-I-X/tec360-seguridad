@@ -1,23 +1,20 @@
 /**
- * Learn more about light and dark modes:
- * https://docs.expo.dev/guides/color-schemes/
+ * Dual-polarity color hook backed by ThemeProvider (ORVA v4.5).
  */
 
-import { COLORS } from '@/constants/theme';
-import { useColorScheme } from '@/hooks/use-color-scheme';
+import { type ThemePalette } from '@/constants/theme';
+import { useAppTheme } from '@/lib/theme-context';
 
 export function useThemeColor(
   props: { light?: string; dark?: string },
-  colorName: keyof typeof COLORS
-) {
-  const colorScheme = useColorScheme();
-  const theme = colorScheme === 'dark' ? 'dark' : 'light';
-  const colorFromProps = props[theme];
+  colorName: keyof ThemePalette
+): string {
+  const { polarity, palette } = useAppTheme();
+  const colorFromProps = props[polarity];
 
   if (colorFromProps) {
     return colorFromProps;
-  } else {
-    // We only have one dark theme in COLORS for now.
-    return COLORS[colorName];
   }
+
+  return palette[colorName];
 }

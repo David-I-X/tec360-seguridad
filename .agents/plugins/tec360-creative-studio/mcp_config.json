@@ -16,8 +16,12 @@
                                                      "mcp",
                                                      "--automation-read-root",
                                                      "C:/Users/DAVID/Documents/tec360-seguridad/brand-workspace",
+                                                     "--automation-read-root",
+                                                     "C:/Users/DAVID/Documents/sas-vertical/brand-workspace",
                                                      "--automation-write-root",
-                                                     "C:/Users/DAVID/Documents/tec360-seguridad/brand-workspace/deliverables"
+                                                     "C:/Users/DAVID/Documents/tec360-seguridad/brand-workspace/deliverables",
+                                                     "--automation-write-root",
+                                                     "C:/Users/DAVID/Documents/sas-vertical/brand-workspace/deliverables"
                                                  ]
                                     },
                        "filmcraft":  {

@@ -25,6 +25,13 @@ COPY app/ ./app/
 COPY migrations/ ./migrations/
 COPY alembic.ini .
 
+# Create deterministic non-root runtime user (UID/GID 10001) and own app/upload directories
+RUN addgroup --system --gid 10001 appuser && adduser --system --uid 10001 --ingroup appuser appuser \
+    && mkdir -p /app/uploads/_private /opt/tec360-seguridad/uploads/_private/topups /opt/tec360-seguridad/uploads/_private/documents \
+    && chown -R appuser:appuser /app /opt/tec360-seguridad/uploads
+
+USER appuser
+
 # Expose port
 EXPOSE 8000
 
@@ -32,11 +39,10 @@ EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
     CMD python -c "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')" || exit 1
 
-# Run with gunicorn + uvicorn workers
+# Run with gunicorn + uvicorn workers (omit HTTP access logfile so WS query JWTs are not logged)
 CMD ["gunicorn", "app.main:app", \
     "--worker-class", "uvicorn.workers.UvicornWorker", \
     "--workers", "1", \
     "--bind", "0.0.0.0:8000", \
     "--timeout", "120", \
-    "--graceful-timeout", "30", \
-    "--access-logfile", "-"]
+    "--graceful-timeout", "30"]

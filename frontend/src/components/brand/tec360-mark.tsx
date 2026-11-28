@@ -2,18 +2,33 @@
 
 import React from "react"
 import { cn } from "@/lib/utils"
-import { Tec360Logo, type Tec360LogoSize } from "./tec360-logo"
+import {
+  OrvaLogo,
+  OrvaOrbitalSvg,
+  Tec360Logo,
+  Tec360OrbitalSvg,
+  type OrvaSubBrand,
+  type Tec360LogoSize,
+} from "./tec360-logo"
 
-export { Tec360Logo, type Tec360LogoProps, type Tec360LogoSize } from "./tec360-logo"
+export {
+  OrvaLogo,
+  OrvaOrbitalSvg,
+  Tec360Logo,
+  Tec360OrbitalSvg,
+  type OrvaSubBrand,
+  type Tec360LogoProps,
+  type Tec360LogoSize,
+  type Tec360LogoTone,
+} from "./tec360-logo"
 
 /**
- * Imagen oficial del logo squircle para nodos compactos de interfaz.
- * Reemplaza cualquier isotipo redibujado en SVG suelto.
+ * Isotipo monocromo compacto Orbital Radar para indicadores de telemetría y HUD.
  */
 export function Tec360Isotipo({
-  className = "w-9 h-9",
+  className = "w-8 h-8",
   alertMode = false,
-  title = "Tec360 Seguridad",
+  title = "ORVA",
 }: {
   className?: string
   alertMode?: boolean
@@ -21,26 +36,36 @@ export function Tec360Isotipo({
 }) {
   return (
     <div
+      role="img"
+      aria-label={title}
+      title={title}
       className={cn(
-        "relative shrink-0 overflow-hidden rounded-[22%] bg-[#070A12] border",
-        alertMode ? "border-[#FF2A55]/45" : "border-violet-400/25",
+        "relative shrink-0 flex items-center justify-center p-1 border",
+        alertMode
+          ? "border-[#D91E36] bg-[#16181D] text-[#D91E36]"
+          : "border-[#64748B] bg-[#16181D] text-[#E2E8F0]",
         className
       )}
     >
-      <img
-        src="/brand/tec360-logo.png"
-        alt={title}
-        decoding="async"
-        draggable={false}
-        className="w-full h-full object-contain block"
-      />
+      <Tec360OrbitalSvg size={20} className="w-full h-full" />
     </div>
   )
 }
 
+export function OrvaIsotipo({
+  className = "w-8 h-8",
+  alertMode = false,
+  title = "ORVA",
+}: {
+  className?: string
+  alertMode?: boolean
+  title?: string
+}) {
+  return <Tec360Isotipo className={className} alertMode={alertMode} title={title} />
+}
+
 /**
- * Wrapper de compatibilidad que redirige siempre al Lockup Oficial `Tec360Logo`
- * (imagen squircle oficial + "Tec360 Seguridad", sin subtítulos pegados).
+ * Wrapper de compatibilidad hacia el Lockup Oficial v4.5 `OrvaLogo` / `Tec360Logo`.
  */
 export function Tec360Mark({
   size = "md",
@@ -54,5 +79,5 @@ export function Tec360Mark({
   showIsotipo?: boolean
   adaptive?: boolean
 }) {
-  return <Tec360Logo size={size} className={className} adaptive={adaptive} />
+  return <OrvaLogo size={size} className={className} adaptive={adaptive} />
 }

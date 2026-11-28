@@ -1,34 +1,91 @@
 import React, { useEffect, useState } from 'react';
 import {
-  View, Text, StyleSheet, ScrollView, TouchableOpacity,
-  Image, Alert, ActivityIndicator,
+  ActivityIndicator,
+  Alert,
+  Image,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { type Href, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import * as ImageManipulator from 'expo-image-manipulator';
 import { useAuth } from '@/lib/auth-context';
-import { fetchWithAuth, API_URL } from '@/lib/api';
-import { COLORS, NEU, RADIUS } from '@/constants/theme';
-import { NeuIcon } from '@/components/neu';
+import { API_URL, fetchWithAuth } from '@/lib/api';
+import {
+  COLORS,
+  DOCK_CLEARANCE,
+  MONO_FONT,
+  NEU,
+  RADIUS,
+  SPACING,
+  TABULAR_NUMS,
+} from '@/constants/theme';
+import { type ThemePreference, useAppTheme } from '@/lib/theme-context';
+import { NeuButton, NeuFlatReadout, NeuIcon } from '@/components/neu';
 
 type IconName = keyof typeof Ionicons.glyphMap;
 
-const RANK_TIERS: Record<string, { label: string; next: string | null; target: number; color: string }> = {
-  bronze: { label: 'Bronce', next: 'Plata', target: 50, color: '#cd7f32' },
-  silver: { label: 'Plata', next: 'Oro', target: 150, color: '#94a3b8' },
-  gold:   { label: 'Oro', next: 'Élite', target: 300, color: '#eab308' },
-  elite:  { label: 'Élite', next: null, target: 300, color: '#8b5cf6' },
+interface TechServiceSummary {
+  status?: string;
+}
+
+interface TechProfileData {
+  rank?: string;
+  rank_points?: number;
+  average_rating?: number | null;
+}
+
+interface UploadFilePart {
+  uri: string;
+  name: string;
+  type: string;
+}
+
+const POLARITY_OPTIONS: readonly {
+  id: ThemePreference;
+  label: string;
+  icon: IconName;
+}[] = [
+  { id: 'system', label: 'Sistema', icon: 'phone-portrait-outline' },
+  { id: 'dark', label: 'Oscuro', icon: 'moon-outline' },
+  { id: 'light', label: 'Claro', icon: 'sunny-outline' },
+];
+
+const RANK_TIERS: Record<string, { label: string; next: string | null; target: number }> = {
+  bronze: { label: 'Bronce', next: 'Plata', target: 50 },
+  silver: { label: 'Plata', next: 'Oro', target: 150 },
+  gold: { label: 'Oro', next: 'Élite', target: 300 },
+  elite: { label: 'Élite', next: null, target: 300 },
 };
+
+const ESCUELA_ROUTE = '/(tech)/escuela' as unknown as Href;
+const TALLER_ROUTE = '/(tech)/taller' as unknown as Href;
+const WALLET_ROUTE: Href = '/(tech)/wallet';
+const EDIT_PROFILE_ROUTE: Href = '/(tech)/edit-profile';
+const QUOTATIONS_ROUTE: Href = '/(tech)/quotations';
+const SUPPORT_ROUTE: Href = '/(tech)/support';
+const PRIVACY_ROUTE: Href = '/(client)/privacy';
+const TERMS_ROUTE: Href = '/(client)/terms';
 
 export default function TechProfileScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { palette, polarity, preference, setPreference, isDark } = useAppTheme();
+  const accentFg = isDark ? palette.text : palette.primary;
+  const amberFg = isDark ? palette.amber : accentFg;
+  const raisedSurface = isDark ? NEU.raised : NEU.raisedLight;
+  const insetSurface = isDark ? NEU.inset : NEU.insetLight;
+  const accentBorder = isDark ? '#E2E8F0' : '#0B0B0D';
+
   const { user, refreshUser, logout } = useAuth();
   const [isUploading, setIsUploading] = useState(false);
   const [stats, setStats] = useState({ completed: 0, total: 0 });
-  const [techProfile, setTechProfile] = useState<any>(null);
+  const [techProfile, setTechProfile] = useState<TechProfileData | null>(null);
   const staticUrl = API_URL.replace(/\/api\/?$/, '');
 
   useEffect(() => {
@@ -38,18 +95,27 @@ export default function TechProfileScreen() {
           fetchWithAuth('/services?page_size=100'),
           fetchWithAuth('/technicians/me').catch(() => null),
         ]);
-        const data = await res.json();
-        const list = data.services || data.items || [];
-        setStats({
-          total: list.length,
-          completed: list.filter((s: any) => s.status === 'completed' || s.status === 'confirmed').length,
-        });
+        if (res.ok) {
+          const data = (await res.json()) as {
+            services?: TechServiceSummary[];
+            items?: TechServiceSummary[];
+          };
+          const list = data.services || data.items || [];
+          setStats({
+            total: list.length,
+            completed: list.filter(
+              (s) => s.status === 'completed' || s.status === 'confirmed'
+            ).length,
+          });
+        }
 
         if (techRes && techRes.ok) {
-          const tData = await techRes.json();
+          const tData = (await techRes.json()) as TechProfileData;
           setTechProfile(tData);
         }
-      } catch (e) { console.error(e); }
+      } catch (e) {
+        console.error(e);
+      }
     })();
   }, []);
 
@@ -70,13 +136,22 @@ export default function TechProfileScreen() {
         { compress: 0.8, format: ImageManipulator.SaveFormat.JPEG }
       );
 
+      const filePart: UploadFilePart = {
+        uri: compressed.uri,
+        name: 'avatar.jpg',
+        type: 'image/jpeg',
+      };
       const formData = new FormData();
-      formData.append('file', { uri: compressed.uri, name: 'avatar.jpg', type: 'image/jpeg' } as any);
+      formData.append('file', filePart as unknown as Blob);
 
-      await fetchWithAuth('/uploads/avatar', { method: 'POST', body: formData });
+      const res = await fetchWithAuth('/uploads/avatar', { method: 'POST', body: formData });
+      if (!res.ok) {
+        throw new Error('No se pudo actualizar la foto de perfil.');
+      }
       await refreshUser();
-    } catch (err: any) {
-      Alert.alert('Error', err.message);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'No se pudo actualizar el avatar.';
+      Alert.alert('Error', msg);
     } finally {
       setIsUploading(false);
     }
@@ -89,235 +164,480 @@ export default function TechProfileScreen() {
     ]);
   };
 
+  const handleDeleteAccount = () => {
+    Alert.alert(
+      'Eliminar cuenta',
+      'Esta acción borrará tus datos permanentemente y no se puede deshacer.',
+      [
+        { text: 'Cancelar', style: 'cancel' },
+        {
+          text: 'Eliminar',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              const res = await fetchWithAuth('/auth/me', { method: 'DELETE' });
+              if (!res.ok) {
+                throw new Error('No se pudo eliminar la cuenta');
+              }
+              Alert.alert('Cuenta eliminada', 'Tus datos han sido eliminados.');
+              logout();
+            } catch (e: unknown) {
+              const msg = e instanceof Error ? e.message : 'No se pudo eliminar la cuenta';
+              Alert.alert('Error', msg);
+            }
+          },
+        },
+      ]
+    );
+  };
+
   const renderMenuItem = (
     icon: IconName,
     title: string,
     onPress: () => void,
-    color: string = COLORS.textSecondary,
-    destructive: boolean = false,
+    destructive = false,
+    isLast = false
   ) => (
-    <TouchableOpacity
-      style={styles.menuItem}
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={title}
+      style={({ pressed }) => [
+        styles.menuItem,
+        {
+          borderBottomColor: palette.borderNeutral,
+          borderBottomWidth: isLast ? 0 : 1,
+          borderLeftWidth: destructive ? 3 : 0,
+          borderLeftColor: destructive ? COLORS.red : 'transparent',
+          backgroundColor: pressed ? palette.bgFlat : 'transparent',
+        },
+      ]}
       onPress={onPress}
-      activeOpacity={0.75}
     >
-      <NeuIcon name={icon} color={color} size={36} inset />
-      <Text style={[styles.menuText, destructive && { color: COLORS.red }]}>{title}</Text>
-      <Ionicons name="chevron-forward" size={18} color={COLORS.textMuted} />
-    </TouchableOpacity>
+      <NeuIcon
+        name={icon}
+        color={destructive ? COLORS.red : palette.text}
+        size={38}
+        inset
+        polarity={polarity}
+      />
+      <Text style={[styles.menuText, { color: palette.text }]}>{title}</Text>
+      <Ionicons name="chevron-forward" size={18} color={palette.textSecondary} />
+    </Pressable>
   );
+
+  const avgRatingValue = user?.average_rating ?? techProfile?.average_rating;
+  const formattedRating =
+    typeof avgRatingValue === 'number' && avgRatingValue > 0
+      ? avgRatingValue.toFixed(1)
+      : '—';
+
+  const currentRank = techProfile?.rank || 'bronze';
+  const rankConfig = RANK_TIERS[currentRank] || RANK_TIERS.bronze;
+  const currentPoints = techProfile?.rank_points || 0;
+  const rankTone =
+    currentRank === 'elite'
+      ? accentFg
+      : currentRank === 'silver'
+        ? palette.textSecondary
+        : amberFg;
 
   return (
     <ScrollView
-      style={styles.container}
-      contentContainerStyle={[styles.content, { paddingTop: insets.top + 16 }]}
+      style={[styles.container, { backgroundColor: palette.bg }]}
+      contentContainerStyle={[
+        styles.content,
+        { paddingTop: Math.max(insets.top, 16) + SPACING.sm, paddingBottom: DOCK_CLEARANCE },
+      ]}
       showsVerticalScrollIndicator={false}
     >
       {/* Header */}
       <View style={styles.header}>
-        <Text style={styles.headerTitle}>Mi Perfil</Text>
+        <Text style={[styles.headerTitle, { color: palette.text }]}>Mi Perfil</Text>
       </View>
 
-      {/* Profile Card */}
-      <View style={styles.avatarCard}>
-        <TouchableOpacity onPress={handleChangeAvatar} activeOpacity={0.8} style={styles.avatarWrap}>
+      {/* Profile Card (Flat reading 0px) */}
+      <NeuFlatReadout style={styles.avatarCard}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Cambiar foto de perfil"
+          accessibilityState={{ disabled: isUploading, busy: isUploading }}
+          disabled={isUploading}
+          onPress={handleChangeAvatar}
+          style={({ pressed }) => [
+            styles.avatarWrap,
+            {
+              backgroundColor: palette.bg,
+              borderColor: palette.borderNeutral,
+              opacity: pressed ? 0.85 : 1,
+            },
+          ]}
+        >
           {user?.avatar_url ? (
             <Image
-              source={{ uri: user.avatar_url.startsWith('http') ? user.avatar_url : `${staticUrl}${user.avatar_url}` }}
+              source={{
+                uri: user.avatar_url.startsWith('http')
+                  ? user.avatar_url
+                  : `${staticUrl}${user.avatar_url}`,
+              }}
               style={styles.avatar}
+              accessibilityLabel="Foto de perfil del técnico"
             />
           ) : (
-            <View style={[styles.avatar, styles.avatarFallback]}>
-              <Text style={styles.avatarText}>{user?.full_name?.[0] || 'T'}</Text>
+            <View style={[styles.avatar, styles.avatarFallback, { backgroundColor: COLORS.primary }]}>
+              <Text style={[styles.avatarText, { color: COLORS.onPrimary }]}>
+                {user?.full_name?.[0]?.toUpperCase() || 'T'}
+              </Text>
             </View>
           )}
-          <View style={styles.cameraIcon}>
+          <View
+            style={[
+              styles.cameraIcon,
+              { backgroundColor: COLORS.primary, borderColor: accentBorder },
+            ]}
+          >
             {isUploading ? (
               <ActivityIndicator size="small" color={COLORS.onPrimary} />
             ) : (
-              <Ionicons name="camera" size={13} color={COLORS.onPrimary} />
+              <Ionicons name="camera" size={12} color={COLORS.onPrimary} />
             )}
           </View>
-        </TouchableOpacity>
-        <Text style={styles.name} numberOfLines={1}>{user?.full_name || 'Técnico'}</Text>
-        <Text style={styles.phone}>{user?.phone || 'Sin teléfono'}</Text>
-        {user?.email && <Text style={styles.email} numberOfLines={1}>{user.email}</Text>}
-      </View>
+        </Pressable>
+        <Text style={[styles.name, { color: palette.text }]} numberOfLines={1}>
+          {user?.full_name || 'Técnico'}
+        </Text>
+        <Text style={[styles.phone, { color: palette.textSecondary }]}>
+          {user?.phone || 'Sin teléfono'}
+        </Text>
+        {user?.email ? (
+          <Text style={[styles.email, { color: palette.textSecondary }]} numberOfLines={1}>
+            {user.email}
+          </Text>
+        ) : null}
+      </NeuFlatReadout>
 
-      {/* Stats Panel */}
-      <View style={styles.statsPanel}>
+      {/* Stats Panel (Flat reading 0px) */}
+      <NeuFlatReadout style={styles.statsPanel}>
         <View style={styles.statCell}>
-          <Text style={styles.statNumber}>{stats.total}</Text>
-          <Text style={styles.statLabel}>Servicios</Text>
+          <Text style={[styles.statNumber, { color: palette.text }]}>{stats.total}</Text>
+          <Text style={[styles.statLabel, { color: palette.textSecondary }]}>SERVICIOS</Text>
         </View>
-        <View style={styles.statDivider} />
+        <View style={[styles.statDivider, { backgroundColor: palette.borderNeutral }]} />
         <View style={styles.statCell}>
-          <Text style={styles.statNumber}>{stats.completed}</Text>
-          <Text style={styles.statLabel}>Completados</Text>
+          <Text style={[styles.statNumber, { color: palette.text }]}>{stats.completed}</Text>
+          <Text style={[styles.statLabel, { color: palette.textSecondary }]}>COMPLETADOS</Text>
         </View>
-        <View style={styles.statDivider} />
+        <View style={[styles.statDivider, { backgroundColor: palette.borderNeutral }]} />
         <View style={styles.statCell}>
           <View style={styles.ratingRow}>
-            <Ionicons name="star" size={14} color={COLORS.yellow} />
-            <Text style={styles.statNumber}>{(user as any)?.average_rating?.toFixed(1) || '—'}</Text>
+            <Ionicons name="star" size={14} color={amberFg} />
+            <Text style={[styles.statNumber, { color: palette.text }]}>{formattedRating}</Text>
           </View>
-          <Text style={styles.statLabel}>Calificación</Text>
+          <Text style={[styles.statLabel, { color: palette.textSecondary }]}>CALIFICACIÓN</Text>
+        </View>
+      </NeuFlatReadout>
+
+      {/* Rank & Escuela ORVA Banner */}
+      {user?.role !== 'company_admin' && (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Rango ${rankConfig.label}, abrir Escuela ORVA`}
+          style={({ pressed }) => [
+            raisedSurface,
+            pressed && insetSurface,
+            pressed && styles.pressedScale,
+            styles.rankBanner,
+          ]}
+          onPress={() => router.push(ESCUELA_ROUTE)}
+        >
+          <View style={styles.rankBannerHeader}>
+            <NeuFlatReadout style={styles.rankBadge}>
+              <Ionicons name="trophy-outline" size={14} color={rankTone} />
+              <Text style={[styles.rankBadgeText, { color: palette.text }]}>
+                Rango {rankConfig.label}
+              </Text>
+            </NeuFlatReadout>
+            <Text style={[styles.rankPointsText, { color: palette.text }]}>
+              {currentPoints} pts
+            </Text>
+          </View>
+
+          {rankConfig.next ? (
+            <>
+              <View style={[styles.rankTrack, { backgroundColor: palette.sunken }]}>
+                <View
+                  style={[
+                    styles.rankFill,
+                    {
+                      width: `${Math.min(100, Math.max(8, (currentPoints / rankConfig.target) * 100))}%`,
+                      backgroundColor: rankTone,
+                    },
+                  ]}
+                />
+              </View>
+              <View style={styles.rankNextRow}>
+                <Text style={[styles.rankNextText, { color: palette.textSecondary }]}>
+                  Faltan {Math.max(0, rankConfig.target - currentPoints)} pts para {rankConfig.next}
+                </Text>
+                <Text style={[styles.rankActionText, { color: accentFg }]}>Escuela ORVA →</Text>
+              </View>
+            </>
+          ) : (
+            <View style={styles.rankMaxRow}>
+              <Ionicons name="ribbon-outline" size={14} color={amberFg} />
+              <Text style={[styles.rankMaxText, { color: palette.text }]}>
+                Máximo rango alcanzado en ORVA
+              </Text>
+            </View>
+          )}
+        </Pressable>
+      )}
+
+      {/* Polarity Switcher */}
+      <Text style={[styles.sectionTitle, { color: palette.textSecondary }]}>APARIENCIA ORVA</Text>
+      <View
+        style={[
+          styles.polarityCard,
+          raisedSurface,
+          { backgroundColor: palette.surface, borderColor: palette.borderNeutral },
+        ]}
+      >
+        <View
+          style={styles.polarityRow}
+          accessibilityRole="radiogroup"
+          accessibilityLabel="Seleccionar polaridad visual"
+        >
+          {POLARITY_OPTIONS.map((opt) => {
+            const active = preference === opt.id;
+            return (
+              <Pressable
+                key={opt.id}
+                onPress={() => setPreference(opt.id)}
+                accessibilityRole="radio"
+                accessibilityState={{ selected: active }}
+                accessibilityLabel={`Tema ${opt.label}`}
+                style={({ pressed }) => [
+                  styles.polarityBtn,
+                  {
+                    backgroundColor: active ? COLORS.primary : palette.bgFlat,
+                    borderColor: active ? accentBorder : palette.borderNeutral,
+                    opacity: pressed ? 0.88 : 1,
+                  },
+                ]}
+              >
+                <Ionicons
+                  name={opt.icon}
+                  size={15}
+                  color={active ? COLORS.onPrimary : palette.text}
+                />
+                <Text
+                  style={[
+                    styles.polarityLabel,
+                    { color: active ? COLORS.onPrimary : palette.text },
+                  ]}
+                >
+                  {opt.label}
+                </Text>
+              </Pressable>
+            );
+          })}
         </View>
       </View>
 
-      {/* Rank & Escuela Tec Motivation Banner */}
-      {user?.role !== 'company_admin' && (() => {
-        const currentRank = techProfile?.rank || 'bronze';
-        const rankConfig = RANK_TIERS[currentRank] || RANK_TIERS.bronze;
-        const currentPoints = techProfile?.rank_points || 0;
-
-        return (
-          <TouchableOpacity
-            style={styles.rankBanner}
-            activeOpacity={0.85}
-            onPress={() => router.push('/(tech)/escuela' as any)}
-          >
-            <View style={styles.rankBannerHeader}>
-              <View style={styles.rankBadge}>
-                <Ionicons name="trophy" size={14} color={rankConfig.color} />
-                <Text style={[styles.rankBadgeText, { color: rankConfig.color }]}>
-                  Rango {rankConfig.label}
-                </Text>
-              </View>
-              <Text style={styles.rankPointsText}>{currentPoints} pts</Text>
-            </View>
-
-            {rankConfig.next ? (
-              <>
-                <View style={styles.rankTrack}>
-                  <View
-                    style={[
-                      styles.rankFill,
-                      {
-                        width: `${Math.min(100, Math.max(8, (currentPoints / rankConfig.target) * 100))}%`,
-                        backgroundColor: rankConfig.color,
-                      },
-                    ]}
-                  />
-                </View>
-                <View style={styles.rankNextRow}>
-                  <Text style={styles.rankNextText}>
-                    Faltan {Math.max(0, rankConfig.target - currentPoints)} pts para {rankConfig.next}
-                  </Text>
-                  <Text style={styles.rankActionText}>Escuela Tec →</Text>
-                </View>
-              </>
-            ) : (
-              <Text style={styles.rankMaxText}>👑 ¡Máximo rango alcanzado en Tec360!</Text>
-            )}
-          </TouchableOpacity>
-        );
-      })()}
-
       {/* Menu Items */}
-      <Text style={styles.sectionTitle}>{user?.role === 'company_admin' ? 'GESTIÓN DE TALLER Y SUBCUENTAS' : 'GESTIÓN'}</Text>
-      <View style={styles.menuSection}>
-        {user?.role === 'company_admin' && renderMenuItem('business-outline', 'Consola de Mi Taller', () => router.push('/(tech)/taller' as any), '#00F0FF')}
-        {user?.role === 'company_admin' && renderMenuItem('people-outline', 'Subcuentas y Cupos', () => router.push({ pathname: '/(tech)/taller', params: { tab: 'team' } } as any), '#00F0FF')}
-        {user?.role === 'company_admin' && renderMenuItem('flash-outline', 'Despacho de Servicios', () => router.push({ pathname: '/(tech)/taller', params: { tab: 'dispatch' } } as any), COLORS.primaryLight)}
-        {user?.role === 'company_admin' && renderMenuItem('wallet-outline', 'Billetera Corporativa ($200.000)', () => router.push({ pathname: '/(tech)/taller', params: { tab: 'wallet' } } as any), COLORS.green)}
-        {user?.role !== 'company_admin' && user?.organization?.name && renderMenuItem('business-outline', `Taller: ${user.organization.name} (Cupo)`, () => router.push('/(tech)/wallet' as any), '#00F0FF')}
-        {renderMenuItem('school-outline', 'Escuela Tec', () => router.push('/(tech)/escuela' as any), COLORS.primaryLight)}
-        {renderMenuItem('person-outline', 'Editar perfil', () => router.push('/(tech)/edit-profile' as any))}
-        {renderMenuItem('pricetags-outline', 'Mis cotizaciones', () => router.push('/(tech)/quotations' as any))}
-        {renderMenuItem('help-circle-outline', 'Soporte técnico', () => router.push('/(tech)/support' as any))}
+      <Text style={[styles.sectionTitle, { color: palette.textSecondary }]}>
+        {user?.role === 'company_admin' ? 'GESTIÓN DE TALLER Y SUBCUENTAS' : 'GESTIÓN'}
+      </Text>
+      <View
+        style={[
+          styles.menuSection,
+          raisedSurface,
+          { backgroundColor: palette.surface, borderColor: palette.borderNeutral },
+        ]}
+      >
+        {user?.role === 'company_admin' &&
+          renderMenuItem('business-outline', 'Consola de Mi Taller', () =>
+            router.push(TALLER_ROUTE)
+          )}
+        {user?.role === 'company_admin' &&
+          renderMenuItem('people-outline', 'Subcuentas y Cupos', () =>
+            router.push({ pathname: '/(tech)/taller', params: { tab: 'team' } } as unknown as Href)
+          )}
+        {user?.role === 'company_admin' &&
+          renderMenuItem('flash-outline', 'Despacho de Servicios', () =>
+            router.push({
+              pathname: '/(tech)/taller',
+              params: { tab: 'dispatch' },
+            } as unknown as Href)
+          )}
+        {user?.role === 'company_admin' &&
+          renderMenuItem('wallet-outline', 'Billetera Corporativa ($200.000)', () =>
+            router.push({
+              pathname: '/(tech)/taller',
+              params: { tab: 'wallet' },
+            } as unknown as Href)
+          )}
+        {user?.role !== 'company_admin' &&
+          user?.organization?.name &&
+          renderMenuItem('business-outline', `Taller: ${user.organization.name} (Cupo)`, () =>
+            router.push(WALLET_ROUTE)
+          )}
+        {renderMenuItem('school-outline', 'Escuela ORVA', () => router.push(ESCUELA_ROUTE))}
+        {renderMenuItem('person-outline', 'Editar perfil', () => router.push(EDIT_PROFILE_ROUTE))}
+        {renderMenuItem('pricetags-outline', 'Mis cotizaciones', () =>
+          router.push(QUOTATIONS_ROUTE)
+        )}
+        {renderMenuItem(
+          'help-circle-outline',
+          'Soporte técnico',
+          () => router.push(SUPPORT_ROUTE),
+          false,
+          true
+        )}
       </View>
 
-      <Text style={styles.sectionTitle}>LEGAL Y CUENTA</Text>
-      <View style={styles.menuSection}>
-        {renderMenuItem('shield-checkmark-outline', 'Privacidad', () => router.push('/(client)/privacy' as any))}
-        {renderMenuItem('document-text-outline', 'Términos y condiciones', () => router.push('/(client)/terms' as any))}
-        {renderMenuItem('trash-outline', 'Eliminar cuenta', () => {
-          Alert.alert(
-            'Eliminar cuenta',
-            'Esta acción borrará tus datos permanentemente y no se puede deshacer.',
-            [
-              { text: 'Cancelar', style: 'cancel' },
-              {
-                text: 'Eliminar',
-                style: 'destructive',
-                onPress: async () => {
-                  try {
-                    await fetchWithAuth('/auth/me', { method: 'DELETE' });
-                    Alert.alert('Cuenta eliminada', 'Tus datos han sido eliminados.');
-                    logout();
-                  } catch (e: any) {
-                    Alert.alert('Error', e.message || 'No se pudo eliminar la cuenta');
-                  }
-                },
-              },
-            ],
-          );
-        }, COLORS.red, true)}
+      <Text style={[styles.sectionTitle, { color: palette.textSecondary }]}>LEGAL Y CUENTA</Text>
+      <View
+        style={[
+          styles.menuSection,
+          raisedSurface,
+          { backgroundColor: palette.surface, borderColor: palette.borderNeutral },
+        ]}
+      >
+        {renderMenuItem('shield-checkmark-outline', 'Privacidad', () =>
+          router.push(PRIVACY_ROUTE)
+        )}
+        {renderMenuItem('document-text-outline', 'Términos y condiciones', () =>
+          router.push(TERMS_ROUTE)
+        )}
+        {renderMenuItem('trash-outline', 'Eliminar cuenta', handleDeleteAccount, true, true)}
       </View>
 
       {/* Logout */}
-      <TouchableOpacity style={styles.logoutButton} onPress={handleLogout} activeOpacity={0.8}>
-        <Ionicons name="log-out-outline" size={18} color={COLORS.red} />
-        <Text style={styles.logoutText}>Cerrar sesión</Text>
-      </TouchableOpacity>
+      <View style={styles.logoutWrap}>
+        <NeuButton
+          label="CERRAR SESIÓN"
+          icon="log-out-outline"
+          tone="danger"
+          onPress={handleLogout}
+        />
+      </View>
 
-      <Text style={styles.version}>Tec360 Seguridad · v1.0.0</Text>
+      <Text style={[styles.version, { color: palette.textSecondary }]}>ORVA · v1.0.0</Text>
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: COLORS.bg },
-  content: { paddingBottom: 110, paddingHorizontal: 20 },
-  header: { marginBottom: 18 },
-  headerTitle: { color: COLORS.text, fontSize: 26, fontWeight: '800', letterSpacing: -0.5 },
-
+  container: {
+    flex: 1,
+  },
+  content: {
+    paddingHorizontal: 20,
+  },
+  header: {
+    marginBottom: 16,
+  },
+  headerTitle: {
+    fontSize: 26,
+    fontWeight: '800',
+    letterSpacing: -0.5,
+  },
   avatarCard: {
-    ...NEU.raised,
     alignItems: 'center',
-    borderRadius: RADIUS.xl,
-    paddingVertical: 22,
+    paddingVertical: 20,
     paddingHorizontal: 16,
-    marginBottom: 20,
+    marginBottom: 14,
   },
-  avatarWrap: { ...NEU.raisedSm, width: 88, height: 88, borderRadius: 44, padding: 4, marginBottom: 12 },
-  avatar: { width: 80, height: 80, borderRadius: 40, overflow: 'hidden' },
-  avatarFallback: { backgroundColor: COLORS.primaryDark, alignItems: 'center', justifyContent: 'center' },
-  avatarText: { color: COLORS.onPrimary, fontSize: 28, fontWeight: '800' },
+  avatarWrap: {
+    width: 88,
+    height: 88,
+    borderRadius: 44,
+    padding: 3,
+    borderWidth: 1,
+    marginBottom: 12,
+  },
+  avatar: {
+    width: 80,
+    height: 80,
+    borderRadius: 40,
+    overflow: 'hidden',
+  },
+  avatarFallback: {
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  avatarText: {
+    fontSize: 28,
+    fontWeight: '800',
+  },
   cameraIcon: {
-    position: 'absolute', bottom: 0, right: 0,
-    width: 26, height: 26, borderRadius: 13,
-    backgroundColor: COLORS.primaryDark,
-    justifyContent: 'center', alignItems: 'center',
-    borderWidth: 2, borderColor: COLORS.surface,
+    position: 'absolute',
+    bottom: 0,
+    right: 0,
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderWidth: 2,
   },
-  name: { color: COLORS.text, fontSize: 20, fontWeight: '800' },
-  phone: { color: COLORS.textSecondary, fontSize: 13, marginTop: 3 },
-  email: { color: COLORS.textMuted, fontSize: 12, marginTop: 2 },
-
+  name: {
+    fontSize: 20,
+    fontWeight: '800',
+  },
+  phone: {
+    fontFamily: MONO_FONT,
+    ...TABULAR_NUMS,
+    fontSize: 13,
+    marginTop: 4,
+  },
+  email: {
+    fontSize: 12,
+    marginTop: 2,
+  },
   statsPanel: {
-    ...NEU.inset,
     flexDirection: 'row',
     alignItems: 'center',
-    borderRadius: RADIUS.xl,
-    paddingVertical: 18,
+    paddingVertical: 16,
     marginBottom: 20,
   },
-  statCell: { flex: 1, alignItems: 'center', gap: 4, paddingHorizontal: 6 },
-  statDivider: { width: 1, alignSelf: 'stretch', backgroundColor: COLORS.border },
-  ratingRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  statNumber: { color: COLORS.text, fontSize: 22, fontWeight: '800', fontVariant: ['tabular-nums'] },
-  statLabel: { color: COLORS.textSecondary, fontSize: 12 },
-
+  statCell: {
+    flex: 1,
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 6,
+  },
+  statDivider: {
+    width: 1,
+    alignSelf: 'stretch',
+  },
+  ratingRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  statNumber: {
+    fontFamily: MONO_FONT,
+    ...TABULAR_NUMS,
+    fontSize: 21,
+    fontWeight: '800',
+  },
+  statLabel: {
+    fontFamily: MONO_FONT,
+    ...TABULAR_NUMS,
+    fontSize: 10,
+    fontWeight: '700',
+    letterSpacing: 1,
+  },
   rankBanner: {
-    ...NEU.raised,
-    borderRadius: RADIUS.xl,
+    borderRadius: RADIUS.md,
     padding: 16,
+    minHeight: 72,
     marginBottom: 22,
-    borderWidth: 1,
-    borderColor: 'rgba(234,179,8,0.22)',
     gap: 10,
+  },
+  pressedScale: {
+    transform: [{ scale: 0.985 }],
   },
   rankBannerHeader: {
     flexDirection: 'row',
@@ -328,30 +648,27 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: 'rgba(234,179,8,0.12)',
     paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
+    paddingVertical: 4,
   },
   rankBadgeText: {
     fontSize: 12,
     fontWeight: '800',
   },
   rankPointsText: {
-    color: COLORS.text,
+    fontFamily: MONO_FONT,
+    ...TABULAR_NUMS,
     fontSize: 13,
     fontWeight: '800',
-    fontVariant: ['tabular-nums'],
   },
   rankTrack: {
     height: 6,
-    backgroundColor: COLORS.sunken,
-    borderRadius: 3,
+    borderRadius: RADIUS.none,
     overflow: 'hidden',
   },
   rankFill: {
     height: '100%',
-    borderRadius: 3,
+    borderRadius: RADIUS.none,
   },
   rankNextRow: {
     flexDirection: 'row',
@@ -359,33 +676,60 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   rankNextText: {
-    color: COLORS.textMuted,
+    fontFamily: MONO_FONT,
+    ...TABULAR_NUMS,
     fontSize: 11,
   },
   rankActionText: {
-    color: COLORS.primaryLight,
     fontSize: 11,
     fontWeight: '700',
   },
+  rankMaxRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+  },
   rankMaxText: {
-    color: COLORS.primaryLight,
     fontSize: 12,
     fontWeight: '700',
-    textAlign: 'center',
   },
-
   sectionTitle: {
-    color: COLORS.textMuted,
+    fontFamily: MONO_FONT,
+    ...TABULAR_NUMS,
     fontSize: 11,
     fontWeight: '800',
     letterSpacing: 1.2,
     marginBottom: 8,
-    marginTop: 6,
+    marginTop: 4,
     paddingHorizontal: 4,
   },
+  polarityCard: {
+    borderRadius: RADIUS.md,
+    padding: 10,
+    marginBottom: 20,
+  },
+  polarityRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  polarityBtn: {
+    flex: 1,
+    minHeight: 44,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    borderRadius: RADIUS.control,
+    borderWidth: 1,
+    paddingHorizontal: 8,
+  },
+  polarityLabel: {
+    fontSize: 12,
+    fontWeight: '700',
+  },
   menuSection: {
-    ...NEU.raised,
-    borderRadius: RADIUS.xl,
+    borderRadius: RADIUS.md,
     overflow: 'hidden',
     marginBottom: 20,
   },
@@ -393,24 +737,23 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    borderBottomWidth: 1,
-    borderBottomColor: COLORS.border,
+    minHeight: 54,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
   },
-  menuText: { flex: 1, color: COLORS.text, fontSize: 15, fontWeight: '600' },
-
-  logoutButton: {
-    ...NEU.raisedSm,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    paddingVertical: 14,
-    borderRadius: RADIUS.lg,
-    backgroundColor: COLORS.surface,
+  menuText: {
+    flex: 1,
+    fontSize: 15,
+    fontWeight: '600',
+  },
+  logoutWrap: {
     marginTop: 4,
   },
-  logoutText: { color: COLORS.red, fontSize: 15, fontWeight: '700' },
-  version: { textAlign: 'center', color: COLORS.textMuted, fontSize: 11, marginTop: 20 },
+  version: {
+    fontFamily: MONO_FONT,
+    ...TABULAR_NUMS,
+    textAlign: 'center',
+    fontSize: 11,
+    marginTop: 20,
+  },
 });

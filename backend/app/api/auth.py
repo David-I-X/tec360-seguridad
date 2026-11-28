@@ -2,6 +2,7 @@ import logging
 import random
 import re
 from datetime import datetime, timedelta
+from uuid import UUID
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
 from pydantic import BaseModel
@@ -114,6 +115,11 @@ async def request_otp(data: OTPRequest, request: Request):
             "phone": phone_norm, 
             "expires_in_minutes": OTP_EXPIRY_MINUTES
         }
+    elif settings.ENVIRONMENT == "production":
+        raise HTTPException(
+            status_code=503,
+            detail="Autenticación por SMS OTP deshabilitada en producción. Usa Firebase Phone Auth.",
+        )
     else:
         # Dev/free mode: fixed code, no SMS sent
         expires = datetime.utcnow() + timedelta(minutes=OTP_EXPIRY_MINUTES)
@@ -131,6 +137,12 @@ async def request_otp(data: OTPRequest, request: Request):
 @router.post("/verify-otp")
 @limiter.limit("5/minute")
 async def verify_otp(data: OTPVerify, request: Request, session: Session = Depends(get_session)):
+    if not settings.SMS_ENABLED and settings.ENVIRONMENT == "production":
+        raise HTTPException(
+            status_code=503,
+            detail="Autenticación por SMS OTP deshabilitada en producción.",
+        )
+
     phone_norm = normalize_phone(data.phone)
     # Check OTP from store
     stored = _otp_store.get(phone_norm)
@@ -172,6 +184,8 @@ async def verify_otp(data: OTPVerify, request: Request, session: Session = Depen
         session.add(user)
         session.commit()
         session.refresh(user)
+    elif not user.is_active:
+        raise HTTPException(status_code=403, detail="Cuenta desactivada")
 
     # Generate Tokens
     access_token = create_access_token(
@@ -248,6 +262,8 @@ async def firebase_verify(
         session.add(user)
         session.commit()
         session.refresh(user)
+    elif not user.is_active:
+        raise HTTPException(status_code=403, detail="Cuenta desactivada")
 
     # Generar tokens de sesión de Tec360
     access_token = create_access_token(
@@ -286,7 +302,7 @@ async def complete_onboarding(
     session: Session = Depends(get_session)
 ):
     user_id = current_user_data["id"]
-    user = session.get(User, user_id)
+    user = session.get(User, UUID(str(user_id)))
     
     if not user:
         raise HTTPException(status_code=404, detail="Usuario no encontrado")
@@ -328,9 +344,8 @@ async def complete_onboarding(
         }
     elif user.role == "technician":
         from app.models.technician import Technician
-        from app.models.organization import Organization, OrganizationMember, OrgMemberStatus, OrgRole
+        from app.models.organization import Organization, OrganizationMember, OrgMemberStatus
         from app.models.credit import TechnicianCredit
-        from uuid import UUID
 
         existing_tech = session.exec(select(Technician).where(Technician.user_id == user.id)).first()
         if not existing_tech:
@@ -346,7 +361,7 @@ async def complete_onboarding(
             session.commit()
             is_new_technician = True
 
-        # Si el técnico seleccionó vincularse a una Organización/Taller existente en el onboarding
+        # Vincularse a una Organización/Taller existente requiere invitación previa del taller
         if data.organization_id and data.organization_id.strip():
             try:
                 org_uuid = UUID(data.organization_id.strip())
@@ -354,49 +369,64 @@ async def complete_onboarding(
             except Exception:
                 org = None
 
-            if org and org.is_active:
-                existing_mem = session.exec(
+            if not org or not org.is_active:
+                raise HTTPException(status_code=404, detail="Taller no encontrado o inactivo")
+
+            existing_mem = session.exec(
+                select(OrganizationMember).where(
+                    OrganizationMember.user_id == user.id,
+                    OrganizationMember.status == OrgMemberStatus.active.value,
+                )
+            ).first()
+            if existing_mem and existing_mem.organization_id != org.id:
+                raise HTTPException(
+                    status_code=409,
+                    detail="Ya perteneces activamente a otro taller",
+                )
+
+            if not existing_mem:
+                user_phone_norm = normalize_phone(user.phone) if user.phone else ""
+                invited_mem = session.exec(
                     select(OrganizationMember).where(
-                        OrganizationMember.user_id == user.id,
-                        OrganizationMember.status == OrgMemberStatus.active.value,
+                        OrganizationMember.organization_id == org.id,
+                        OrganizationMember.status == OrgMemberStatus.invited.value,
+                        (OrganizationMember.user_id == user.id)
+                        | (OrganizationMember.invited_phone == user.phone)
+                        | (OrganizationMember.invited_phone == user_phone_norm),
                     )
                 ).first()
-                if not existing_mem:
-                    mem = OrganizationMember(
-                        organization_id=org.id,
-                        user_id=user.id,
-                        org_role=OrgRole.technician.value,
-                        status=OrgMemberStatus.active.value,
-                        credit_quota=None,
-                        quota_used=0.0,
-                        invited_phone=user.phone,
+                if not invited_mem:
+                    raise HTTPException(
+                        status_code=403,
+                        detail="Se requiere una invitación previa del taller para vincularte.",
                     )
-                    session.add(mem)
+                invited_mem.user_id = user.id
+                invited_mem.status = OrgMemberStatus.active.value
+                invited_mem.updated_at = datetime.utcnow()
+                session.add(invited_mem)
 
-                # Asegurar que no reciba bono individual duplicado (usa billetera corporativa del taller)
-                tech_credit = session.exec(
-                    select(TechnicianCredit).where(TechnicianCredit.technician_id == user.id)
-                ).first()
-                if not tech_credit:
-                    tech_credit = TechnicianCredit(
-                        technician_id=user.id,
-                        balance=0.0,
-                        total_recharged=0.0,
-                        total_consumed=0.0,
-                        welcome_bonus_granted=True,
-                    )
-                    session.add(tech_credit)
+            # Asegurar que no reciba bono individual duplicado (usa billetera corporativa del taller)
+            tech_credit = session.exec(
+                select(TechnicianCredit).where(TechnicianCredit.technician_id == user.id)
+            ).first()
+            if not tech_credit:
+                tech_credit = TechnicianCredit(
+                    technician_id=user.id,
+                    balance=0.0,
+                    total_recharged=0.0,
+                    total_consumed=0.0,
+                    welcome_bonus_granted=True,
+                )
+                session.add(tech_credit)
 
-                session.commit()
-                organization_summary = {
-                    "id": str(org.id),
-                    "name": org.name,
-                    "nit": org.nit,
-                    "city": org.city,
-                    "dispatch_mode": org.dispatch_mode,
-                    "wallet_balance": org.wallet_balance,
-                    "welcome_bonus_granted": org.welcome_bonus_granted,
-                }
+            session.commit()
+            organization_summary = {
+                "id": str(org.id),
+                "name": org.name,
+                "nit": org.nit,
+                "city": org.city,
+                "dispatch_mode": org.dispatch_mode,
+            }
 
     # Background task for CRM sync
     async def sync_and_save(uid: str):
@@ -459,7 +489,10 @@ async def refresh_tokens(
         raise HTTPException(status_code=401, detail="Token no es de tipo refresh")
     
     user_id = payload.get("sub")
-    user = session.get(User, user_id)
+    try:
+        user = session.get(User, UUID(str(user_id)))
+    except (ValueError, TypeError):
+        user = None
     if not user or not user.is_active:
         raise HTTPException(status_code=401, detail="Usuario no encontrado o inactivo")
     
@@ -486,10 +519,22 @@ async def get_me(
     session: Session = Depends(get_session)
 ):
     user_id = current_user_data["id"]
-    user = session.get(User, user_id)
+    user = session.get(User, UUID(str(user_id)))
+    if not user or not user.is_active:
+        raise HTTPException(status_code=401, detail="Usuario no encontrado o inactivo")
     return {
-        "success": True, 
-        "user": user
+        "success": True,
+        "user": {
+            "id": str(user.id),
+            "email": user.email,
+            "phone": user.phone,
+            "role": user.role,
+            "full_name": user.full_name,
+            "avatar_url": user.avatar_url,
+            "city": getattr(user, "city", None),
+            "is_active": user.is_active,
+            "onboarding_completed": bool(user.full_name),
+        },
     }
 
 
@@ -503,14 +548,14 @@ async def delete_my_account(
     Complies with Google Play Store Data Safety Account Deletion requirement.
     """
     user_id = current_user_data["id"]
-    user = session.get(User, user_id)
+    user = session.get(User, UUID(str(user_id)))
     if not user:
         raise HTTPException(status_code=404, detail="Usuario no encontrado")
 
     user.is_active = False
     user.full_name = "Usuario Eliminado"
     user.email = f"deleted_{user.id}@tec360.internal"
-    user.phone = "+570000000000"
+    user.phone = f"deleted_{user.id}"
     user.avatar_url = None
     session.add(user)
     session.commit()

@@ -1,10 +1,11 @@
 "use client"
 
 import { useState } from "react"
-import { motion } from "framer-motion"
-import { Flame, MapPin, TrendingUp, ChevronDown, ChevronUp, AlertCircle } from "lucide-react"
+import { motion, useReducedMotion } from "framer-motion"
+import { Flame, MapPin, ChevronDown, ChevronUp } from "lucide-react"
 import { DemandHotspot } from "@/lib/api"
-import { Button } from "@/components/ui/button"
+import { Button, StatusLed } from "@/components/ui/button"
+import { Badge } from "@/components/ui/badge"
 
 interface DemandHotspotsWidgetProps {
   hotspots: DemandHotspot[]
@@ -12,6 +13,7 @@ interface DemandHotspotsWidgetProps {
 
 export function DemandHotspotsWidget({ hotspots }: DemandHotspotsWidgetProps) {
   const [isExpanded, setIsExpanded] = useState(false)
+  const shouldReduceMotion = useReducedMotion()
 
   if (!hotspots || hotspots.length === 0) {
     return null
@@ -20,24 +22,25 @@ export function DemandHotspotsWidget({ hotspots }: DemandHotspotsWidgetProps) {
   const displayedHotspots = isExpanded ? hotspots : hotspots.slice(0, 3)
 
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 10 }}
+    <motion.section
+      aria-label="Zonas de alta demanda en el Valle de Aburrá"
+      initial={shouldReduceMotion ? false : { opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
-      className="rounded-2xl border border-amber-500/30 bg-slate-950/70 backdrop-blur-md p-4 overflow-hidden"
+      transition={shouldReduceMotion ? { duration: 0 } : undefined}
+      className="rounded-none bg-[#FFFFFF] dark:bg-[#16181D] border border-[#64748B] border-l-[3px] border-l-[#E9A100] dark:border-l-[3px] dark:border-l-[#E9A100] p-4 sm:p-5 overflow-hidden space-y-4"
     >
-      <div className="flex items-center justify-between mb-3">
-        <div className="flex items-center gap-2">
-          <div className="p-1.5 rounded-lg bg-amber-500/20 border border-amber-500/40 text-amber-400">
-            <Flame className="h-4 w-4" />
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex items-start sm:items-center gap-3">
+          <div className="p-2 rounded-none bg-[#E8ECF4] dark:bg-[#121317] border border-[#64748B] border-l-[3px] border-l-[#E9A100] dark:border-l-[3px] dark:border-l-[#E9A100] text-[#0B0B0D] dark:text-[#E2E8F0] shrink-0">
+            <Flame className="h-4 w-4" aria-hidden="true" />
           </div>
           <div>
-            <h3 className="text-sm font-bold text-white flex items-center gap-2">
-              Zonas de Alta Demanda · Valle de Aburrá
-              <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30 font-bold">
-                EN VIVO
-              </span>
-            </h3>
-            <p className="text-[11px] text-slate-400">
+            <h2 className="font-display text-sm font-bold text-[#0B0B0D] dark:text-[#E2E8F0] flex flex-wrap items-center gap-2">
+              <StatusLed tone="amber" polarity="light" className="h-3.5 w-[4px] dark:border-[#E2E8F0]" />
+              <span>Zonas de Alta Demanda · Valle de Aburrá</span>
+              <Badge variant="amber">EN VIVO</Badge>
+            </h2>
+            <p className="text-[11px] font-mono text-[#334155] dark:text-[#CBD5E1] mt-0.5">
               Posiciónate cerca de estos sectores para recibir ofertas prioritarias inmediatas
             </p>
           </div>
@@ -45,18 +48,22 @@ export function DemandHotspotsWidget({ hotspots }: DemandHotspotsWidgetProps) {
 
         {hotspots.length > 3 && (
           <Button
-            variant="ghost"
+            type="button"
+            variant="outline"
             size="sm"
+            aria-expanded={isExpanded}
             onClick={() => setIsExpanded(!isExpanded)}
-            className="text-xs font-mono text-amber-400 hover:text-amber-300 hover:bg-amber-950/30 gap-1 h-7 px-2"
+            className="self-start sm:self-auto rounded-none text-xs font-mono"
           >
             {isExpanded ? (
               <>
-                Menos <ChevronUp className="h-3.5 w-3.5" />
+                <span>Menos</span>
+                <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
               </>
             ) : (
               <>
-                Ver todas ({hotspots.length}) <ChevronDown className="h-3.5 w-3.5" />
+                <span>Ver todas ({hotspots.length})</span>
+                <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
               </>
             )}
           </Button>
@@ -68,35 +75,32 @@ export function DemandHotspotsWidget({ hotspots }: DemandHotspotsWidgetProps) {
           const isHigh = spot.urgency_level === "high"
           return (
             <div
-              key={idx}
-              className={`p-3 rounded-xl border transition-all ${
+              key={`${spot.zone_name}-${idx}`}
+              className={`p-3 rounded-none bg-[#E8ECF4] dark:bg-[#121317] border border-[#64748B] border-l-[3px] ${
                 isHigh
-                  ? "bg-rose-950/20 border-rose-500/30 hover:border-rose-500/50"
-                  : "bg-slate-900/40 border-amber-500/20 hover:border-amber-500/40"
+                  ? "border-l-[#D91E36] dark:border-l-[3px] dark:border-l-[#D91E36]"
+                  : "border-l-[#E9A100] dark:border-l-[3px] dark:border-l-[#E9A100]"
               }`}
             >
               <div className="flex items-start justify-between gap-2">
-                <span className="text-xs font-bold text-white flex items-center gap-1.5 truncate">
-                  <MapPin className={`h-3.5 w-3.5 shrink-0 ${isHigh ? "text-rose-400" : "text-amber-400"}`} />
-                  {spot.zone_name}
+                <span className="text-xs font-display font-bold text-[#0B0B0D] dark:text-[#E2E8F0] flex items-center gap-1.5 min-w-0">
+                  <MapPin className="h-3.5 w-3.5 shrink-0 text-[#0B0B0D] dark:text-[#E2E8F0]" aria-hidden="true" />
+                  <span className="truncate">{spot.zone_name}</span>
                 </span>
-                <span
-                  className={`text-[10px] font-mono px-1.5 py-0.5 rounded border shrink-0 font-bold ${
-                    isHigh
-                      ? "bg-rose-950/70 text-rose-300 border-rose-500/40"
-                      : "bg-amber-950/70 text-amber-300 border-amber-500/40"
-                  }`}
+                <Badge
+                  variant={isHigh ? "destructive" : "amber"}
+                  className="shrink-0 tabular-telemetry"
                 >
                   {spot.active_requests_count} en cola
-                </span>
+                </Badge>
               </div>
-              <p className="text-[11px] text-slate-400 mt-1.5 leading-snug">
+              <p className="text-[11px] font-mono text-[#334155] dark:text-[#CBD5E1] mt-2 leading-snug">
                 {spot.recommendation}
               </p>
             </div>
           )
         })}
       </div>
-    </motion.div>
+    </motion.section>
   )
 }

@@ -91,5 +91,23 @@ class SMSService:
             return False
 
 
+    async def send_custom_sms(self, phone: str, message_body: str) -> bool:
+        """Send an arbitrary transactional SMS message via Twilio."""
+        if not settings.TWILIO_ACCOUNT_SID or not settings.TWILIO_AUTH_TOKEN or not settings.TWILIO_PHONE_NUMBER:
+            logger.info(f"[SMS DEV MODE] To={phone} | Body={message_body}")
+            return False
+        try:
+            message = self.client.messages.create(
+                body=message_body,
+                from_=self.from_number,
+                to=phone,
+            )
+            logger.info(f"Custom SMS sent successfully to {phone}. SID: {message.sid}")
+            return True
+        except Exception as e:
+            logger.error(f"Error sending custom SMS to {phone}: {e}")
+            return False
+
+
 # Singleton instance
 sms_service = SMSService()

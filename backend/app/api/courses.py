@@ -635,6 +635,12 @@ async def enroll_course(
             "progress_pct": existing.progress_pct,
         }
 
+    if course.is_paid and current_user.get("role") != "admin":
+        raise HTTPException(
+            status_code=status.HTTP_402_PAYMENT_REQUIRED,
+            detail="Este curso es de pago y requiere compra verificada o habilitación administrativa.",
+        )
+
     enrollment = Enrollment(
         user_id=u_id,
         course_id=course.id,
@@ -680,8 +686,13 @@ async def mark_lesson_complete(
         select(Enrollment).where(Enrollment.user_id == u_id, Enrollment.course_id == course.id)
     ).first()
 
-    # If not enrolled yet, auto-enroll
+    # Auto-inscripción solo permitida en cursos gratuitos o para administradores
     if not enrollment:
+        if course.is_paid and current_user.get("role") != "admin":
+            raise HTTPException(
+                status_code=status.HTTP_402_PAYMENT_REQUIRED,
+                detail="Debes adquirir o estar inscrito en este curso para completar sus lecciones.",
+            )
         enrollment = Enrollment(
             user_id=u_id,
             course_id=course.id,
@@ -769,6 +780,17 @@ async def get_course_quiz(
     if not course:
         raise HTTPException(status_code=404, detail="Curso no encontrado")
 
+    if current_user.get("role") != "admin":
+        u_id = uuid.UUID(str(current_user["id"]))
+        enrollment = session.exec(
+            select(Enrollment).where(Enrollment.user_id == u_id, Enrollment.course_id == course.id)
+        ).first()
+        if not enrollment:
+            raise HTTPException(
+                status_code=403,
+                detail="Debes estar inscrito en el curso para acceder al cuestionario.",
+            )
+
     quizzes = session.exec(
         select(CourseQuiz)
         .where(CourseQuiz.course_id == course.id)
@@ -821,11 +843,23 @@ async def submit_course_quiz(
     question_map = {q.id: q for q in questions}
     total_q = len(questions)
     correct_count = 0
+    seen_ids: set[uuid.UUID] = set()
 
     for item in payload.answers:
+        if item.question_id in seen_ids:
+            raise HTTPException(status_code=400, detail="No se permiten preguntas duplicadas en la evaluación.")
         q = question_map.get(item.question_id)
-        if q and q.correct_option_index == item.selected_option_index:
+        if not q:
+            raise HTTPException(status_code=400, detail="Pregunta inválida para este curso.")
+        seen_ids.add(item.question_id)
+        if q.correct_option_index == item.selected_option_index:
             correct_count += 1
+
+    if len(seen_ids) != total_q:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Debes responder todas las {total_q} preguntas del cuestionario.",
+        )
 
     score_pct = round((correct_count / total_q) * 100.0, 1)
     # REGLA ESTRICTA 100%: Solo aprueba si todas las respuestas son correctas

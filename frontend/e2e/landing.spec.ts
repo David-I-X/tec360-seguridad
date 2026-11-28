@@ -3,18 +3,18 @@ import { test, expect } from '@playwright/test';
 test.describe('Landing Page', () => {
   test('debe cargar la página principal', async ({ page }) => {
     await page.goto('/');
-    await expect(page).toHaveTitle(/tec360|seguridad/i);
+    await expect(page).toHaveTitle(/orva/i);
   });
 
   test('debe mostrar elementos principales', async ({ page }) => {
     await page.goto('/');
     
     // Logo or brand name
-    const brand = page.getByText(/tec360/i).first();
+    const brand = page.getByText(/orva/i).first();
     await expect(brand).toBeVisible();
     
-    // CTA button to login or download
-    const cta = page.getByRole('link', { name: /iniciar|descargar|comenzar/i }).first();
+    // Cloned CTA link to request service, GPS, or login
+    const cta = page.getByRole('link', { name: /solicitar servicio|consola gps|iniciar|ingresar/i }).first();
     await expect(cta).toBeVisible();
   });
 

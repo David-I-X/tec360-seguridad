@@ -117,5 +117,6 @@ brand-workspace/runs/
 brand-workspace/**/*.lock*
 
 .impeccable/
+.security-audit/
 
 test-results/

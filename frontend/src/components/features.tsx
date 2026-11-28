@@ -1,35 +1,18 @@
 "use client"
 
-import React, { useEffect, useRef, useState } from "react"
+import React, { useEffect, useState } from "react"
 import Link from "next/link"
+import { useRouter } from "next/navigation"
 import {
-  ArrowRight,
-  ArrowUpRight,
-  BadgeCheck,
-  BatteryCharging,
-  Camera,
-  Clock,
-  Crosshair,
-  Disc,
-  Droplets,
-  Lock,
-  MapPin,
-  Pause,
-  PhoneCall,
-  Play,
-  Radio,
-  ShieldCheck,
-  Siren,
-  Star,
-  Wrench,
-} from "lucide-react"
-import { Tec360Logo } from "@/components/brand/tec360-logo"
+  CorteMotorButton,
+  SolicitarServicioButton,
+  StatusLed,
+  Token24hButton,
+} from "@/components/ui/button"
+import { OrvaLogo } from "@/components/brand/tec360-logo"
+import { cn } from "@/lib/utils"
 
-/* ════════════════════════════════════════════════════════════════════════
-   CONFIGURACIÓN DE VIDEOS CORTOS DE SERVICIOS
-   Cuando tengas los archivos definitivos en `frontend/public/videos/`,
-   basta con asignar su ruta aquí (ej: "/videos/instalaciones.mp4").
-   ════════════════════════════════════════════════════════════════════════ */
+/* Preserve legacy export so no external imports fail */
 export const SERVICE_VIDEOS: Record<
   "instalacion" | "recuperacion" | "mecanica",
   string | null
@@ -39,946 +22,801 @@ export const SERVICE_VIDEOS: Record<
   mecanica: null,
 }
 
-/* ════════════════════════════════════════════════════════════════════════
-   1. ESCENARIO DE LOS 3 SERVICIOS CON PLACEHOLDERS DE VIDEO CORTO
-   ════════════════════════════════════════════════════════════════════════ */
-
-interface ServiceReelSpec {
-  id: "instalacion" | "recuperacion" | "mecanica"
-  badge: string
+interface PillarCard {
+  id: "instalacion" | "mecanica" | "recuperacion"
+  subBrand: string
+  badgeLabel: string
+  badgeClass: string
   title: string
   summary: string
-  posterSrc: string
-  posterAlt: string
-  durationLabel: string
-  durationSec: number
-  accentHex: string
+  readoutValue: string
+  ledTone: "violet" | "amber" | "red"
   ctaLabel: string
   ctaHref: string
-  videoSide: "left" | "right"
-  previewCaptions: [string, string, string]
-  highlights: {
-    icon: typeof Radio
-    label: string
-    meta: string
-  }[]
 }
 
-const SERVICE_REELS: ServiceReelSpec[] = [
+const PILLAR_CARDS: PillarCard[] = [
   {
     id: "instalacion",
-    badge: "Motos · Automóviles · Carga Pesada",
-    title: "Instalaciones Vehiculares",
+    subBrand: "ORVA LIVE",
+    badgeLabel: "01 / INSTALACIONES",
+    badgeClass: "bg-[#5A29E4] text-white border-[1.5px] border-[#0B0B0D]",
+    title: "GPS Oculto & Dashcam OEM",
     summary:
-      "Técnicos certificados llegan a tu domicilio o empresa para instalar equipos de seguridad electrónica con conectores originales OEM, sin filas ni talleres.",
-    posterSrc: "/images/landing/tactical-installation-bay.jpg",
-    posterAlt:
-      "Técnico certificado conectando módulo telemático 4G en arnés automotriz original",
-    durationLabel: "00:18",
-    durationSec: 18,
-    accentHex: "#8B5CF6",
-    ctaLabel: "Solicitar Instalación",
+      "Instalación certificada con arnés de fábrica, sensor de voltaje y rastreo Traccar cada 10s.",
+    readoutValue: "COBERTURA: SUV · CARGA · MOTO",
+    ledTone: "violet",
+    ctaLabel: "SOLICITAR SERVICIO →",
     ctaHref: "/servicios/nuevo?tipo=instalacion",
-    videoSide: "left",
-    previewCaptions: [
-      "01 · Diagnóstico del sistema eléctrico en tu domicilio",
-      "02 · Conexión limpia con arnés OEM sin pelar cables",
-      "03 · Calibración satelital 4G y entrega activa en tu app",
-    ],
-    highlights: [
-      { icon: Radio, label: "GPS 4G L1/L5", meta: "Anti-jammer activo" },
-      { icon: Camera, label: "Dashcam HD", meta: "Grabación en nube" },
-      { icon: Siren, label: "Alarmas Inteligentes", meta: "Sensores digitales" },
-      { icon: Lock, label: "Bloqueo CAN-Bus", meta: "Corte seguro 0 km/h" },
-    ],
-  },
-  {
-    id: "recuperacion",
-    badge: "Respuesta Inmediata 24/7 · Cobertura Nacional",
-    title: "Equipo de Reacción & Recuperación",
-    summary:
-      "Ante hurto o intento de sabotaje activamos corte de motor remoto en segundos, cerco satelital continuo y despliegue de nuestro equipo de reacción en coordinación con la Policía Nacional.",
-    posterSrc: "/images/landing/reaction-team-poster.jpg",
-    posterAlt:
-      "Vehículo asegurado de noche bajo protocolo de equipo de reacción 24/7 y enlace policial",
-    durationLabel: "00:22",
-    durationSec: 22,
-    accentHex: "#00F0FF",
-    ctaLabel: "Activar Equipo de Reacción",
-    ctaHref: "/servicios/nuevo?tipo=recuperacion",
-    videoSide: "right",
-    previewCaptions: [
-      "01 · Alerta inmediata e inmovilización digital a 0 km/h",
-      "02 · Fijación de coordenadas L1/L5 contra inhibidores",
-      "03 · Despliegue del equipo de reacción y enlace policial",
-    ],
-    highlights: [
-      { icon: Lock, label: "Corte Remoto", meta: "Inmovilización 1.1 s" },
-      { icon: Siren, label: "Equipo de Reacción", meta: "Operación en campo" },
-      { icon: Crosshair, label: "Cerco Satelital", meta: "Pulso cada 10 seg" },
-      { icon: ShieldCheck, label: "Enlace Oficial", meta: "Policía Nacional" },
-    ],
   },
   {
     id: "mecanica",
-    badge: "Asistencia Express · En Casa, Oficina o Vía",
-    title: "Mecánica Básica a Domicilio",
+    subBrand: "ORVA CAMPO",
+    badgeLabel: "02 / MECÁNICA",
+    badgeClass: "bg-[#E9A100] text-[#0B0B0D] border-[1.5px] border-[#0B0B0D]",
+    title: "Auxilio y Diagnóstico en Sitio",
     summary:
-      "Resuelve desvares y mantenimiento preventivo sin mover tu vehículo. Un técnico certificado acude en minutos con herramientas de precisión y seguimiento en el mapa.",
-    posterSrc: "/images/landing/basic-mechanics-poster.jpg",
-    posterAlt:
-      "Técnico certificado realizando servicio de mecánica básica con herramienta digital de torque",
-    durationLabel: "00:16",
-    durationSec: 16,
-    accentHex: "#F59E0B",
-    ctaLabel: "Solicitar Mecánica Básica",
+      "Técnicos certificados a domicilio para escáner OBD-II, batería, alternador y frenos.",
+    readoutValue: "LLEGADA PROMEDIO: < 30 MIN · EN SITIO",
+    ledTone: "amber",
+    ctaLabel: "SOLICITAR SERVICIO →",
     ctaHref: "/servicios/nuevo?tipo=mecanica",
-    videoSide: "left",
-    previewCaptions: [
-      "01 · Solicitud express con insumos tuyos o del técnico",
-      "02 · Servicio limpio de batería, llantas, aceite o frenos",
-      "03 · Verificación de torque, niveles y garantía en plataforma",
-    ],
-    highlights: [
-      { icon: BatteryCharging, label: "Batería y Corriente", meta: "Inicio o cambio < 30m" },
-      { icon: Disc, label: "Cambio de Llantas", meta: "Desvare en sitio < 30m" },
-      { icon: Droplets, label: "Aceite y Filtros", meta: "Servicio limpio < 45m" },
-      { icon: Wrench, label: "Frenos, Kit y Luces", meta: "Ajuste certificado" },
-    ],
+  },
+  {
+    id: "recuperacion",
+    subBrand: "ORVA 24/7",
+    badgeLabel: "03 / RECUPERACIÓN 24/7",
+    badgeClass: "bg-[#D91E36] text-white border-[1.5px] border-[#0B0B0D]",
+    title: "Corte Seguro & Reacción",
+    summary:
+      "Desaceleración controlada a 0 km/h híbrida GPRS+SMS, TOKEN 24H y enlace policial.",
+    readoutValue: "EJECUCIÓN: 1.1S · ENLACE POLICIAL 24/7",
+    ledTone: "red",
+    ctaLabel: "CORTE 0 KM/H →",
+    ctaHref: "/servicios/nuevo?tipo=recuperacion",
   },
 ]
 
-function formatSeconds(sec: number) {
-  const s = Math.max(0, Math.floor(sec))
-  return `00:${s.toString().padStart(2, "0")}`
+interface VehicleProfile {
+  id: "suv" | "moto" | "carga"
+  label: string
+  plate: string
+  city: string
+  coords: string
+  voltage: string
+  baseSpeed: number
+  imgSrc: string
+  imgAlt: string
+  imgWidth: number
+  imgHeight: number
 }
 
-function ServiceVideoPlaceholderCard({ service }: { service: ServiceReelSpec }) {
-  const videoSrc = SERVICE_VIDEOS[service.id]
-  const [isPlayingPreview, setIsPlayingPreview] = useState(false)
-  const [elapsed, setElapsed] = useState(0)
+const VEHICLE_PROFILES: VehicleProfile[] = [
+  {
+    id: "suv",
+    label: "SUV BLINDADA",
+    plate: "MDE-360",
+    city: "Medellín · El Poblado",
+    coords: "LAT 6.2088° N · LON 75.5671° W",
+    voltage: "13.9 V",
+    baseSpeed: 54,
+    imgSrc: "/images/landing/orva-suv-studio.jpg",
+    imgAlt: "SUV blindada en estudio monocromático equipada con telemetría ORVA Live",
+    imgWidth: 1376,
+    imgHeight: 768,
+  },
+  {
+    id: "moto",
+    label: "MOTOCICLETA",
+    plate: "MTK-84G",
+    city: "Bogotá · Autopista Norte",
+    coords: "LAT 4.6533° N · LON 74.0548° W",
+    voltage: "12.7 V",
+    baseSpeed: 62,
+    imgSrc: "/images/landing/orva-moto-studio.jpg",
+    imgAlt: "Motocicleta táctica en estudio monocromático equipada con telemetría ORVA Live",
+    imgWidth: 1376,
+    imgHeight: 768,
+  },
+  {
+    id: "carga",
+    label: "CARGA B2B",
+    plate: "TRK-902",
+    city: "Cali · Corredor Yumbo",
+    coords: "LAT 3.5831° N · LON 76.4952° W",
+    voltage: "24.4 V",
+    baseSpeed: 48,
+    imgSrc: "/images/landing/hero-fleet-trio-v4.png",
+    imgAlt: "Flota mixta ORVA Flotas de carga pesada, SUV y motocicleta",
+    imgWidth: 1376,
+    imgHeight: 768,
+  },
+]
+
+interface TelemetryModule {
+  code: "MOD-01" | "MOD-02" | "MOD-03" | "MOD-04"
+  title: string
+  spec: string
+  detail: string
+  tone: "violet" | "amber" | "red"
+  x: number
+  y: number
+}
+
+const TELEMETRY_MODULES: TelemetryModule[] = [
+  {
+    code: "MOD-01",
+    title: "ORVA LIVE · TELEMETRÍA TRACCAR 4G",
+    spec: "PULSO 10S · ANTI-JAMMER",
+    detail: "Transmisión satelital continua con memoria interna en túneles o zonas sin cobertura.",
+    tone: "violet",
+    x: 76,
+    y: 30,
+  },
+  {
+    code: "MOD-02",
+    title: "ORVA 24/7 · CORTE SEGURO 0 KM/H",
+    spec: "GPRS + SMS · 1.1S",
+    detail: "Bloqueo progresivo sin daños al motor ni a la ECU mediante doble canal redundante.",
+    tone: "red",
+    x: 24,
+    y: 70,
+  },
+  {
+    code: "MOD-03",
+    title: "ORVA CAMPO · DIAGNÓSTICO OBD-II",
+    spec: "VOLTAJE + SALUD ECU",
+    detail: "Lectura en vivo de alternador, desconexión de borne y códigos de falla mecánicos.",
+    tone: "amber",
+    x: 72,
+    y: 74,
+  },
+  {
+    code: "MOD-04",
+    title: "ORVA 24/7 · TOKEN POLICIAL 24H",
+    spec: "ACCESO TEMPORAL AUDITADO",
+    detail: "Genera un enlace de rastreo de solo lectura válido por 24 horas para autoridades o seguros.",
+    tone: "red",
+    x: 36,
+    y: 36,
+  },
+]
+
+const OPERATION_STEPS = [
+  {
+    step: "01 / SOLICITUD EN 1 VISTA",
+    detail:
+      "Eliges servicio ORVA Live u ORVA Campo, ubicación en mapa y horario sin formularios fragmentados.",
+    metric: "TIEMPO DE RESERVA < 45S",
+  },
+  {
+    step: "02 / DESPACHO CERTIFICADO",
+    detail:
+      "Un técnico certificado verificado por ORVA Pro acude a tu ubicación con seguimiento satelital en ruta.",
+    metric: "LLEGADA EN SITIO < 30 MIN",
+  },
+  {
+    step: "03 / CONTROL UNIFICADO WEB + APP",
+    detail:
+      "Web y app móvil comparten exactamente los mismos botones táctiles para rastrear o cortar motor a 0 km/h.",
+    metric: "PARIDAD VISUAL 1:1 WEB + APP",
+  },
+]
+
+const ORVA_MODULES = [
+  { name: "ORVA", role: "Marca madre · App cliente y respaldo", tone: "violet" as const },
+  { name: "ORVA LIVE", role: "Instalaciones OEM + GPS Traccar 10s", tone: "violet" as const },
+  { name: "ORVA CAMPO", role: "Mecánica en sitio y despacho < 30 min", tone: "amber" as const },
+  { name: "ORVA 24/7", role: "Corte seguro 0 km/h y enlace policial", tone: "red" as const },
+  { name: "ORVA FLOTAS", role: "Portal B2B carga pesada, SUV y moto", tone: "violet" as const },
+  { name: "ORVA PRO", role: "Red técnica · RECAUDO DIRECTO · CERO DISPERSIONES", tone: "amber" as const },
+]
+
+export function Features() {
+  const router = useRouter()
+  const [selectedVehicleId, setSelectedVehicleId] = useState<"suv" | "moto" | "carga">("suv")
+  const [selectedModCode, setSelectedModCode] = useState<TelemetryModule["code"]>("MOD-01")
+  const [consolePolarity, setConsolePolarity] = useState<"dark" | "light">("dark")
+  const [isEngineCut, setIsEngineCut] = useState(false)
+  const [liveSpeed, setLiveSpeed] = useState(54)
+  const [tokenNotice, setTokenNotice] = useState<string | null>(null)
+
+  const activeVehicle =
+    VEHICLE_PROFILES.find((v) => v.id === selectedVehicleId) ?? VEHICLE_PROFILES[0]
+  const activeModule =
+    TELEMETRY_MODULES.find((m) => m.code === selectedModCode) ?? TELEMETRY_MODULES[0]
 
   useEffect(() => {
-    if (!isPlayingPreview || videoSrc) return
+    if (isEngineCut) {
+      const decel = setInterval(() => {
+        setLiveSpeed((prev) => (prev <= 0 ? 0 : Math.max(0, Math.floor(prev * 0.5) - 4)))
+      }, 130)
+      return () => clearInterval(decel)
+    }
 
+    setLiveSpeed(activeVehicle.baseSpeed)
     const tick = setInterval(() => {
-      setElapsed((prev) => {
-        if (prev + 0.25 >= service.durationSec) {
-          return 0
-        }
-        return prev + 0.25
-      })
-    }, 250)
+      const jitter = Math.floor((Math.random() - 0.5) * 4)
+      setLiveSpeed(activeVehicle.baseSpeed + jitter)
+    }, 1100)
 
     return () => clearInterval(tick)
-  }, [isPlayingPreview, service.durationSec, videoSrc])
+  }, [isEngineCut, activeVehicle.baseSpeed])
 
-  const progressPct = Math.min(100, (elapsed / service.durationSec) * 100)
-  const captionIdx =
-    progressPct < 34 ? 0 : progressPct < 68 ? 1 : 2
-
-  if (videoSrc) {
-    return (
-      <div className="relative rounded-2xl overflow-hidden bg-[#0B0F19] border border-violet-500/25 aspect-[16/10]">
-        <video
-          src={videoSrc}
-          poster={service.posterSrc}
-          controls
-          playsInline
-          preload="metadata"
-          className="w-full h-full object-cover"
-        />
-      </div>
-    )
-  }
+  const isLightConsole = consolePolarity === "light"
+  const secondaryConsoleInk = isLightConsole ? "text-[#334155]" : "text-[#CBD5E1]"
 
   return (
-    <div className="group relative rounded-2xl overflow-hidden bg-[#0B0F19] border border-violet-500/25 select-none">
-      <div className="relative aspect-[16/10] w-full overflow-hidden">
-        {/* Dark-Studio Poster Frame with Subtle Preview Motion */}
-        <img
-          src={service.posterSrc}
-          alt={service.posterAlt}
-          width={1408}
-          height={768}
-          loading="lazy"
-          className={`w-full h-full object-cover object-center transition-transform duration-1000 ease-out ${
-            isPlayingPreview ? "scale-105" : "group-hover:scale-[1.02]"
-          }`}
-        />
-
-        {/* Cinema Vignette */}
-        <div
-          className="absolute inset-0 pointer-events-none"
-          style={{
-            background:
-              "linear-gradient(180deg, rgba(5,8,16,0.45) 0%, rgba(5,8,16,0.12) 45%, rgba(5,8,16,0.88) 100%)",
-          }}
-          aria-hidden="true"
-        />
-
-        {/* Top-Left Placeholder Status Pill */}
-        <div className="absolute top-3.5 left-3.5 sm:top-4 sm:left-4 z-20 inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#050810]/85 backdrop-blur-md border border-white/12 whitespace-nowrap">
-          <span
-            className={`w-2 h-2 rounded-full shrink-0 ${
-              isPlayingPreview ? "animate-ping" : ""
-            }`}
-            style={{ backgroundColor: service.accentHex }}
+    <>
+      {/* ════════════════════════════════════════════════════════════════
+          SECTION 02: POLARITY BRIDGE + INSET #D8DEE9 LIGHT MONOLITH
+         ════════════════════════════════════════════════════════════════ */}
+      <section id="servicios" className="scroll-mt-16 bg-[#0B0B0D] px-3 sm:px-6 md:px-10 py-2">
+        {/* Continuous #0B0B0D lateral rails frame top ramp, bridge bar, monolith, and bottom ramp */}
+        <div className="max-w-7xl mx-auto polarity-monolith">
+          {/* Top Atmospheric Decompression Gradient Band */}
+          <div
+            className="h-16 sm:h-24 rounded-t-[14px] sm:rounded-t-[16px] border-x-[1.5px] border-t-[1.5px] border-[#64748B] polarity-ramp-down"
+            aria-hidden="true"
           />
-          <span className="text-[11px] font-semibold text-[#F8FAFC] tracking-wide">
-            {isPlayingPreview ? "Vista previa activa" : "Video corto · Próximamente"}
-          </span>
-        </div>
 
-        {/* Sculpted Top-Right Interlocking Duration Notch */}
-        <div className="hidden sm:flex items-center gap-2 absolute top-0 right-0 z-20 bg-[#050810] pl-4 pr-3.5 py-2 rounded-bl-2xl border-l border-b border-violet-500/25">
-          <span className="tabular-telemetry text-[11px] font-semibold text-[#B4B0C8]">
-            REEL 16:9 ·{" "}
-            <strong className="text-[#F8FAFC]">{service.durationLabel}</strong>
-          </span>
-        </div>
-
-        {/* Center Tactile Play / Pause Control */}
-        <button
-          type="button"
-          onClick={() => setIsPlayingPreview((p) => !p)}
-          aria-label={
-            isPlayingPreview
-              ? `Pausar vista previa de ${service.title}`
-              : `Reproducir vista previa de ${service.title}`
-          }
-          className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-3 cursor-pointer focus:outline-none"
-        >
-          <span
-            className="flex h-16 w-16 sm:h-[4.5rem] sm:w-[4.5rem] items-center justify-center rounded-full bg-[#050810]/82 backdrop-blur-md border transition-transform duration-300 group-hover:scale-105"
-            style={{ borderColor: service.accentHex }}
-          >
-            {isPlayingPreview ? (
-              <Pause className="w-6 h-6 text-[#F8FAFC]" />
-            ) : (
-              <Play className="w-6 h-6 text-[#F8FAFC] fill-[#F8FAFC] translate-x-0.5" />
-            )}
-          </span>
-          {!isPlayingPreview && (
-            <span className="px-3 py-1 rounded-full bg-[#050810]/80 backdrop-blur-md border border-white/10 text-[11px] font-medium text-[#F8FAFC]">
-              Ver storyboard del video
-            </span>
-          )}
-        </button>
-
-        {/* Bottom Player HUD & Timeline Scrubber */}
-        <div className="absolute inset-x-0 bottom-0 z-20 p-3.5 sm:p-4 flex flex-col gap-2.5 pointer-events-none">
-          <div className="flex items-center justify-between gap-3">
-            <p className="text-xs sm:text-sm font-medium text-[#F8FAFC] truncate">
-              {isPlayingPreview
-                ? service.previewCaptions[captionIdx]
-                : `Espacio preparado para reel de ${service.title.toLowerCase()}`}
-            </p>
-            <span className="tabular-telemetry text-[11px] font-semibold text-[#B4B0C8] shrink-0">
-              {formatSeconds(elapsed)} / {service.durationLabel}
-            </span>
+          {/* Overlapping Gunmetal Telemetry Bridge Bar */}
+          <div className="-mt-9 sm:-mt-11 -mb-5 sm:-mb-6 relative z-20 max-w-6xl mx-auto px-3 sm:px-6">
+            <div className="rounded-[8px] border-[1.5px] border-[#64748B] bg-[#16181D] px-4 py-3 shadow-[0_8px_16px_rgba(7,8,10,0.8)] flex flex-wrap items-center justify-between gap-2 font-mono text-[10px] sm:text-[11px] uppercase tracking-[0.12em]">
+              <div className="flex items-center gap-2.5 text-[#E2E8F0] font-bold">
+                <span
+                  className="inline-block w-2 h-2 bg-[#5A29E4] border border-[#E2E8F0] shrink-0"
+                  aria-hidden="true"
+                />
+                <span>TELEMETRÍA TRACCAR ACTIVA · LAT 6.2088° N · LON 75.5671° W</span>
+              </div>
+              <span className="text-[#CBD5E1] font-bold">
+                ORVA LIVE 10S · BLOQUEO REMOTO 1.1S
+              </span>
+            </div>
           </div>
 
-          <div className="w-full h-1 rounded-full bg-white/15 overflow-hidden">
-            <div
-              className="h-full rounded-full transition-all duration-200"
-              style={{
-                width: `${isPlayingPreview ? Math.max(6, progressPct) : 22}%`,
-                backgroundColor: service.accentHex,
-              }}
-            />
-          </div>
-        </div>
-      </div>
-    </div>
-  )
-}
-
-function ServicesVideoShowcaseSection() {
-  return (
-    <section
-      id="servicios"
-      className="scroll-mt-16 relative py-24 md:py-32 bg-[#050810] border-b border-white/[0.06]"
-    >
-      <div className="max-w-7xl mx-auto px-4 md:px-8">
-        {/* Heading — Zero kicker above heading */}
-        <div className="max-w-3xl mb-16 md:mb-20">
-          <h2 className="font-display text-3xl sm:text-4xl md:text-[2.85rem] font-semibold leading-[1.08] tracking-[-0.032em] text-[#F8FAFC] text-balance">
-            Tres líneas de servicio.{" "}
-            <span className="text-[#A39EB8] font-normal">
-              Seguridad electrónica, reacción táctica y{" "}
-            </span>
-            <span className="font-semibold text-[#00F0FF] whitespace-nowrap">
-              [MECÁNICA EXPRESS]
-            </span>
-            <span className="text-[#A39EB8] font-normal">.</span>
-          </h2>
-        </div>
-
-        {/* 3 Alternating 12-Column Service Video Bands */}
-        <div className="flex flex-col gap-20 md:gap-24">
-          {SERVICE_REELS.map((service) => {
-            const isVideoRight = service.videoSide === "right"
-            return (
-              <article
-                key={service.id}
-                className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center"
-              >
-                {/* Video Column (7 cols) */}
-                <div
-                  className={`lg:col-span-7 ${
-                    isVideoRight ? "lg:order-2" : "lg:order-1"
-                  }`}
-                >
-                  <ServiceVideoPlaceholderCard service={service} />
+          {/* Inset Silver-Gray Monolith (#D8DEE9) seamless between ramps */}
+          <div className="border-x-[1.5px] border-[#64748B] bg-[#D8DEE9] text-[#0B0B0D] p-5 sm:p-8 md:p-12 pt-10 sm:pt-12">
+            {/* Monolith Header */}
+            <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 pb-8 border-b border-[#64748B]">
+              <div className="flex flex-col gap-3">
+                <div className="flex flex-wrap items-center gap-3">
+                  <OrvaLogo size="md" tone="obsidian" />
+                  <span className="font-mono text-[11px] font-bold uppercase tracking-[0.14em] text-[#334155]">
+                    02 / ARQUITECTURA DE PROTECCIÓN
+                  </span>
                 </div>
+                <h2 className="font-display font-black uppercase text-3xl sm:text-4xl md:text-[2.75rem] leading-[0.98] tracking-[-0.035em] text-[#0B0B0D]">
+                  TRES LÍNEAS. CERO FRICCIÓN.
+                </h2>
+              </div>
 
-                {/* Spec & Conversion Column (5 cols) */}
-                <div
-                  className={`lg:col-span-5 flex flex-col gap-6 ${
-                    isVideoRight ? "lg:order-1" : "lg:order-2"
-                  }`}
+              <div className="flat-readout-light px-4 py-2.5 font-mono text-[11px] uppercase tracking-[0.12em] text-[#334155]">
+                LECTURA DIRECTA · <strong className="text-[#0B0B0D]">ACCIÓN INMEDIATA</strong>
+              </div>
+            </div>
+
+            {/* 3 Pure White Raised Service Cards (#FFFFFF) */}
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mt-8">
+              {PILLAR_CARDS.map((card) => (
+                <article
+                  key={card.id}
+                  className="neu-surface-light rounded-[8px] p-6 flex flex-col justify-between gap-6"
                 >
-                  <div className="flex flex-col gap-3.5">
-                    <h3 className="font-display text-2xl sm:text-3xl font-semibold text-[#F8FAFC] tracking-[-0.025em]">
-                      {service.title}
-                    </h3>
-
-                    <div className="inline-flex w-fit items-center gap-2 px-3 py-1 rounded-full bg-[#0B0F19] border border-white/10 text-xs font-medium text-[#B4B0C8]">
+                  <div className="flex flex-col gap-4">
+                    <div className="flex items-center justify-between gap-2">
                       <span
-                        className="w-1.5 h-1.5 rounded-full"
-                        style={{ backgroundColor: service.accentHex }}
-                      />
-                      <span>{service.badge}</span>
+                        className={cn(
+                          "px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.12em]",
+                          card.badgeClass
+                        )}
+                      >
+                        {card.badgeLabel}
+                      </span>
+                      <span className="font-mono text-[10px] font-bold uppercase tracking-[0.12em] text-[#334155]">
+                        {card.subBrand}
+                      </span>
                     </div>
 
-                    <p className="text-sm sm:text-base text-[#B4B0C8] leading-relaxed">
-                      {service.summary}
+                    <h3 className="font-display font-bold text-xl sm:text-2xl tracking-[-0.02em] text-[#0B0B0D]">
+                      {card.title}
+                    </h3>
+
+                    <p className="text-sm text-[#334155] leading-relaxed">
+                      {card.summary}
                     </p>
                   </div>
 
-                  {/* 2x2 Sub-service Capabilities */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    {service.highlights.map((item) => {
-                      const Icon = item.icon
-                      return (
-                        <div
-                          key={item.label}
-                          className="rounded-xl p-3.5 bg-[#0B0F19] border border-white/[0.08] flex items-start gap-3"
-                        >
-                          <div
-                            className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#111827] border border-white/[0.06]"
-                            style={{ color: service.accentHex }}
-                          >
-                            <Icon className="w-4 h-4" />
-                          </div>
-                          <div className="min-w-0">
-                            <p className="text-sm font-semibold text-[#F8FAFC] leading-tight">
-                              {item.label}
-                            </p>
-                            <p className="text-xs text-[#B4B0C8] mt-0.5">
-                              {item.meta}
-                            </p>
-                          </div>
-                        </div>
-                      )
-                    })}
-                  </div>
+                  <div className="flex flex-col gap-4">
+                    {/* Flat 0px Data Cell (#E8ECF4) */}
+                    <div className="flat-readout-light px-3.5 py-2.5 font-mono">
+                      <span className="text-[10px] font-bold uppercase tracking-[0.1em] text-[#0B0B0D]">
+                        {card.readoutValue}
+                      </span>
+                    </div>
 
-                  {/* Service Actions */}
-                  <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-1">
-                    <Link
-                      href={service.ctaHref}
-                      className={`inline-flex items-center justify-center gap-2.5 px-6 py-3.5 rounded-xl font-semibold text-sm transition-colors border ${
-                        service.id === "recuperacion"
-                          ? "bg-[#00F0FF] hover:bg-[#67f6ff] text-[#050810] border-[#00F0FF]"
-                          : service.id === "mecanica"
-                            ? "bg-[#F59E0B] hover:bg-[#fbbf24] text-[#050810] border-[#F59E0B]"
-                            : "bg-[#7C3AED] hover:bg-[#8B5CF6] text-[#F8FAFC] border-violet-400/35"
-                      }`}
-                    >
-                      <span>{service.ctaLabel}</span>
-                      <ArrowRight className="w-4 h-4" />
-                    </Link>
-
-                    {service.id === "recuperacion" && (
-                      <a
-                        href="tel:+573052156601"
-                        className="inline-flex items-center justify-center gap-2 px-4 py-3.5 rounded-xl bg-[#0B0F19] hover:bg-[#111827] text-[#F8FAFC] text-xs sm:text-sm font-medium border border-white/10 transition-colors"
-                      >
-                        <PhoneCall className="w-4 h-4 text-[#00F0FF]" />
-                        <span className="tabular-telemetry font-semibold text-[#00F0FF]">
-                          +57 305 215 6601
-                        </span>
-                      </a>
+                    {/* Cloned Operational Control matching Section 03 and Mobile App */}
+                    {card.ledTone === "red" ? (
+                      <CorteMotorButton
+                        polarity="light"
+                        label={card.ctaLabel}
+                        onClick={() => router.push(card.ctaHref)}
+                        className="w-full justify-between"
+                      />
+                    ) : (
+                      <SolicitarServicioButton
+                        polarity="light"
+                        ledTone={card.ledTone}
+                        label={card.ctaLabel}
+                        onClick={() => router.push(card.ctaHref)}
+                        className="w-full justify-between"
+                      />
                     )}
                   </div>
-                </div>
-              </article>
-            )
-          })}
-        </div>
-      </div>
-    </section>
-  )
-}
-
-/* ════════════════════════════════════════════════════════════════════════
-   2. CIRCUITO RADIAL DE ECOSISTEMA — ORBITAL RADAR 360° V2
-   ════════════════════════════════════════════════════════════════════════ */
-
-interface CircuitNode {
-  id: string
-  side: "left" | "right"
-  title: string
-  metric: string
-  desc: string
-  pathD: string
-  icon: typeof Radio
-}
-
-const CIRCUIT_NODES: CircuitNode[] = [
-  {
-    id: "gps-node",
-    side: "left",
-    title: "GPS 4G L1/L5 Anti-Jammer",
-    metric: "CADA 10 SEG",
-    desc: "Doble banda satelital con detección activa de inhibidores de frecuencia.",
-    pathD: "M 310 95 H 410 L 455 185 H 520",
-    icon: Radio,
-  },
-  {
-    id: "dashcam-node",
-    side: "left",
-    title: "Dashcam HD en Nube",
-    metric: "1080P LTE",
-    desc: "Evidencia visual de vía y cabina transmitida sobre red celular 4G.",
-    pathD: "M 310 240 H 520",
-    icon: Camera,
-  },
-  {
-    id: "canbus-node",
-    side: "left",
-    title: "Corte Remoto CAN-Bus",
-    metric: "0 KM/H SEGURO",
-    desc: "Bloqueo progresivo de ignición desde la app o central de monitoreo.",
-    pathD: "M 310 385 H 410 L 455 295 H 520",
-    icon: Lock,
-  },
-  {
-    id: "reaction-node",
-    side: "right",
-    title: "Equipo de Reacción 24/7",
-    metric: "24/7 EN CAMPO",
-    desc: "Coordinación inmediata en campo y enlace en vivo con Policía Nacional.",
-    pathD: "M 890 95 H 790 L 745 185 H 680",
-    icon: Siren,
-  },
-  {
-    id: "mechanics-node",
-    side: "right",
-    title: "Mecánica Básica Express",
-    metric: "< 30 MIN EN SITIO",
-    desc: "Batería, llantas, aceite, frenos y desvare rápido donde te encuentres.",
-    pathD: "M 890 240 H 680",
-    icon: Wrench,
-  },
-  {
-    id: "certified-node",
-    side: "right",
-    title: "Técnicos Certificados",
-    metric: "100% AUDITADOS",
-    desc: "Especialistas verificados para motos, automóviles y transporte de carga.",
-    pathD: "M 890 385 H 790 L 745 295 H 680",
-    icon: BadgeCheck,
-  },
-]
-
-function EcosystemCircuitSection() {
-  const [activeNodeId, setActiveNodeId] = useState<string>("reaction-node")
-
-  const leftNodes = CIRCUIT_NODES.filter((n) => n.side === "left")
-  const rightNodes = CIRCUIT_NODES.filter((n) => n.side === "right")
-
-  return (
-    <section
-      id="ecosistema"
-      className="scroll-mt-16 relative py-24 md:py-32 bg-[#050810] border-b border-white/[0.06] overflow-hidden"
-    >
-      <div
-        className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[620px] h-[620px] rounded-full pointer-events-none"
-        style={{
-          background:
-            "radial-gradient(circle, rgba(124,58,237,0.16) 0%, rgba(0,240,255,0.06) 38%, transparent 70%)",
-        }}
-        aria-hidden="true"
-      />
-
-      <div className="relative z-10 max-w-7xl mx-auto px-4 md:px-8">
-        <div className="max-w-3xl mx-auto text-left md:text-center mb-14 md:mb-20">
-          <h2 className="font-display text-3xl sm:text-4xl md:text-[2.85rem] font-semibold leading-[1.08] tracking-[-0.032em] text-[#F8FAFC] text-balance">
-            Un solo núcleo operativo.{" "}
-            <span className="text-[#A39EB8] font-normal">
-              Conectado en tiempo real a cada capa de{" "}
-            </span>
-            <span className="font-semibold text-[#00F0FF] whitespace-nowrap">
-              [PROTECCIÓN]
-            </span>
-            <span className="text-[#A39EB8] font-normal">.</span>
-          </h2>
-        </div>
-
-        <div className="relative grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-0 items-center">
-          <svg
-            viewBox="0 0 1200 480"
-            className="hidden lg:block absolute inset-0 w-full h-full pointer-events-none z-0"
-            aria-hidden="true"
-          >
-            {CIRCUIT_NODES.map((node) => {
-              const highlighted = node.id === activeNodeId
-              return (
-                <g key={node.id}>
-                  <path
-                    d={node.pathD}
-                    fill="none"
-                    stroke={
-                      highlighted
-                        ? "rgba(0, 240, 255, 0.55)"
-                        : "rgba(139, 92, 246, 0.24)"
-                    }
-                    strokeWidth={highlighted ? "1.6" : "1"}
-                  />
-                  <path
-                    d={node.pathD}
-                    fill="none"
-                    stroke="#00F0FF"
-                    strokeWidth={highlighted ? "2" : "1.2"}
-                    strokeOpacity={highlighted ? "0.95" : "0.45"}
-                    className="t360-circuit-signal"
-                  />
-                </g>
-              )
-            })}
-          </svg>
-
-          <div className="lg:col-span-4 flex flex-col gap-5 relative z-10">
-            {leftNodes.map((node) => {
-              const Icon = node.icon
-              const active = node.id === activeNodeId
-              return (
-                <button
-                  key={node.id}
-                  type="button"
-                  onMouseEnter={() => setActiveNodeId(node.id)}
-                  onFocus={() => setActiveNodeId(node.id)}
-                  onClick={() => setActiveNodeId(node.id)}
-                  className={`text-left rounded-2xl p-5 bg-[#0B0F19]/92 border transition-colors cursor-pointer ${
-                    active
-                      ? "border-[#00F0FF]/60"
-                      : "border-violet-500/18 hover:border-violet-400/40"
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-2 mb-2">
-                    <div className="flex items-center gap-2.5">
-                      <Icon
-                        className={`w-4 h-4 ${
-                          active ? "text-[#00F0FF]" : "text-violet-400"
-                        }`}
-                      />
-                      <h3 className="text-sm sm:text-base font-semibold text-[#F8FAFC]">
-                        {node.title}
-                      </h3>
-                    </div>
-                    <span className="tabular-telemetry text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#111827] text-[#00F0FF] border border-white/[0.08] whitespace-nowrap">
-                      {node.metric}
-                    </span>
-                  </div>
-                  <p className="text-xs sm:text-sm text-[#B4B0C8] leading-relaxed">
-                    {node.desc}
-                  </p>
-                </button>
-              )
-            })}
-          </div>
-
-          <div className="lg:col-span-4 flex flex-col items-center justify-center py-6 lg:py-0 relative z-10">
-            <div className="relative flex items-center justify-center w-44 h-44 sm:w-52 sm:h-52 rounded-3xl bg-[#0B0F19] border border-violet-500/35">
-              <div
-                className="absolute inset-3 rounded-2xl border border-[#00F0FF]/15 pointer-events-none"
-                aria-hidden="true"
-              />
-              <Tec360Logo iconOnly size="xl" className="w-28 h-28 sm:w-32 sm:h-32" iconClassName="w-28 h-28 sm:w-32 sm:h-32 rounded-2xl" />
+                </article>
+              ))}
             </div>
-            <span className="mt-4 text-xs font-semibold text-[#B4B0C8] tracking-wider">
-              NÚCLEO ORBITAL TEC360 · <span className="tabular-telemetry text-[#F8FAFC]">4G L1/L5</span>
-            </span>
           </div>
 
-          <div className="lg:col-span-4 flex flex-col gap-5 relative z-10">
-            {rightNodes.map((node) => {
-              const Icon = node.icon
-              const active = node.id === activeNodeId
-              return (
-                <button
-                  key={node.id}
-                  type="button"
-                  onMouseEnter={() => setActiveNodeId(node.id)}
-                  onFocus={() => setActiveNodeId(node.id)}
-                  onClick={() => setActiveNodeId(node.id)}
-                  className={`text-left rounded-2xl p-5 bg-[#0B0F19]/92 border transition-colors cursor-pointer ${
-                    active
-                      ? "border-[#00F0FF]/60"
-                      : "border-violet-500/18 hover:border-violet-400/40"
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-2 mb-2">
-                    <div className="flex items-center gap-2.5">
-                      <Icon
-                        className={`w-4 h-4 ${
-                          active ? "text-[#00F0FF]" : "text-violet-400"
-                        }`}
-                      />
-                      <h3 className="text-sm sm:text-base font-semibold text-[#F8FAFC]">
-                        {node.title}
-                      </h3>
-                    </div>
-                    <span className="tabular-telemetry text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#111827] text-[#00F0FF] border border-white/[0.08] whitespace-nowrap">
-                      {node.metric}
-                    </span>
-                  </div>
-                  <p className="text-xs sm:text-sm text-[#B4B0C8] leading-relaxed">
-                    {node.desc}
-                  </p>
-                </button>
-              )
-            })}
-          </div>
+          {/* Bottom Recompression Ramp into Gunmetal Operational Console */}
+          <div
+            className="h-16 sm:h-24 rounded-b-[14px] sm:rounded-b-[16px] border-x-[1.5px] border-b-[1.5px] border-[#64748B] polarity-ramp-up"
+            aria-hidden="true"
+          />
         </div>
-      </div>
-    </section>
-  )
-}
+      </section>
 
-/* ════════════════════════════════════════════════════════════════════════
-   3. RESPALDO DE TÉCNICOS CERTIFICADOS + RESEÑAS VERIFICADAS
-   ════════════════════════════════════════════════════════════════════════ */
-
-const TRUST_COMMITMENTS = [
-  {
-    icon: BadgeCheck,
-    metric: "4.9 ★",
-    title: "Técnicos certificados y auditados",
-    desc: "Cada especialista supera validación de identidad, revisión de antecedentes y pruebas técnicas antes de operar en Tec360.",
-  },
-  {
-    icon: Clock,
-    metric: "< 30 MIN",
-    title: "Atención express el mismo día",
-    desc: "Desde un inicio de batería o cambio de llanta hasta una instalación completa de GPS 4G en tu propio parqueadero.",
-  },
-  {
-    icon: MapPin,
-    metric: "GPS 24/7",
-    title: "Rastreo del especialista en camino",
-    desc: "Conoce el nombre, foto, calificación y ubicación exacta en mapa del técnico asignado desde que acepta tu solicitud.",
-  },
-]
-
-const VERIFIED_VOICES = [
-  {
-    quote:
-      "Pedí la instalación de una dashcam y el técnico llegó en menos de 2 horas. Dejó el cableado oculto de fábrica y todo configurado en el celular.",
-    author: "Luis M.",
-    city: "Medellín",
-    vehicle: "Instalación Dashcam HD",
-  },
-  {
-    quote:
-      "Me quedé sin batería en la oficina; solicité mecánica básica en la plataforma, vi la foto del técnico certificado y en 25 minutos ya tenía el carro encendido.",
-    author: "Carolina V.",
-    city: "Bogotá",
-    vehicle: "Mecánica Básica Express",
-  },
-  {
-    quote:
-      "Instalaron el GPS 4G y bloqueo remoto de mi camión con garantía. Puntualidad absoluta y respaldo permanente del equipo de reacción.",
-    author: "Andrés T.",
-    city: "Cali",
-    vehicle: "GPS 4G + Reacción 24/7",
-  },
-]
-
-function CertifiedTrustAndVoicesSection() {
-  return (
-    <section
-      id="respaldo"
-      className="scroll-mt-16 relative py-24 md:py-32 bg-[#050810] border-b border-white/[0.06]"
-    >
-      <div className="max-w-7xl mx-auto px-4 md:px-8">
-        <div className="max-w-3xl mb-14 md:mb-16">
-          <h2 className="font-display text-3xl sm:text-4xl md:text-[2.85rem] font-semibold leading-[1.08] tracking-[-0.032em] text-[#F8FAFC] text-balance">
-            Técnicos certificados en tu puerta.{" "}
-            <span className="text-[#A39EB8] font-normal">
-              Transparencia total en cada{" "}
-            </span>
-            <span className="font-semibold text-[#00F0FF] whitespace-nowrap">
-              [SERVICIO]
-            </span>
-            <span className="text-[#A39EB8] font-normal">.</span>
-          </h2>
-        </div>
-
-        {/* Architectural Horizontal Ledger */}
-        <div className="divide-y divide-white/[0.08] border-y border-white/[0.08]">
-          {TRUST_COMMITMENTS.map((item) => {
-            const Icon = item.icon
-            return (
-              <div
-                key={item.title}
-                className="py-7 grid grid-cols-1 md:grid-cols-12 gap-4 md:gap-8 items-center"
+      {/* ════════════════════════════════════════════════════════════════
+          SECTION 03: ORVA LIVE OPERATIONAL CONSOLE & CLONED CONTROLS
+         ════════════════════════════════════════════════════════════════ */}
+      <section
+        id="telemetria"
+        className={cn(
+          "scroll-mt-16 py-16 md:py-24 border-y border-[#232429] transition-colors motion-reduce:transition-none duration-200",
+          isLightConsole
+            ? "bg-[#D8DEE9] text-[#0B0B0D]"
+            : "bg-[#16181D] text-[#E2E8F0]"
+        )}
+      >
+        <div id="anatomia" className="max-w-7xl mx-auto px-4 md:px-8 flex flex-col gap-8">
+          {/* Operational Header + Dual-Mode Parity Switch */}
+          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-5 pb-6 border-b border-[#64748B]">
+            <div className="flex flex-col gap-2">
+              <span
+                className={cn(
+                  "font-mono text-[11px] font-bold uppercase tracking-[0.14em]",
+                  secondaryConsoleInk
+                )}
               >
-                <div className="md:col-span-3 flex items-center gap-3.5">
-                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#0B0F19] border border-violet-500/25 text-[#00F0FF]">
-                    <Icon className="w-5 h-5" />
+                03 / ORVA LIVE · TELEMETRÍA TRACCAR &amp; CONTROL UNIFICADO
+              </span>
+              <h2 className="font-display font-black uppercase text-2xl sm:text-4xl tracking-[-0.03em]">
+                PARIDAD OPERATIVA WEB + APP
+              </h2>
+            </div>
+
+            {/* Vehicle Preset Tabs + Surface Polarity Preview */}
+            <div className="flex flex-wrap items-center gap-2.5">
+              {VEHICLE_PROFILES.map((profile) => {
+                const selected = profile.id === selectedVehicleId
+                return (
+                  <button
+                    key={profile.id}
+                    type="button"
+                    onClick={() => {
+                      setSelectedVehicleId(profile.id)
+                      setIsEngineCut(false)
+                    }}
+                    aria-pressed={selected}
+                    className={cn(
+                      "h-10 px-3.5 rounded-[6px] font-mono text-[11px] font-bold uppercase tracking-[0.1em] cursor-pointer",
+                      isLightConsole
+                        ? selected
+                          ? "neu-inset-light"
+                          : "neu-raised-light"
+                        : selected
+                          ? "neu-inset-dark"
+                          : "neu-raised-dark"
+                    )}
+                  >
+                    {profile.label}
+                  </button>
+                )
+              })}
+
+              <button
+                type="button"
+                aria-pressed={isLightConsole}
+                onClick={() =>
+                  setConsolePolarity((p) => (p === "dark" ? "light" : "dark"))
+                }
+                className={cn(
+                  "h-10 px-3.5 rounded-[6px] font-mono text-[11px] font-bold uppercase tracking-[0.1em] cursor-pointer inline-flex items-center gap-2",
+                  isLightConsole ? "neu-raised-light" : "neu-raised-dark"
+                )}
+              >
+                <StatusLed tone="neutral" polarity={consolePolarity} />
+                <span>{isLightConsole ? "MODO CLARO" : "MODO OSCURO"}</span>
+              </button>
+            </div>
+          </div>
+
+          {/* 12-Column Split: Anatomical Stage + Cloned Controls */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+            {/* Left 7 Cols: Interactive Plate & Flat 0px Telemetry Bar */}
+            <div className="lg:col-span-7 flex flex-col gap-3">
+              <div className="flex flex-col border border-[#64748B] bg-[#0B0B0D]">
+                {/* Top Telemetry HUD Strip above plate to guarantee zero pin collisions */}
+                <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 border-b border-[#64748B] bg-[#16181D]">
+                  <div className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#E2E8F0]">
+                    UNIDAD: <strong>{activeVehicle.plate}</strong> · {activeVehicle.city}
                   </div>
-                  <span className="tabular-telemetry text-xl sm:text-2xl font-bold text-[#F8FAFC]">
-                    {item.metric}
-                  </span>
+                  <div
+                    className={cn(
+                      "px-2.5 py-0.5 border font-mono text-[10px] font-bold uppercase tracking-[0.12em] inline-flex items-center gap-1.5",
+                      isEngineCut
+                        ? "bg-[#D91E36] text-white border-[#0B0B0D]"
+                        : "bg-[#121317] text-[#E2E8F0] border-[#64748B]"
+                    )}
+                  >
+                    {isEngineCut ? "BLOQUEO 0 KM/H ACTIVO" : "ORVA LIVE ACTIVO"}
+                  </div>
                 </div>
-                <h3 className="md:col-span-4 text-lg font-semibold text-[#F8FAFC] tracking-[-0.015em]">
-                  {item.title}
-                </h3>
-                <p className="md:col-span-5 text-sm text-[#B4B0C8] leading-relaxed">
-                  {item.desc}
+
+                <div className="relative aspect-[16/10] w-full bg-[#0B0B0D] overflow-hidden select-none">
+                  <img
+                    src={activeVehicle.imgSrc}
+                    alt={activeVehicle.imgAlt}
+                    width={activeVehicle.imgWidth}
+                    height={activeVehicle.imgHeight}
+                    loading="lazy"
+                    className="w-full h-full object-cover object-center opacity-90"
+                  />
+
+                  {/* Interactive Flat 0px Module Markers */}
+                  {TELEMETRY_MODULES.map((mod) => {
+                    const active = mod.code === selectedModCode
+                    return (
+                      <button
+                        key={mod.code}
+                        type="button"
+                        onClick={() => setSelectedModCode(mod.code)}
+                        style={{ left: `${mod.x}%`, top: `${mod.y}%` }}
+                        aria-pressed={active}
+                        className={cn(
+                          "absolute -translate-x-1/2 -translate-y-1/2 px-2 py-1 border font-mono text-[10px] font-bold uppercase tracking-[0.1em] cursor-pointer transition-colors motion-reduce:transition-none inline-flex items-center gap-1.5 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E2E8F0]",
+                          active
+                            ? "bg-[#E2E8F0] text-[#0B0B0D] border-[#0B0B0D]"
+                            : "bg-[#16181D] text-[#E2E8F0] border-[#64748B] hover:bg-[#232429]"
+                        )}
+                      >
+                        <span
+                          className={cn(
+                            "w-1.5 h-3 inline-block",
+                            mod.tone === "violet"
+                              ? active
+                                ? "bg-[#5A29E4] border border-[#0B0B0D]"
+                                : "bg-[#5A29E4] border border-[#E2E8F0]"
+                              : mod.tone === "amber"
+                                ? "bg-[#E9A100] border border-[#0B0B0D]"
+                                : "bg-[#D91E36]"
+                          )}
+                          aria-hidden="true"
+                        />
+                        <span>{mod.code}</span>
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+
+              {/* Flat 0px Live Telemetry Readout Strip ("Plano para leer") */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                <div className={cn(isLightConsole ? "flat-readout-light" : "flat-readout-dark", "p-3 font-mono")}>
+                  <span className={cn("block text-[10px] uppercase", secondaryConsoleInk)}>
+                    VELOCIDAD
+                  </span>
+                  <div className="flex items-center gap-2 mt-0.5">
+                    {isEngineCut && (
+                      <span
+                        className="inline-block w-2 h-2 rounded-[2px] bg-[#D91E36] shrink-0"
+                        aria-hidden="true"
+                      />
+                    )}
+                    <strong className="text-lg tabular-telemetry">
+                      {liveSpeed} KM/H
+                    </strong>
+                  </div>
+                </div>
+                <div className={cn(isLightConsole ? "flat-readout-light" : "flat-readout-dark", "p-3 font-mono")}>
+                  <span className={cn("block text-[10px] uppercase", secondaryConsoleInk)}>
+                    BATERÍA
+                  </span>
+                  <strong className="text-lg tabular-telemetry">{activeVehicle.voltage}</strong>
+                </div>
+                <div className={cn(isLightConsole ? "flat-readout-light" : "flat-readout-dark", "p-3 font-mono")}>
+                  <span className={cn("block text-[10px] uppercase", secondaryConsoleInk)}>
+                    IGNICIÓN
+                  </span>
+                  <strong className="text-lg tabular-telemetry">
+                    {isEngineCut ? "CORTADA" : "ACTIVA"}
+                  </strong>
+                </div>
+                <div className={cn(isLightConsole ? "flat-readout-light" : "flat-readout-dark", "p-3 font-mono")}>
+                  <span className={cn("block text-[10px] uppercase", secondaryConsoleInk)}>
+                    GPS 4G
+                  </span>
+                  <div className="mt-1 flex flex-col">
+                    {activeVehicle.coords.split(" · ").map((coordPart) => (
+                      <strong
+                        key={coordPart}
+                        className="text-[11px] leading-snug tabular-telemetry block whitespace-nowrap"
+                      >
+                        {coordPart}
+                      </strong>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              {/* Active Module Detail */}
+              <div className={cn(isLightConsole ? "flat-readout-light" : "flat-readout-dark", "p-4 flex flex-col gap-1")}>
+                <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-xs">
+                  <strong className="uppercase tracking-[0.08em]">
+                    {activeModule.code} · {activeModule.title}
+                  </strong>
+                  <span className={cn("text-[11px]", secondaryConsoleInk)}>{activeModule.spec}</span>
+                </div>
+                <p className={cn("text-xs sm:text-sm leading-relaxed", secondaryConsoleInk)}>
+                  {activeModule.detail}
                 </p>
               </div>
-            )
-          })}
-        </div>
+            </div>
 
-        {/* Verified Voices Strip */}
-        <div className="mt-16 grid grid-cols-1 md:grid-cols-3 gap-8 md:gap-0 md:divide-x md:divide-white/[0.08]">
-          {VERIFIED_VOICES.map((v, idx) => (
-            <blockquote
-              key={v.author}
-              className={`flex flex-col justify-between gap-5 ${
-                idx === 0 ? "md:pr-8" : idx === 1 ? "md:px-8" : "md:pl-8"
-              }`}
-            >
-              <div
-                className="flex gap-1"
-                aria-label="Calificación 5 de 5 estrellas"
-              >
-                {[0, 1, 2, 3, 4].map((star) => (
-                  <Star
-                    key={star}
-                    className="w-3.5 h-3.5 text-[#F59E0B] fill-[#F59E0B]"
-                  />
-                ))}
+            {/* Right 5 Cols: Flat Module Stack (MOD-01..04) + Cloned Tactical Buttons */}
+            <div className="lg:col-span-5 flex flex-col justify-between gap-4">
+              <div className="flex flex-col gap-2">
+                {TELEMETRY_MODULES.map((mod) => {
+                  const selected = mod.code === selectedModCode
+                  return (
+                    <button
+                      key={mod.code}
+                      type="button"
+                      aria-pressed={selected}
+                      onClick={() => setSelectedModCode(mod.code)}
+                      className={cn(
+                        "w-full text-left p-3.5 transition-colors motion-reduce:transition-none cursor-pointer flex items-center justify-between gap-3",
+                        isLightConsole ? "flat-readout-light" : "flat-readout-dark",
+                        selected && "border-[1.5px]",
+                        selected && !isLightConsole ? "border-[#E2E8F0] bg-[#121317]" : "",
+                        selected && isLightConsole ? "border-[#0B0B0D] bg-[#FFFFFF]" : ""
+                      )}
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <StatusLed tone={mod.tone} polarity={consolePolarity} />
+                        <div className="min-w-0">
+                          <div className="font-mono text-[11px] font-bold uppercase tracking-[0.1em] leading-snug">
+                            {mod.code} · {mod.title}
+                          </div>
+                          <div className={cn("font-mono text-[10px] uppercase tracking-[0.08em]", secondaryConsoleInk)}>
+                            {mod.spec}
+                          </div>
+                        </div>
+                      </div>
+                      <span className={cn("font-mono text-xs", secondaryConsoleInk)} aria-hidden="true">→</span>
+                    </button>
+                  )
+                })}
               </div>
-              <p className="text-sm text-[#F8FAFC]/90 leading-relaxed">
-                &ldquo;{v.quote}&rdquo;
-              </p>
-              <footer className="flex items-center justify-between text-xs text-[#B4B0C8]">
-                <span className="font-semibold text-[#F8FAFC]">{v.author}</span>
-                <span>
-                  {v.city} · {v.vehicle}
-                </span>
-              </footer>
-            </blockquote>
-          ))}
+
+              {/* Cloned Web + App Operational Controls */}
+              <div className="flex flex-col gap-3 pt-2 border-t border-[#64748B]">
+                <div className={cn("font-mono text-[10px] font-bold uppercase tracking-[0.14em]", secondaryConsoleInk)}>
+                  CONTROLES UNIFICADOS WEB + APP
+                </div>
+
+                <SolicitarServicioButton
+                  polarity={consolePolarity}
+                  onClick={() => router.push("/servicios/nuevo?tipo=instalacion")}
+                  className="w-full justify-between"
+                />
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <CorteMotorButton
+                    polarity={consolePolarity}
+                    active={isEngineCut}
+                    label={isEngineCut ? "RESTABLECER →" : "CORTE 0 KM/H →"}
+                    onClick={() => {
+                      setIsEngineCut((prev) => !prev)
+                      setSelectedModCode("MOD-02")
+                    }}
+                  />
+                  <Token24hButton
+                    polarity={consolePolarity}
+                    onClick={() => {
+                      setSelectedModCode("MOD-04")
+                      setTokenNotice(
+                        `ENLACE ORVA 24/7 GENERADO PARA ${activeVehicle.plate} · SOLO LECTURA TRACCAR`
+                      )
+                    }}
+                  />
+                </div>
+
+                {tokenNotice && (
+                  <div
+                    role="status"
+                    className={cn(
+                      isLightConsole ? "flat-readout-light" : "flat-readout-dark",
+                      "px-3 py-2 font-mono text-[10px] uppercase tracking-[0.1em] flex items-center justify-between gap-2"
+                    )}
+                  >
+                    <span>{tokenNotice}</span>
+                    <button
+                      type="button"
+                      onClick={() => setTokenNotice(null)}
+                      className="underline cursor-pointer shrink-0 min-h-6 px-2 inline-flex items-center"
+                    >
+                      CERRAR
+                    </button>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
         </div>
-      </div>
-    </section>
-  )
-}
+      </section>
 
-/* ════════════════════════════════════════════════════════════════════════
-   4. CIERRE MONUMENTAL NEXAFLOW & HORIZONTE VECTORIAL TEC360
-   ════════════════════════════════════════════════════════════════════════ */
-
-const footerNav = [
-  { label: "Instalaciones", href: "/servicios/nuevo?tipo=instalacion" },
-  { label: "Equipo de Reacción 24/7", href: "/servicios/nuevo?tipo=recuperacion" },
-  { label: "Mecánica Básica", href: "/servicios/nuevo?tipo=mecanica" },
-  { label: "Mis Servicios", href: "/servicios" },
-  { label: "Descargar App", href: "/descargar-app" },
-  { label: "Iniciar Sesión", href: "/login" },
-]
-
-function NexaflowClosingFooter() {
-  const closeRef = useRef<HTMLElement | null>(null)
-
-  useEffect(() => {
-    const el = closeRef.current
-    if (!el) return
-
-    let frame = 0
-    const onMove = (event: PointerEvent) => {
-      cancelAnimationFrame(frame)
-      frame = requestAnimationFrame(() => {
-        const rect = el.getBoundingClientRect()
-        if (event.clientY < rect.top - 200 || event.clientY > rect.bottom + 200) {
-          return
-        }
-        const x = Math.max(
-          0,
-          Math.min(100, ((event.clientX - rect.left) / rect.width) * 100)
-        )
-        const y = Math.max(
-          0,
-          Math.min(100, ((event.clientY - rect.top) / rect.height) * 100)
-        )
-        el.style.setProperty("--mouse-x", `${x.toFixed(1)}%`)
-        el.style.setProperty("--mouse-y", `${y.toFixed(1)}%`)
-      })
-    }
-
-    window.addEventListener("pointermove", onMove, { passive: true })
-    return () => {
-      cancelAnimationFrame(frame)
-      window.removeEventListener("pointermove", onMove)
-    }
-  }, [])
-
-  return (
-    <footer
-      id="contacto"
-      ref={closeRef}
-      className="scroll-mt-16 t360-silk-stage relative overflow-hidden pt-24 md:pt-32 pb-10"
-    >
-      <div className="t360-aurora-one" aria-hidden="true" />
-      <div className="t360-aurora-two" aria-hidden="true" />
-      <div className="t360-pointer-light" aria-hidden="true" />
-
-      <div className="relative z-10 max-w-7xl mx-auto px-4 md:px-8 flex flex-col gap-16 md:gap-20">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-end">
-          <div className="lg:col-span-7 flex flex-col gap-6">
-            <h2 className="font-display text-3xl sm:text-4xl md:text-[3.1rem] font-semibold leading-[1.06] tracking-[-0.034em] text-[#F8FAFC] text-balance">
-              ¿Listo para blindar tu vehículo,{" "}
-              <span className="text-[#A39EB8] font-normal">
-                pedir mecánica a domicilio o activar nuestra central{" "}
-              </span>
-              <span className="tabular-telemetry font-semibold text-[#00F0FF] whitespace-nowrap">
-                [24/7]
-              </span>
-              <span className="text-[#A39EB8] font-normal">?</span>
+      {/* ════════════════════════════════════════════════════════════════
+          SECTION 04: OPERATIONAL PROTOCOL & ORVA MODULAR ARCHITECTURE
+         ════════════════════════════════════════════════════════════════ */}
+      <section
+        id="protocolo"
+        className="scroll-mt-16 py-16 md:py-24 bg-[#0B0B0D] text-[#E2E8F0] border-b border-[#232429]"
+      >
+        <div id="ecosistema" className="max-w-7xl mx-auto px-4 md:px-8 flex flex-col gap-10">
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-6 border-b border-[#232429]">
+            <h2 className="font-display font-black uppercase text-2xl sm:text-4xl tracking-[-0.03em]">
+              04 / PROTOCOLO DE OPERACIÓN EN 3 PASOS
             </h2>
-
-            <div className="flex flex-wrap items-center gap-3 pt-1">
-              <Link
-                href="/servicios/nuevo?tipo=instalacion"
-                className="inline-flex items-center gap-2.5 px-7 py-4 rounded-xl bg-[#7C3AED] hover:bg-[#8B5CF6] text-[#F8FAFC] font-semibold text-sm sm:text-base border border-violet-400/35 transition-colors"
-              >
-                <span>Agendar Servicio</span>
-                <ArrowRight className="w-4 h-4 text-[#00F0FF]" />
-              </Link>
-              <Link
-                href="/descargar-app"
-                className="inline-flex items-center gap-2 px-6 py-4 rounded-xl bg-[#0B0F19]/90 hover:bg-[#111827] text-[#F8FAFC] font-medium text-sm sm:text-base border border-white/12 transition-colors"
-              >
-                <span>Descargar App Android</span>
-                <ArrowUpRight className="w-4 h-4 text-[#00F0FF]" />
-              </Link>
-            </div>
+            <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#CBD5E1]">
+              CERO FRICCIÓN · DESDE EL CELULAR O CONSOLA WEB
+            </span>
           </div>
 
-          <div className="lg:col-span-5 flex flex-col gap-5 lg:items-end lg:text-right">
-            <div>
-              <span className="block text-xs text-[#B4B0C8] mb-1.5">
-                Central Operativa &amp; WhatsApp 24/7:
-              </span>
-              <a
-                href="https://wa.me/573052156601?text=Hola%20Tec360%2C%20quiero%20solicitar%20un%20servicio%20vehicular"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="t360-hairline-link tabular-telemetry text-xl sm:text-2xl font-semibold text-[#F8FAFC] hover:text-[#00F0FF] transition-colors"
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            {OPERATION_STEPS.map((item) => (
+              <div
+                key={item.step}
+                className="flat-readout-dark p-6 flex flex-col justify-between gap-6"
               >
-                <span>+57 305 215 6601</span>
-                <ArrowUpRight className="w-5 h-5 text-[#00F0FF]" />
-              </a>
-            </div>
-
-            <div>
-              <span className="block text-xs text-[#B4B0C8] mb-1.5">
-                Soporte técnico y corporativo:
-              </span>
-              <a
-                href="mailto:tracktec.soporte@gmail.com"
-                className="t360-hairline-link text-base sm:text-lg font-medium text-[#F8FAFC] hover:text-[#00F0FF] transition-colors"
-              >
-                <span>tracktec.soporte@gmail.com</span>
-                <ArrowUpRight className="w-4 h-4 text-[#00F0FF]" />
-              </a>
-            </div>
-          </div>
-        </div>
-
-        <nav
-          aria-label="Navegación de pie de página"
-          className="pt-8 border-t border-white/[0.10] flex flex-wrap items-center justify-between gap-x-6 gap-y-3"
-        >
-          <div className="flex flex-wrap items-center gap-x-7 gap-y-2.5">
-            {footerNav.map((item) => (
-              <Link
-                key={item.href}
-                href={item.href}
-                className="t360-hairline-link text-sm font-medium text-[#B4B0C8] hover:text-[#F8FAFC] transition-colors"
-              >
-                <span>{item.label}</span>
-              </Link>
+                <div className="flex flex-col gap-3">
+                  <span className="font-mono text-xs font-bold uppercase tracking-[0.12em] text-[#E2E8F0]">
+                    {item.step}
+                  </span>
+                  <p className="text-sm text-[#CBD5E1] leading-relaxed">
+                    {item.detail}
+                  </p>
+                </div>
+                <div className="pt-3 border-t border-[#232429] font-mono text-[10px] uppercase tracking-[0.12em] text-[#CBD5E1]">
+                  {item.metric}
+                </div>
+              </div>
             ))}
           </div>
 
-          <span className="text-xs text-[#B4B0C8]">
-            Medellín · Bogotá · Cali · Cobertura Nacional
-          </span>
-        </nav>
-
-        <div className="pt-2 flex flex-col md:flex-row items-start md:items-center justify-between gap-6 select-none">
-          <Tec360Logo size="xl" />
-          <div className="flex flex-col md:items-end text-left md:text-right">
-            <span className="text-[11px] font-mono font-bold uppercase tracking-[0.08em] text-[#00F0FF]">
-              Seguridad Vehicular Integral 360°
-            </span>
-            <span className="text-xs text-[#B4B0C8] mt-1">
-              Blindaje electrónico · Reacción 24/7 · Mecánica express en Colombia
-            </span>
+          {/* 6-Module ORVA Brand Ecosystem Bar */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
+            {ORVA_MODULES.map((mod) => (
+              <div
+                key={mod.name}
+                className="flat-readout-dark p-3.5 flex flex-col justify-between gap-2"
+              >
+                <div className="flex items-center gap-2">
+                  <StatusLed tone={mod.tone} polarity="dark" className="h-4 w-1" />
+                  <span className="font-mono text-xs font-bold uppercase tracking-[0.1em] text-[#E2E8F0]">
+                    {mod.name}
+                  </span>
+                </div>
+                <span className="text-[11px] text-[#CBD5E1] leading-snug">
+                  {mod.role}
+                </span>
+              </div>
+            ))}
           </div>
         </div>
+      </section>
 
-        <div className="pt-6 border-t border-white/[0.08] flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[#B4B0C8]">
-          <p>
-            © 2026 Tec360 Seguridad. Instalaciones, Reacción 24/7 &amp; Mecánica
-            Básica.
-          </p>
-          <div className="flex items-center gap-5">
-            <Link
-              href="/terminos"
-              className="hover:text-[#F8FAFC] transition-colors"
-            >
-              Términos y Condiciones
-            </Link>
-            <Link
-              href="/privacidad"
-              className="hover:text-[#F8FAFC] transition-colors"
-            >
-              Política de Privacidad
-            </Link>
+      {/* ════════════════════════════════════════════════════════════════
+          SECTION 05: ORVA FLOTAS & ORVA PRO + ARCHITECTURAL FOOTER
+         ════════════════════════════════════════════════════════════════ */}
+      <section
+        id="b2b-flotas"
+        className="scroll-mt-16 py-16 md:py-24 bg-[#16181D] text-[#E2E8F0] border-b border-[#232429]"
+      >
+        <div id="respaldo" className="max-w-7xl mx-auto px-4 md:px-8">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center border border-[#64748B] bg-[#0B0B0D] p-6 sm:p-10">
+            <div className="lg:col-span-8 flex flex-col gap-4">
+              <span className="font-mono text-[11px] font-bold uppercase tracking-[0.14em] text-[#CBD5E1]">
+                05 / ORVA FLOTAS &amp; ORVA PRO · B2B
+              </span>
+              <h2 className="font-display font-black uppercase text-2xl sm:text-4xl tracking-[-0.03em] leading-[1.02]">
+                GESTIÓN DE FLOTAS Y RECAUDO DIRECTO PARA TALLERES
+              </h2>
+              <p className="text-sm sm:text-base text-[#CBD5E1] max-w-[60ch] leading-relaxed">
+                Unifica camiones de carga pesada, SUVs ejecutivas y motocicletas
+                de despacho bajo un mismo tablero ORVA Live con geocercas,
+                auditoría de rutas y red de talleres ORVA Pro (RECAUDO DIRECTO ·
+                CERO DISPERSIONES).
+              </p>
+            </div>
+
+            <div className="lg:col-span-4 flex flex-col sm:flex-row lg:flex-col gap-3">
+              <Link
+                href="/register?tipo=empresa"
+                className="neu-raised-dark inline-flex items-center justify-between gap-3 h-12 px-4 rounded-[6px] font-mono text-xs font-bold uppercase tracking-[0.12em] text-[#E2E8F0]"
+              >
+                <span className="inline-flex items-center gap-2.5">
+                  <StatusLed tone="violet" polarity="dark" />
+                  <span>SOLICITAR DEMO FLOTAS →</span>
+                </span>
+              </Link>
+              <Link
+                href="/descargar-app"
+                className="neu-raised-dark inline-flex items-center justify-center gap-2 h-11 px-4 rounded-[6px] font-mono text-[11px] font-bold uppercase tracking-[0.12em] text-[#CBD5E1] hover:text-white"
+              >
+                <span>DESCARGAR APP MÓVIL →</span>
+              </Link>
+            </div>
           </div>
         </div>
-      </div>
-    </footer>
-  )
-}
+      </section>
 
-export function Features() {
-  return (
-    <>
-      <ServicesVideoShowcaseSection />
-      <EcosystemCircuitSection />
-      <CertifiedTrustAndVoicesSection />
-      <NexaflowClosingFooter />
+      <footer
+        id="contacto"
+        className="scroll-mt-16 bg-[#0B0B0D] text-[#E2E8F0] pt-14 pb-10"
+      >
+        <div className="max-w-7xl mx-auto px-4 md:px-8 flex flex-col gap-10">
+          <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-6 pb-8 border-b border-[#232429]">
+            <OrvaLogo size="lg" tone="platinum" />
+
+            <div className="flex flex-wrap items-center gap-6 font-mono text-xs">
+              <a
+                href="https://wa.me/573052156601?text=Hola%20ORVA%2C%20requiero%20informaci%C3%B3n%20operativa"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="hover:text-white text-[#E2E8F0] underline-offset-4 hover:underline py-1.5 inline-flex items-center"
+              >
+                CENTRAL 24/7: +57 305 215 6601 →
+              </a>
+              <a
+                href="mailto:tracktec.soporte@gmail.com"
+                className="hover:text-white text-[#CBD5E1] underline-offset-4 hover:underline py-1.5 inline-flex items-center"
+              >
+                tracktec.soporte@gmail.com
+              </a>
+            </div>
+          </div>
+
+          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 font-mono text-[11px] uppercase tracking-[0.1em] text-[#CBD5E1]">
+            <span>MEDELLÍN · BOGOTÁ · CALI · COBERTURA NACIONAL</span>
+            <div className="flex flex-wrap items-center gap-5">
+              <Link href="/servicios/nuevo" className="hover:text-white py-1.5 inline-flex items-center">
+                SOLICITAR SERVICIO
+              </Link>
+              <Link href="/gps" className="hover:text-white py-1.5 inline-flex items-center">
+                CONSOLA GPS
+              </Link>
+              <Link href="/terminos" className="hover:text-white py-1.5 inline-flex items-center">
+                TÉRMINOS
+              </Link>
+              <Link href="/privacidad" className="hover:text-white py-1.5 inline-flex items-center">
+                PRIVACIDAD
+              </Link>
+            </div>
+          </div>
+        </div>
+      </footer>
     </>
   )
 }

@@ -1,5 +1,6 @@
 "use client"
 
+import { useId } from "react"
 import { motion } from "framer-motion"
 import {
     Check,
@@ -13,34 +14,37 @@ import {
     OctagonAlert,
     Link2,
     Zap,
+    Wrench,
+    Package,
+    Truck,
 } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { Input } from "@/components/ui/input"
+import { StatusLed } from "@/components/ui/button"
 
 interface ServiceType {
     id: string
     label: string
     subtitle?: string
     icon: React.ElementType
-    color: string
 }
 
 const installationServices: ServiceType[] = [
-    { id: "camera_installation", label: "Dashcam Vehicular", subtitle: "Instalación nueva", icon: Video, color: "bg-violet-600 text-white" },
-    { id: "alarm_installation", label: "Alarmas", subtitle: "Instalación nueva", icon: AlertTriangle, color: "bg-rose-600 text-white" },
-    { id: "gps_installation", label: "GPS Satelital", subtitle: "Instalación nueva", icon: MapPin, color: "bg-cyan-600 text-white" },
-    { id: "camera_maintenance", label: "Mant. Dashcam", subtitle: "Revisión técnica", icon: Shield, color: "bg-violet-500/80 text-white" },
-    { id: "alarm_maintenance", label: "Mant. Alarmas", subtitle: "Revisión técnica", icon: Shield, color: "bg-rose-500/80 text-white" },
-    { id: "gps_maintenance", label: "Mant. GPS", subtitle: "Revisión técnica", icon: Shield, color: "bg-cyan-500/80 text-white" },
+    { id: "camera_installation", label: "Dashcam Vehicular", subtitle: "Instalación nueva", icon: Video },
+    { id: "alarm_installation", label: "Alarmas", subtitle: "Instalación nueva", icon: AlertTriangle },
+    { id: "gps_installation", label: "GPS Satelital", subtitle: "Instalación nueva", icon: MapPin },
+    { id: "camera_maintenance", label: "Mant. Dashcam", subtitle: "Revisión técnica", icon: Shield },
+    { id: "alarm_maintenance", label: "Mant. Alarmas", subtitle: "Revisión técnica", icon: Shield },
+    { id: "gps_maintenance", label: "Mant. GPS", subtitle: "Revisión técnica", icon: Shield },
 ]
 
 const quickMechanicsServices: ServiceType[] = [
-    { id: "oil_change", label: "Cambio de Aceite", subtitle: "Aceite + filtro (< 45 min)", icon: Droplets, color: "bg-amber-500 text-white" },
-    { id: "tire_change", label: "Cambio de Llantas", subtitle: "Desvare / repuesto (< 30 min)", icon: Disc, color: "bg-orange-500 text-white" },
-    { id: "battery_service", label: "Batería / Corriente", subtitle: "Inicio o reemplazo (< 30 min)", icon: BatteryCharging, color: "bg-emerald-500 text-white" },
-    { id: "brake_service", label: "Pastillas de Freno", subtitle: "Cambio y ajuste (< 1 hora)", icon: OctagonAlert, color: "bg-rose-500 text-white" },
-    { id: "chain_kit_service", label: "Kit de Arrastre", subtitle: "Cadena moto (< 45 min)", icon: Link2, color: "bg-violet-500 text-white" },
-    { id: "spark_bulbs_wipers", label: "Vehículo no enciende", subtitle: "Falla de arranque / corriente (< 30 min)", icon: Zap, color: "bg-amber-400 text-slate-950" },
+    { id: "oil_change", label: "Cambio de Aceite", subtitle: "Aceite + filtro (< 45 min)", icon: Droplets },
+    { id: "tire_change", label: "Cambio de Llantas", subtitle: "Desvare / repuesto (< 30 min)", icon: Disc },
+    { id: "battery_service", label: "Batería / Corriente", subtitle: "Inicio o reemplazo (< 30 min)", icon: BatteryCharging },
+    { id: "brake_service", label: "Pastillas de Freno", subtitle: "Cambio y ajuste (< 1 hora)", icon: OctagonAlert },
+    { id: "chain_kit_service", label: "Kit de Arrastre", subtitle: "Cadena moto (< 45 min)", icon: Link2 },
+    { id: "spark_bulbs_wipers", label: "Vehículo no enciende", subtitle: "Falla de arranque (< 30 min)", icon: Zap },
 ]
 
 interface ServiceTypeSelectorProps {
@@ -62,11 +66,19 @@ export function ServiceTypeSelector({
     suppliesNotes = "",
     onSuppliesNotesChange,
 }: ServiceTypeSelectorProps) {
-    const items = category === "mechanics" ? quickMechanicsServices : installationServices
+    const suppliesInputId = useId()
+    const isMechanics = category === "mechanics"
+    const items = isMechanics ? quickMechanicsServices : installationServices
+    const ledTone = isMechanics ? "amber" : "violet"
+    const activeBorderClass = isMechanics ? "border-l-[#E9A100]" : "border-l-[#5A29E4]"
 
     return (
         <div className="space-y-6">
-            <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3">
+            <div
+                role="radiogroup"
+                aria-label="Tipos de servicio"
+                className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3"
+            >
                 {items.map((item) => {
                     const isSelected = selected === item.id
                     const Icon = item.icon
@@ -75,36 +87,44 @@ export function ServiceTypeSelector({
                         <motion.button
                             key={item.id}
                             type="button"
+                            role="radio"
+                            aria-checked={isSelected}
                             onClick={() => onChange(item.id)}
-                            whileHover={{ scale: 1.015 }}
                             whileTap={{ scale: 0.985 }}
                             className={cn(
-                                "relative flex flex-col items-center justify-center gap-2.5 rounded-xl border p-4 text-center transition-all duration-200 cursor-pointer",
-                                "border-white/[0.08] bg-[#0B0F19]/90 backdrop-blur-md hover:border-white/20 hover:bg-[#111827]/70",
-                                isSelected && (category === "mechanics"
-                                    ? "border-amber-500/80 ring-1 ring-amber-500/50 bg-amber-500/10 text-amber-300"
-                                    : "border-violet-500/80 ring-1 ring-violet-500/50 bg-violet-500/10 text-violet-300")
+                                "relative flex flex-col items-start justify-between gap-3 rounded-[6px] p-4 text-left transition-all duration-150 cursor-pointer focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-[#0B0B0D] dark:focus-visible:outline-[#E2E8F0]",
+                                isSelected
+                                    ? cn(
+                                        "neu-inset-light dark:neu-inset-dark border-l-[3px] text-[#0B0B0D] dark:text-[#E2E8F0]",
+                                        activeBorderClass
+                                    )
+                                    : "neu-raised-light dark:neu-raised-dark text-[#0B0B0D] dark:text-[#E2E8F0] hover:bg-[#FFFFFF] dark:hover:bg-[#2B2E38]"
                             )}
                         >
-                            {isSelected && (
-                                <div className={cn(
-                                    "absolute right-2.5 top-2.5 rounded-full p-0.5",
-                                    category === "mechanics" ? "bg-amber-500 text-slate-950" : "bg-violet-500 text-white"
-                                )}>
-                                    <Check className="h-3 w-3" />
+                            <div className="w-full flex items-center justify-between gap-2">
+                                <div className="inline-flex items-center gap-2">
+                                    <StatusLed
+                                        tone={isSelected ? ledTone : "neutral"}
+                                        className="border-[#0B0B0D] dark:border-[#E2E8F0]"
+                                    />
+                                    <span className="p-2 rounded-[6px] border border-[#64748B] bg-[#E8ECF4] dark:bg-[#121317] text-[#0B0B0D] dark:text-[#E2E8F0]">
+                                        <Icon className="h-4 w-4" aria-hidden="true" />
+                                    </span>
                                 </div>
-                            )}
-
-                            <div className={cn("rounded-xl p-3 shadow-md", item.color)}>
-                                <Icon className="h-5 w-5" />
+                                {isSelected && (
+                                    <Check
+                                        className="h-4 w-4 text-[#0B0B0D] dark:text-[#E2E8F0] shrink-0"
+                                        aria-hidden="true"
+                                    />
+                                )}
                             </div>
 
-                            <div className="space-y-1">
-                                <span className="block text-xs sm:text-sm font-bold font-display text-white leading-tight">
+                            <div className="space-y-1 w-full">
+                                <span className="block text-xs sm:text-sm font-bold font-display text-[#0B0B0D] dark:text-[#E2E8F0] leading-tight">
                                     {item.label}
                                 </span>
                                 {item.subtitle && (
-                                    <span className="block text-[11px] font-mono text-slate-400 leading-tight">
+                                    <span className="block text-[11px] font-mono text-[#334155] dark:text-[#CBD5E1] leading-tight">
                                         {item.subtitle}
                                     </span>
                                 )}
@@ -114,111 +134,124 @@ export function ServiceTypeSelector({
                 })}
             </div>
 
-            {category === "installations" && (
-                <div className="p-4 sm:p-5 rounded-xl border border-violet-500/25 bg-violet-500/5 backdrop-blur-md space-y-4">
+            {Boolean(selected) && (
+                <div className="p-4 sm:p-5 rounded-none border border-[#64748B] bg-[#E8ECF4] dark:bg-[#121317] space-y-4">
                     <div>
-                        <p className="text-xs font-mono font-bold text-violet-400 uppercase tracking-wider mb-2.5">
-                          Dispositivo de Seguridad · ¿Quién suministra el equipo?
+                        <p className="inline-flex items-center gap-2 text-xs font-mono font-bold text-[#0B0B0D] dark:text-[#E2E8F0] uppercase tracking-wider mb-3">
+                            <StatusLed
+                                tone={ledTone}
+                                className="border-[#0B0B0D] dark:border-[#E2E8F0]"
+                            />
+                            <span>
+                                {isMechanics
+                                    ? "Telemetría de Repuestos · ¿Quién suministra el insumo?"
+                                    : "Dispositivo de Seguridad · ¿Quién suministra el equipo?"}
+                            </span>
                         </p>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div
+                            role="radiogroup"
+                            aria-label="Suministro de equipos o repuestos"
+                            className="grid grid-cols-1 sm:grid-cols-2 gap-3"
+                        >
                             <button
                                 type="button"
+                                role="radio"
+                                aria-checked={suppliesProvider === "client"}
                                 onClick={() => onSuppliesProviderChange?.("client")}
                                 className={cn(
-                                    "flex items-start gap-3 p-3.5 rounded-xl border-2 text-left transition-all cursor-pointer",
+                                    "flex items-start gap-3 p-3.5 rounded-[6px] text-left transition-all cursor-pointer focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-[#0B0B0D] dark:focus-visible:outline-[#E2E8F0]",
                                     suppliesProvider === "client"
-                                        ? "border-violet-500 bg-violet-500/15 text-violet-300"
-                                        : "border-white/[0.08] hover:border-violet-500/40 bg-[#0B0F19]/80 text-slate-400"
+                                        ? cn("neu-inset-light dark:neu-inset-dark border-l-[3px]", activeBorderClass)
+                                        : "neu-raised-light dark:neu-raised-dark"
                                 )}
                             >
-                                <span className="text-2xl shrink-0">🧰</span>
+                                <StatusLed
+                                    tone={suppliesProvider === "client" ? ledTone : "neutral"}
+                                    className="border-[#0B0B0D] dark:border-[#E2E8F0] mt-0.5"
+                                />
+                                <Wrench
+                                    className="h-4 w-4 shrink-0 text-[#0B0B0D] dark:text-[#E2E8F0] mt-0.5"
+                                    aria-hidden="true"
+                                />
                                 <div>
-                                    <p className="text-xs sm:text-sm font-bold text-white font-display">Ya tengo el dispositivo / equipo</p>
-                                    <p className="text-[11px] text-slate-400 mt-0.5">Solo requiero la instalación profesional del técnico certificado</p>
+                                    <p className="text-xs sm:text-sm font-bold text-[#0B0B0D] dark:text-[#E2E8F0] font-display">
+                                        {isMechanics
+                                            ? "Ya tengo el repuesto / insumo"
+                                            : "Ya tengo el dispositivo / equipo"}
+                                    </p>
+                                    <p className="text-[11px] text-[#334155] dark:text-[#CBD5E1] mt-0.5">
+                                        {isMechanics
+                                            ? "Solo requiero la mano de obra del técnico certificado"
+                                            : "Solo requiero la instalación profesional del técnico certificado"}
+                                    </p>
                                 </div>
                             </button>
-                            <button
-                                type="button"
-                                onClick={() => onSuppliesProviderChange?.("technician")}
-                                className={cn(
-                                    "flex items-start gap-3 p-3.5 rounded-xl border-2 text-left transition-all cursor-pointer",
-                                    suppliesProvider === "technician"
-                                        ? "border-violet-500 bg-violet-500/15 text-violet-300"
-                                        : "border-white/[0.08] hover:border-violet-500/40 bg-[#0B0F19]/80 text-slate-400"
-                                )}
-                            >
-                                <span className="text-2xl shrink-0">📦</span>
-                                <div>
-                                    <p className="text-xs sm:text-sm font-bold text-white font-display">El técnico debe suministrar el equipo</p>
-                                    <p className="text-[11px] text-slate-400 mt-0.5">El técnico cotizará e incluirá el dispositivo homologado (GPS, Alarma o Dashcam)</p>
-                                </div>
-                            </button>
-                        </div>
-                    </div>
-                    <div>
-                        <label className="text-xs font-mono font-semibold text-slate-300 uppercase tracking-wide block mb-1.5">
-                            Marca / Modelo / Referencia del dispositivo <span className="text-slate-500 normal-case font-normal">(opcional)</span>
-                        </label>
-                        <Input
-                            placeholder="Ej: GPS Coban 303G, Dashcam 70mai A500S, Alarma Nemesis..."
-                            value={suppliesNotes}
-                            onChange={(e) => onSuppliesNotesChange?.(e.target.value)}
-                            className="bg-[#111827]/80 border-white/[0.12] text-white font-mono text-xs rounded-xl"
-                        />
-                    </div>
-                </div>
-            )}
 
-            {category === "mechanics" && (
-                <div className="p-4 sm:p-5 rounded-xl border border-amber-500/25 bg-amber-500/5 backdrop-blur-md space-y-4">
-                    <div>
-                        <p className="text-xs font-mono font-bold text-amber-400 uppercase tracking-wider mb-2.5">
-                          Telemetría de Repuestos · ¿Quién suministra el insumo?
-                        </p>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                             <button
                                 type="button"
-                                onClick={() => onSuppliesProviderChange?.("client")}
-                                className={cn(
-                                    "flex items-start gap-3 p-3.5 rounded-xl border-2 text-left transition-all cursor-pointer",
-                                    suppliesProvider === "client"
-                                        ? "border-amber-500 bg-amber-500/15 text-amber-300"
-                                        : "border-white/[0.08] hover:border-amber-500/40 bg-[#0B0F19]/80 text-slate-400"
-                                )}
-                            >
-                                <span className="text-2xl shrink-0">🧰</span>
-                                <div>
-                                    <p className="text-xs sm:text-sm font-bold text-white font-display">Ya tengo el repuesto / insumo</p>
-                                    <p className="text-[11px] text-slate-400 mt-0.5">Solo requiero la mano de obra del técnico certificado</p>
-                                </div>
-                            </button>
-                            <button
-                                type="button"
+                                role="radio"
+                                aria-checked={suppliesProvider === "technician"}
                                 onClick={() => onSuppliesProviderChange?.("technician")}
                                 className={cn(
-                                    "flex items-start gap-3 p-3.5 rounded-xl border-2 text-left transition-all cursor-pointer",
+                                    "flex items-start gap-3 p-3.5 rounded-[6px] text-left transition-all cursor-pointer focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-[#0B0B0D] dark:focus-visible:outline-[#E2E8F0]",
                                     suppliesProvider === "technician"
-                                        ? "border-amber-500 bg-amber-500/15 text-amber-300"
-                                        : "border-white/[0.08] hover:border-amber-500/40 bg-[#0B0F19]/80 text-slate-400"
+                                        ? cn("neu-inset-light dark:neu-inset-dark border-l-[3px]", activeBorderClass)
+                                        : "neu-raised-light dark:neu-raised-dark"
                                 )}
                             >
-                                <span className="text-2xl shrink-0">🚚</span>
+                                <StatusLed
+                                    tone={suppliesProvider === "technician" ? ledTone : "neutral"}
+                                    className="border-[#0B0B0D] dark:border-[#E2E8F0] mt-0.5"
+                                />
+                                {isMechanics ? (
+                                    <Truck
+                                        className="h-4 w-4 shrink-0 text-[#0B0B0D] dark:text-[#E2E8F0] mt-0.5"
+                                        aria-hidden="true"
+                                    />
+                                ) : (
+                                    <Package
+                                        className="h-4 w-4 shrink-0 text-[#0B0B0D] dark:text-[#E2E8F0] mt-0.5"
+                                        aria-hidden="true"
+                                    />
+                                )}
                                 <div>
-                                    <p className="text-xs sm:text-sm font-bold text-white font-display">El técnico debe suministrarlo</p>
-                                    <p className="text-[11px] text-slate-400 mt-0.5">El técnico cotizará e incluirá el repuesto homologado</p>
+                                    <p className="text-xs sm:text-sm font-bold text-[#0B0B0D] dark:text-[#E2E8F0] font-display">
+                                        {isMechanics
+                                            ? "El técnico debe suministrarlo"
+                                            : "El técnico debe suministrar el equipo"}
+                                    </p>
+                                    <p className="text-[11px] text-[#334155] dark:text-[#CBD5E1] mt-0.5">
+                                        {isMechanics
+                                            ? "El técnico cotizará e incluirá el repuesto homologado"
+                                            : "El técnico cotizará e incluirá el dispositivo homologado (GPS, Alarma o Dashcam)"}
+                                    </p>
                                 </div>
                             </button>
                         </div>
                     </div>
+
                     <div>
-                        <label className="text-xs font-mono font-semibold text-slate-300 uppercase tracking-wide block mb-1.5">
-                            Referencia del repuesto / lubricante / medida <span className="text-slate-500 normal-case font-normal">(opcional)</span>
+                        <label
+                            htmlFor={suppliesInputId}
+                            className="text-xs font-mono font-semibold text-[#0B0B0D] dark:text-[#E2E8F0] uppercase tracking-wide block mb-1.5"
+                        >
+                            {isMechanics
+                                ? "Referencia del repuesto / lubricante / medida"
+                                : "Marca / Modelo / Referencia del dispositivo"}{" "}
+                            <span className="text-[#334155] dark:text-[#CBD5E1] normal-case font-normal">
+                                (opcional)
+                            </span>
                         </label>
                         <Input
-                            placeholder="Ej: Aceite 10W-40 sintético Motul, Llanta 205/55 R16, Batería 60Ah..."
+                            id={suppliesInputId}
+                            placeholder={
+                                isMechanics
+                                    ? "Ej: Aceite 10W-40 sintético Motul, Llanta 205/55 R16, Batería 60Ah..."
+                                    : "Ej: GPS Coban 303G, Dashcam 70mai A500S, Alarma Nemesis..."
+                            }
                             value={suppliesNotes}
                             onChange={(e) => onSuppliesNotesChange?.(e.target.value)}
-                            className="bg-[#111827]/80 border-white/[0.12] text-white font-mono text-xs rounded-xl"
+                            className="bg-[#FFFFFF] dark:bg-[#16181D] border-[#64748B] text-[#0B0B0D] dark:text-[#E2E8F0] placeholder:text-[#334155] dark:placeholder:text-[#CBD5E1] font-mono text-xs rounded-[6px]"
                         />
                     </div>
                 </div>

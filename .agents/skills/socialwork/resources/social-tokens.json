@@ -1,0 +1,240 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "version": "3.0.0",
+  "system": "orva-tec360-socialwork-editorial-dark",
+  "philosophy": "Editorial dark-mode kinetic photography, Swiss signage typography, and Uber U-frame geometry under ORVA v4.5 flat monochrome architecture. Zero landing-page SaaS grammar.",
+  "brandArchitecture": {
+    "motherBrand": "ORVA",
+    "descriptor": "CONTROL & ASISTENCIA VEHICULAR",
+    "legacyBrand": "Tec360 Seguridad",
+    "rule": "Use exactly 1 sub-brand tag and 1 service accent per social piece.",
+    "subBrands": {
+      "core": { "label": "ORVA", "accentHex": "#5A29E4" },
+      "live": { "label": "ORVA Live", "accentHex": "#5A29E4" },
+      "campo": { "label": "ORVA Campo", "accentHex": "#E9A100" },
+      "reaction": { "label": "ORVA 24/7", "accentHex": "#D91E36" },
+      "flotas": { "label": "ORVA Flotas", "accentHex": "#5A29E4" },
+      "pro": { "label": "ORVA Pro", "accentHex": "#E9A100" }
+    }
+  },
+  "surfaces": {
+    "canvasObsidian": "#0B0B0D",
+    "canvasChassis": "#16181D",
+    "canvasWell": "#121317",
+    "inkPrimary": "#FFFFFF",
+    "inkPlatinum": "#E2E8F0",
+    "inkSecondary": "#CBD5E1",
+    "inkMuted": "#94A3B8",
+    "overlayGradient": {
+      "topFadeOpacity": 0.4,
+      "bottomFadeOpacity": 0.8,
+      "minContrastWCAG": 4.5,
+      "minLargeTextContrastWCAG": 3.0
+    }
+  },
+  "serviceAccents": {
+    "rule": "Strict single service-line accent family per social asset. Never mix pillars in one piece unless institutional umbrella.",
+    "instalaciones": {
+      "primary": "#5A29E4",
+      "label": "Instalaciones · ORVA Live"
+    },
+    "reaccion": {
+      "primary": "#D91E36",
+      "label": "Reacción 24/7 · ORVA 24/7"
+    },
+    "mecanica": {
+      "primary": "#E9A100",
+      "label": "Mecánica en Sitio · ORVA Campo / Pro"
+    }
+  },
+  "typography": {
+    "display": {
+      "family": "Archivo",
+      "fallback": "Space Grotesk",
+      "weights": [700, 800],
+      "letterSpacing": "-0.03em",
+      "lineHeight": 0.94,
+      "feedPx": { "min": 64, "max": 108 },
+      "storyPx": { "min": 72, "max": 120 }
+    },
+    "subheadline": {
+      "family": "Geist",
+      "fallback": "Inter",
+      "weights": [400, 500],
+      "feedPx": { "min": 28, "max": 40 }
+    },
+    "telemetry": {
+      "family": "Geist Mono",
+      "fallback": "JetBrains Mono",
+      "weights": [600, 700],
+      "letterSpacing": "0.14em",
+      "px": { "min": 18, "max": 26 },
+      "usage": "Coordinates, timestamps, macro figure labels (FIG 0.1) only. Never UI metric cards."
+    }
+  },
+  "geometry": {
+    "uberUFrame": {
+      "enabled": true,
+      "strokePx": 3,
+      "cornerRadiusPx": 16,
+      "description": "Open U-frame perimeter anchored above bottom dead-zone; never a closed SaaS card with drop-shadow."
+    },
+    "routeVector": {
+      "startPrimitive": "circle",
+      "connectorPrimitive": "line",
+      "endPrimitive": "square",
+      "strokePx": 4,
+      "nodeRadiusPx": 10
+    },
+    "brandWatermark": {
+      "orvaLockupPath": "brand-workspace/deliverables/logo/orva-v4-lockup-platinum.png",
+      "orvaObsidianLockupPath": "brand-workspace/deliverables/logo/orva-v4-lockup-obsidian.png",
+      "transitionLockupPath": "brand-workspace/deliverables/logo/tec360-v4-lockup-platinum.png",
+      "transitionObsidianLockupPath": "brand-workspace/deliverables/logo/tec360-v4-lockup-obsidian.png",
+      "lockupText": "ORVA",
+      "transitionLockupText": "Tec360 Seguridad",
+      "widthPxRange": [110, 180],
+      "minOpacity": 0.85,
+      "forbidGradients": true,
+      "placement": "Flat monochrome ORVA lockup (orva-v4-lockup-platinum.png) or v4 monochrome transition lockup (tec360-v4-lockup-platinum.png) inside safe zone. Never v3 gradient squircle, never loose isotype alone, never 'TELEMETRÍA & SEGURIDAD'."
+    }
+  },
+  "formats": {
+    "feed_4_5": {
+      "width": 1080,
+      "height": 1350,
+      "aspect": "4:5",
+      "safeZone": {
+        "xMin": 34,
+        "xMax": 1046,
+        "yMin": 40,
+        "yMax": 1100,
+        "centralColumnWidth": 1012,
+        "lateralBleedPx": 34,
+        "bottomDeadZonePx": 250
+      }
+    },
+    "grid_3_4": {
+      "width": 1080,
+      "height": 1440,
+      "aspect": "3:4",
+      "safeZone": {
+        "xMin": 34,
+        "xMax": 1046,
+        "yMin": 45,
+        "yMax": 1190,
+        "centralColumnWidth": 1012,
+        "lateralBleedPx": 34,
+        "bottomDeadZonePx": 250
+      }
+    },
+    "story_9_16": {
+      "width": 1080,
+      "height": 1920,
+      "aspect": "9:16",
+      "safeZone": {
+        "xMin": 64,
+        "xMax": 1016,
+        "yMin": 285,
+        "yMax": 1248,
+        "topClearPx": 285,
+        "bottomClearPx": 672
+      },
+      "exclusions": [
+        {
+          "name": "meta_top_chrome",
+          "x": 0,
+          "y": 0,
+          "width": 1080,
+          "height": 269
+        },
+        {
+          "name": "meta_right_action_rail",
+          "x": 853,
+          "y": 1152,
+          "width": 227,
+          "height": 768
+        },
+        {
+          "name": "meta_bottom_caption_cta",
+          "x": 0,
+          "y": 1248,
+          "width": 1080,
+          "height": 672
+        }
+      ],
+      "adsScaleReference": {
+        "width": 1440,
+        "height": 2560,
+        "scaleFactor": 1.3333
+      }
+    },
+    "video_9_16": {
+      "width": 1080,
+      "height": 1920,
+      "aspect": "9:16",
+      "maxDurationSec": 59,
+      "targetLufs": -14,
+      "safeZone": {
+        "xMin": 96,
+        "xMax": 888,
+        "yMin": 288,
+        "yMax": 1248,
+        "topClearPx": 288,
+        "bottomClearPx": 672,
+        "leftClearPx": 96,
+        "rightClearPx": 192
+      },
+      "subtitles": {
+        "maxLines": 2,
+        "maxWordsPerLine": 5
+      }
+    }
+  },
+  "carousel": {
+    "maxSlides": 10,
+    "recommendedSlides": [5, 7],
+    "maxHeadlineWordsPerSlide": 8,
+    "maxPointsPerSlide": 1,
+    "slide2ActsAsSecondCover": true,
+    "gridPreviewColumns": 3,
+    "gridPreviewAspect": "3:4"
+  },
+  "copyLimits": {
+    "maxWordsOnCanvas": 10,
+    "idealWordsOnCanvas": [3, 8],
+    "maxBodyParagraphs": 0,
+    "captionPreFoldMaxChars": 120,
+    "metaTruncationThresholdChars": 125
+  },
+  "forbiddenTerms": [
+    "TELEMETRÍA & SEGURIDAD",
+    "TELEMETRIA & SEGURIDAD",
+    "SENA",
+    "Ver más",
+    "Leer más",
+    "Haz clic aquí",
+    "Solicitar ahora",
+    "Cotizar ahora"
+  ],
+  "forbiddenNodeTypes": [
+    "button",
+    "cta-button",
+    "card",
+    "feature-grid",
+    "card-grid",
+    "phone-mockup",
+    "browser-mockup",
+    "device-frame",
+    "top-navbar",
+    "body-paragraph",
+    "fake-timeline"
+  ],
+  "toolRouting": {
+    "layer0BrandRules": "social-brand-rules.md + social-tokens.json + .agents/product-marketing.md",
+    "layer1StrategyAndHooks": "social (marketingskills) + brief-invertido + local ffmpeg breakdown",
+    "layer2StaticPosters": "canvas-design + StitchMCP / image-generator (JSON nocturnal) + LightCraft + ArtCraft (VectorCraft/FigCraft/PhotoCraft/DesignCraft) + social-grid-preview.py",
+    "layer3VideoVertical": "hyperframes (clips reales & HTML/GSAP) | remotion-shorts-skill + remotion-best-practices (texto cinético/datos React) | ArtCraft (EffectCraft/FilmCraft/SoundCraft) + ffmpeg",
+    "layer4QaAndAudit": "impeccable distill + social-safe-zone-check.mjs + unslop (banned_phrase_scan.py) + egm-social-editorial"
+  }
+}

@@ -34,8 +34,26 @@ from app.models.organization import (
 
 logger = logging.getLogger(__name__)
 
+# Base mínima de referencia cuando un servicio es creado sin `estimated_price` (consistente con /credits/check/{service_id})
+DEFAULT_SERVICE_BASE_AMOUNT = 250000.0
+
 
 class CreditService:
+
+    def resolve_service_amount(self, service_amount: Optional[float]) -> float:
+        """
+        Normaliza `service_amount` (Decimal | float | int | None) a `float` positivo.
+        Si el servicio no tiene `estimated_price` (`None` o `<= 0`), utiliza `DEFAULT_SERVICE_BASE_AMOUNT`
+        ($250,000 COP -> comisión 12% = $30,000 COP) para impedir que servicios sin precio estimado
+        calculen comisión $0 o permitan aceptar con saldo $0.
+        """
+        try:
+            amount = float(service_amount) if service_amount is not None else 0.0
+        except (TypeError, ValueError):
+            amount = 0.0
+        if amount <= 0:
+            return DEFAULT_SERVICE_BASE_AMOUNT
+        return amount
 
     # ── Helpers de Organización / Taller ───────────────
 
@@ -56,7 +74,14 @@ class CreditService:
         if not member:
             return None
 
-        org = session.get(Organization, member.organization_id)
+        if isinstance(member, tuple) and len(member) == 2:
+            first, second = member
+            if isinstance(first, Organization):
+                org, member = first, second
+            else:
+                member, org = first, second
+        else:
+            org = session.get(Organization, member.organization_id)
         if not org or not org.is_active:
             return None
 
@@ -69,6 +94,8 @@ class CreditService:
         session: Session,
         technician_id: str,
         grant_welcome_bonus: bool = True,
+        _org_membership_checked: bool = False,
+        _has_org_membership: bool = False,
     ) -> TechnicianCredit:
         """
         Obtiene o crea el registro de créditos de un técnico.
@@ -76,8 +103,6 @@ class CreditService:
         NO se otorga un bono individual de $200.000 COP (el bono es único por Taller).
         """
         tech_uuid = UUID(str(technician_id))
-        org_membership = self.get_active_org_membership(session, technician_id)
-        should_grant_bonus = grant_welcome_bonus and (org_membership is None)
 
         credit = session.exec(
             select(TechnicianCredit).where(
@@ -85,6 +110,11 @@ class CreditService:
             )
         ).first()
         if not credit:
+            if _org_membership_checked:
+                has_org = _has_org_membership
+            else:
+                has_org = self.get_active_org_membership(session, technician_id) is not None
+            should_grant_bonus = grant_welcome_bonus and (not has_org)
             initial_amount = WELCOME_BONUS_AMOUNT if should_grant_bonus else 0.0
             credit = TechnicianCredit(
                 technician_id=tech_uuid,
@@ -104,29 +134,6 @@ class CreditService:
                 session.add(bonus_txn)
             session.commit()
             session.refresh(credit)
-        elif should_grant_bonus and credit.total_recharged == 0 and credit.balance == 0:
-            has_bonus = session.exec(
-                select(CreditTransaction).where(
-                    CreditTransaction.technician_id == tech_uuid,
-                    CreditTransaction.external_reference == WELCOME_BONUS_REFERENCE,
-                )
-            ).first()
-            if not has_bonus:
-                credit.balance += WELCOME_BONUS_AMOUNT
-                credit.total_recharged += WELCOME_BONUS_AMOUNT
-                credit.updated_at = datetime.utcnow()
-                session.add(credit)
-                bonus_txn = CreditTransaction(
-                    technician_id=tech_uuid,
-                    transaction_type=CreditTransactionType.bonus,
-                    amount=WELCOME_BONUS_AMOUNT,
-                    balance_after=credit.balance,
-                    description="¡Te regalamos $200.000 en créditos por bienvenida!",
-                    external_reference=WELCOME_BONUS_REFERENCE,
-                )
-                session.add(bonus_txn)
-                session.commit()
-                session.refresh(credit)
         return credit
 
     async def get_balance(self, session: Session, technician_id: str) -> dict:
@@ -300,58 +307,71 @@ class CreditService:
     ) -> dict:
         """
         Verifica si el técnico puede aceptar un servicio dado su saldo (o el saldo y cupo de su Taller).
-        Retorna: {can_accept, reason, commission, is_free}
+        Retorna: {can_accept, reason, commission, commission_required, is_free}
         """
-        commission = round(service_amount * COMMISSION_RATE, 2)
+        effective_amount = self.resolve_service_amount(service_amount)
+        commission = round(effective_amount * float(COMMISSION_RATE), 2)
 
         org_membership = self.get_active_org_membership(session, technician_id)
         if org_membership:
             org, member = org_membership
-            if org.wallet_balance < commission:
+            wallet_balance = float(org.wallet_balance or 0.0)
+            if wallet_balance <= 0 or wallet_balance < commission:
                 return {
                     "can_accept": False,
                     "reason": (
                         f"Saldo insuficiente en la billetera del taller ({org.name}). "
-                        f"Se requieren ${commission:,.0f} pero el taller tiene ${org.wallet_balance:,.0f}"
+                        f"Se requieren ${commission:,.0f} pero el taller tiene ${wallet_balance:,.0f}"
                     ),
                     "commission": commission,
+                    "commission_required": commission,
                     "is_free": False,
-                    "balance": org.wallet_balance,
-                    "deficit": round(commission - org.wallet_balance, 2),
+                    "balance": wallet_balance,
+                    "deficit": round(commission - wallet_balance, 2),
                     "is_organization_wallet": True,
                 }
 
             if member.credit_quota is not None:
-                quota_remaining = max(0.0, round(member.credit_quota - member.quota_used, 2))
-                if quota_remaining < commission:
+                quota_limit = float(member.credit_quota)
+                quota_used = float(getattr(member, "quota_used", 0.0) or 0.0)
+                quota_remaining = max(0.0, round(quota_limit - quota_used, 2))
+                if quota_remaining <= 0 or quota_remaining < commission:
                     return {
                         "can_accept": False,
                         "reason": (
                             f"Cupo individual insuficiente en el taller ({org.name}). "
                             f"Necesitas ${commission:,.0f} pero tu cupo disponible es ${quota_remaining:,.0f} "
-                            f"(Cupo asignado: ${member.credit_quota:,.0f})"
+                            f"(Cupo asignado: ${quota_limit:,.0f})"
                         ),
                         "commission": commission,
+                        "commission_required": commission,
                         "is_free": False,
                         "balance": quota_remaining,
                         "deficit": round(commission - quota_remaining, 2),
                         "is_organization_wallet": True,
                     }
-                effective_balance = min(org.wallet_balance, quota_remaining)
+                effective_balance = min(wallet_balance, quota_remaining)
             else:
-                effective_balance = org.wallet_balance
+                effective_balance = wallet_balance
 
             return {
                 "can_accept": True,
                 "reason": f"Saldo y cupo disponibles en taller {org.name}",
                 "commission": commission,
+                "commission_required": commission,
                 "is_free": False,
                 "balance": effective_balance,
                 "is_organization_wallet": True,
             }
 
-        credit = await self.get_or_create_credit(session, technician_id)
-        free_remaining = max(0, FREE_SERVICES_LIMIT - credit.free_services_used)
+        credit = await self.get_or_create_credit(
+            session,
+            technician_id,
+            _org_membership_checked=True,
+            _has_org_membership=False,
+        )
+        free_used = int(getattr(credit, "free_services_used", 0) or 0)
+        free_remaining = max(0, FREE_SERVICES_LIMIT - free_used)
 
         # Primeros servicios gratis (si aplica)
         if free_remaining > 0:
@@ -359,29 +379,33 @@ class CreditService:
                 "can_accept": True,
                 "reason": f"Servicio gratis ({free_remaining} restantes)",
                 "commission": 0,
+                "commission_required": 0,
                 "is_free": True,
                 "free_remaining": free_remaining,
                 "is_organization_wallet": False,
             }
 
-        # Verificar saldo suficiente
-        if credit.balance >= commission:
+        balance = float(credit.balance or 0.0)
+        # Verificar saldo suficiente (nunca permitir saldo <= 0)
+        if balance > 0 and balance >= commission:
             return {
                 "can_accept": True,
                 "reason": "Saldo suficiente",
                 "commission": commission,
+                "commission_required": commission,
                 "is_free": False,
-                "balance": credit.balance,
+                "balance": balance,
                 "is_organization_wallet": False,
             }
 
         return {
             "can_accept": False,
-            "reason": f"Saldo insuficiente. Necesitas ${commission:,.0f} pero tienes ${credit.balance:,.0f}",
+            "reason": f"Saldo insuficiente. Necesitas ${commission:,.0f} pero tienes ${balance:,.0f}",
             "commission": commission,
+            "commission_required": commission,
             "is_free": False,
-            "balance": credit.balance,
-            "deficit": round(commission - credit.balance, 2),
+            "balance": balance,
+            "deficit": round(commission - balance, 2),
             "is_organization_wallet": False,
         }
 
@@ -391,11 +415,14 @@ class CreditService:
         technician_id: str,
         service_id: str,
         service_amount: float,
+        commit: bool = True,
     ) -> CreditTransaction:
         """
-        Descuenta créditos al aceptar un servicio (de la billetera individual o de la billetera compartida del Taller + cupo del técnico).
+        Descuenta créditos al aceptar un servicio (billetera individual o de Taller + cupo)
+        bajo bloqueo FOR UPDATE para evitar double-spend concurrente.
         """
-        check = await self.can_accept_service(session, technician_id, service_amount)
+        effective_amount = self.resolve_service_amount(service_amount)
+        check = await self.can_accept_service(session, technician_id, effective_amount)
         if not check["can_accept"]:
             raise HTTPException(
                 status.HTTP_402_PAYMENT_REQUIRED,
@@ -404,12 +431,45 @@ class CreditService:
 
         org_membership = self.get_active_org_membership(session, technician_id)
         if org_membership:
-            org, member = org_membership
-            commission = check["commission"]
-            org.wallet_balance = round(org.wallet_balance - commission, 2)
-            org.total_consumed = round(org.total_consumed + commission, 2)
+            org_ref, member_ref = org_membership
+            org = (
+                session.exec(
+                    select(Organization)
+                    .where(Organization.id == org_ref.id)
+                    .with_for_update()
+                ).first()
+                or org_ref
+            )
+            member = (
+                session.exec(
+                    select(OrganizationMember)
+                    .where(OrganizationMember.id == member_ref.id)
+                    .with_for_update()
+                ).first()
+                or member_ref
+            )
+            commission = float(check["commission"])
+            locked_wallet = float(org.wallet_balance or 0.0)
+            if locked_wallet <= 0 or locked_wallet < commission:
+                raise HTTPException(
+                    status.HTTP_402_PAYMENT_REQUIRED,
+                    f"Saldo insuficiente en la billetera del taller ({org.name}).",
+                )
+            if member.credit_quota is not None:
+                quota_remaining = max(
+                    0.0,
+                    round(float(member.credit_quota) - float(getattr(member, "quota_used", 0.0) or 0.0), 2),
+                )
+                if quota_remaining <= 0 or quota_remaining < commission:
+                    raise HTTPException(
+                        status.HTTP_402_PAYMENT_REQUIRED,
+                        f"Cupo individual insuficiente en el taller ({org.name}).",
+                    )
+
+            org.wallet_balance = round(locked_wallet - commission, 2)
+            org.total_consumed = round(float(org.total_consumed or 0.0) + commission, 2)
             org.updated_at = datetime.utcnow()
-            member.quota_used = round(member.quota_used + commission, 2)
+            member.quota_used = round(float(getattr(member, "quota_used", 0.0) or 0.0) + commission, 2)
             member.updated_at = datetime.utcnow()
             session.add(org)
             session.add(member)
@@ -420,19 +480,34 @@ class CreditService:
                 amount=-commission,
                 balance_after=org.wallet_balance,
                 service_id=UUID(str(service_id)),
-                description=f"[Taller: {org.name}] Comisión {COMMISSION_RATE*100:.0f}% de ${service_amount:,.0f}",
+                description=f"[Taller: {org.name}] Comisión {COMMISSION_RATE*100:.0f}% de ${effective_amount:,.0f}",
                 external_reference=f"ORG:{org.id}",
             )
             session.add(txn)
-            session.commit()
-            session.refresh(txn)
+            if commit:
+                session.commit()
+                session.refresh(txn)
+            else:
+                session.flush()
             return txn
 
-        credit = await self.get_or_create_credit(session, technician_id)
+        credit = await self.get_or_create_credit(
+            session,
+            technician_id,
+            _org_membership_checked=True,
+            _has_org_membership=False,
+        )
+        locked_credit = session.exec(
+            select(TechnicianCredit)
+            .where(TechnicianCredit.id == credit.id)
+            .with_for_update()
+        ).first()
+        if locked_credit is not None:
+            credit = locked_credit
 
-        if check["is_free"]:
-            # Servicio gratis — no descontar pero registrar
-            credit.free_services_used += 1
+        free_used = int(getattr(credit, "free_services_used", 0) or 0)
+        if check["is_free"] and free_used < FREE_SERVICES_LIMIT:
+            credit.free_services_used = free_used + 1
             credit.updated_at = datetime.utcnow()
             session.add(credit)
 
@@ -440,15 +515,20 @@ class CreditService:
                 technician_id=UUID(str(technician_id)),
                 transaction_type=CreditTransactionType.free_service,
                 amount=0,
-                balance_after=credit.balance,
+                balance_after=float(credit.balance or 0.0),
                 service_id=UUID(str(service_id)),
                 description=f"Servicio gratis #{credit.free_services_used} de {FREE_SERVICES_LIMIT}",
             )
         else:
-            # Descontar comisión
-            commission = check["commission"]
-            credit.balance -= commission
-            credit.total_consumed += commission
+            commission = float(check["commission"])
+            locked_balance = float(credit.balance or 0.0)
+            if locked_balance <= 0 or locked_balance < commission:
+                raise HTTPException(
+                    status.HTTP_402_PAYMENT_REQUIRED,
+                    f"Saldo insuficiente. Necesitas ${commission:,.0f} pero tienes ${locked_balance:,.0f}",
+                )
+            credit.balance = round(locked_balance - commission, 2)
+            credit.total_consumed = round(float(getattr(credit, "total_consumed", 0.0) or 0.0) + commission, 2)
             credit.updated_at = datetime.utcnow()
             session.add(credit)
 
@@ -458,12 +538,15 @@ class CreditService:
                 amount=-commission,
                 balance_after=credit.balance,
                 service_id=UUID(str(service_id)),
-                description=f"Comisión {COMMISSION_RATE*100:.0f}% de ${service_amount:,.0f}",
+                description=f"Comisión {COMMISSION_RATE*100:.0f}% de ${effective_amount:,.0f}",
             )
 
         session.add(txn)
-        session.commit()
-        session.refresh(txn)
+        if commit:
+            session.commit()
+            session.refresh(txn)
+        else:
+            session.flush()
         return txn
 
     async def refund_for_service(
@@ -472,15 +555,28 @@ class CreditService:
         technician_id: str,
         service_id: str,
         reason: str = "Cancelación del cliente",
+        commit: bool = True,
     ) -> Optional[CreditTransaction]:
         """
-        Reembolsa créditos cuando el cliente cancela.
-        Busca la transacción de descuento original y revierte (en billetera individual o en billetera del Taller + cupo).
+        Reembolsa créditos de forma idempotente y con bloqueo FOR UPDATE cuando el cliente cancela.
         """
+        svc_uuid = UUID(str(service_id))
+        tech_uuid = UUID(str(technician_id))
+
+        already_refunded = session.exec(
+            select(CreditTransaction).where(
+                CreditTransaction.service_id == svc_uuid,
+                CreditTransaction.technician_id == tech_uuid,
+                CreditTransaction.transaction_type == CreditTransactionType.refund,
+            )
+        ).first()
+        if already_refunded:
+            return None
+
         original = session.exec(
             select(CreditTransaction).where(
-                CreditTransaction.service_id == UUID(str(service_id)),
-                CreditTransaction.technician_id == UUID(str(technician_id)),
+                CreditTransaction.service_id == svc_uuid,
+                CreditTransaction.technician_id == tech_uuid,
                 CreditTransaction.transaction_type.in_([
                     CreditTransactionType.deduction,
                     CreditTransactionType.free_service,
@@ -493,54 +589,83 @@ class CreditService:
 
         org_membership = self.get_active_org_membership(session, technician_id)
         if org_membership:
-            org, member = org_membership
-            refund_amount = abs(original.amount)
-            org.wallet_balance = round(org.wallet_balance + refund_amount, 2)
-            org.total_consumed = max(0.0, round(org.total_consumed - refund_amount, 2))
+            org_ref, member_ref = org_membership
+            org = (
+                session.exec(
+                    select(Organization)
+                    .where(Organization.id == org_ref.id)
+                    .with_for_update()
+                ).first()
+                or org_ref
+            )
+            member = (
+                session.exec(
+                    select(OrganizationMember)
+                    .where(OrganizationMember.id == member_ref.id)
+                    .with_for_update()
+                ).first()
+                or member_ref
+            )
+            refund_amount = abs(float(original.amount or 0.0))
+            org.wallet_balance = round(float(org.wallet_balance or 0.0) + refund_amount, 2)
+            org.total_consumed = max(0.0, round(float(org.total_consumed or 0.0) - refund_amount, 2))
             org.updated_at = datetime.utcnow()
-            member.quota_used = max(0.0, round(member.quota_used - refund_amount, 2))
+            member.quota_used = max(0.0, round(float(getattr(member, "quota_used", 0.0) or 0.0) - refund_amount, 2))
             member.updated_at = datetime.utcnow()
             session.add(org)
             session.add(member)
 
             txn = CreditTransaction(
-                technician_id=UUID(str(technician_id)),
+                technician_id=tech_uuid,
                 transaction_type=CreditTransactionType.refund,
                 amount=refund_amount,
                 balance_after=org.wallet_balance,
-                service_id=UUID(str(service_id)),
+                service_id=svc_uuid,
                 description=f"[Taller: {org.name}] {reason}",
                 external_reference=f"ORG:{org.id}",
             )
             session.add(txn)
-            session.commit()
-            session.refresh(txn)
+            if commit:
+                session.commit()
+                session.refresh(txn)
+            else:
+                session.flush()
             return txn
 
         credit = await self.get_or_create_credit(session, technician_id)
+        locked_credit = session.exec(
+            select(TechnicianCredit)
+            .where(TechnicianCredit.id == credit.id)
+            .with_for_update()
+        ).first()
+        if locked_credit is not None:
+            credit = locked_credit
 
         if original.transaction_type == CreditTransactionType.free_service:
-            credit.free_services_used = max(0, credit.free_services_used - 1)
-            refund_amount = 0
+            credit.free_services_used = max(0, int(credit.free_services_used or 0) - 1)
+            refund_amount = 0.0
         else:
-            refund_amount = abs(original.amount)
-            credit.balance += refund_amount
-            credit.total_consumed -= refund_amount
+            refund_amount = abs(float(original.amount or 0.0))
+            credit.balance = round(float(credit.balance or 0.0) + refund_amount, 2)
+            credit.total_consumed = max(0.0, round(float(credit.total_consumed or 0.0) - refund_amount, 2))
 
         credit.updated_at = datetime.utcnow()
         session.add(credit)
 
         txn = CreditTransaction(
-            technician_id=UUID(str(technician_id)),
+            technician_id=tech_uuid,
             transaction_type=CreditTransactionType.refund,
             amount=refund_amount,
             balance_after=credit.balance,
-            service_id=UUID(str(service_id)),
+            service_id=svc_uuid,
             description=reason,
         )
         session.add(txn)
-        session.commit()
-        session.refresh(txn)
+        if commit:
+            session.commit()
+            session.refresh(txn)
+        else:
+            session.flush()
         return txn
 
 

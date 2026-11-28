@@ -13,9 +13,8 @@ export function GlassCard({ children, className, gradient = false, ...props }: G
     return (
         <motion.div
             className={cn(
-                "relative overflow-hidden rounded-2xl border border-white/[0.08] bg-[#0b0f19]/85 backdrop-blur-xl shadow-2xl transition-all duration-300",
-                "hover:border-violet-500/25",
-                gradient && "bg-gradient-to-br from-[#0b0f19] via-[#0b0f19]/95 to-[#111827]",
+                "relative overflow-hidden rounded-none border border-[#64748B] bg-[#FFFFFF] dark:bg-[#16181D] text-[#0B0B0D] dark:text-[#E2E8F0] shadow-none transition-colors motion-reduce:transition-none",
+                gradient && "bg-[#E8ECF4] dark:bg-[#121317]",
                 className
             )}
             {...props}

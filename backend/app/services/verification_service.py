@@ -158,29 +158,72 @@ class VerificationService:
         tech = session.get(Technician, technician_id)
         if not tech:
             raise HTTPException(404, "Técnico no encontrado")
-            
-        total_q = len(answers.answers)
-        if total_q == 0:
+
+        if tech.verification_status not in (
+            VerificationStatus.quiz_available,
+            VerificationStatus.quiz_available.value,
+            VerificationStatus.verified,
+            VerificationStatus.verified.value,
+        ):
+            raise HTTPException(
+                403,
+                "Debes completar la validación de documentos antes de presentar el quiz.",
+            )
+
+        recent_failed = session.exec(
+            select(QuizAttempt).where(
+                QuizAttempt.technician_id == technician_id,
+                QuizAttempt.specialization == specialization,
+                QuizAttempt.passed.is_(False),
+            ).order_by(QuizAttempt.started_at.desc())
+        ).first()
+        if recent_failed and recent_failed.can_retry_after and recent_failed.can_retry_after > datetime.utcnow():
+            raise HTTPException(
+                429,
+                f"Debes esperar hasta {recent_failed.can_retry_after.strftime('%Y-%m-%d %H:%M')} para reintentar.",
+            )
+
+        active_questions = session.exec(
+            select(QuizQuestion).where(
+                QuizQuestion.specialization == specialization,
+                QuizQuestion.is_active,
+            )
+        ).all()
+        if not active_questions:
+            raise HTTPException(404, "No hay preguntas para esta especialización")
+
+        active_map = {q.id: q for q in active_questions}
+        expected_count = min(10, len(active_questions))
+
+        if not answers.answers:
             raise HTTPException(400, "No se enviaron respuestas")
-            
+
         correct_count = 0
         recorded_answers = []
-        
+        seen_ids: set[UUID] = set()
+
         for ans in answers.answers:
-            q = session.get(QuizQuestion, ans.question_id)
+            if ans.question_id in seen_ids:
+                raise HTTPException(400, "No se permiten preguntas duplicadas en el examen")
+            q = active_map.get(ans.question_id)
             if not q:
-                continue
-                
+                raise HTTPException(400, "Pregunta inválida o no pertenece a esta especialización")
+
+            seen_ids.add(ans.question_id)
             is_correct = (ans.selected_option_index == q.correct_option_index)
             if is_correct:
                 correct_count += 1
-                
+
             recorded_answers.append({
                 "question_id": str(q.id),
                 "selected": ans.selected_option_index,
-                "correct": is_correct
+                "correct": is_correct,
             })
-            
+
+        if len(seen_ids) < expected_count:
+            raise HTTPException(400, f"Debes responder las {expected_count} preguntas del examen")
+
+        total_q = len(seen_ids)
         score_percent = int((correct_count / total_q) * 100)
         passed = score_percent >= 70
         

@@ -1,60 +1,85 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
-  View, Text, StyleSheet, FlatList, TouchableOpacity,
-  ActivityIndicator, RefreshControl, ScrollView, Linking,
+  ActivityIndicator,
+  FlatList,
+  Linking,
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useRouter, type Href } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { NeuIcon, StatusLed, type LedTone } from '@/components/neu';
+import {
+  COLORS,
+  DOCK_CLEARANCE,
+  MONO_FONT,
+  NEU,
+  RADIUS,
+  TABULAR_NUMS,
+} from '@/constants/theme';
 import { fetchWithAuth } from '@/lib/api';
-import { COLORS, NEU, RADIUS } from '@/constants/theme';
-import { NeuIcon } from '@/components/neu';
+import { useAppTheme } from '@/lib/theme-context';
 
 type IconName = keyof typeof Ionicons.glyphMap;
-
-const statusConfig: Record<string, { label: string; color: string; bg: string }> = {
-  completed: { label: 'Completado', color: COLORS.green, bg: 'rgba(52,211,153,0.14)' },
-  confirmed: { label: 'Completado', color: COLORS.green, bg: 'rgba(52,211,153,0.14)' },
-  cancelled: { label: 'Cancelado',  color: COLORS.red,   bg: 'rgba(248,113,113,0.14)' },
-};
-
-const typeIcon: Record<string, { icon: IconName; color: string }> = {
-  camera_installation: { icon: 'videocam-outline', color: '#c084fc' },
-  camera_maintenance:  { icon: 'videocam-outline', color: '#c084fc' },
-  alarm_installation:  { icon: 'notifications-outline', color: COLORS.yellow },
-  alarm_maintenance:   { icon: 'notifications-outline', color: COLORS.yellow },
-  gps_installation:    { icon: 'radio-outline', color: COLORS.blue },
-  gps_maintenance:     { icon: 'radio-outline', color: COLORS.blue },
-  oil_change:          { icon: 'water-outline', color: '#f59e0b' },
-  tire_change:         { icon: 'disc-outline', color: '#fb923c' },
-  battery_service:     { icon: 'battery-charging-outline', color: '#34d399' },
-  brake_service:       { icon: 'hand-left-outline', color: '#fb7185' },
-  chain_kit_service:   { icon: 'link-outline', color: '#a855f7' },
-  spark_bulbs_wipers:  { icon: 'flash-outline', color: '#facc15' },
-  vehicle_recovery:    { icon: 'shield-half-outline', color: COLORS.red },
-  other:               { icon: 'construct-outline', color: COLORS.textSecondary },
-};
-
 type FilterKey = 'all' | 'completed' | 'cancelled';
+
+interface HistoryServiceItem {
+  id: string;
+  title: string;
+  status: string;
+  service_type?: string;
+  service_city?: string;
+  created_at?: string;
+  warranty_status?: string;
+  warranty_days_left?: number | null;
+  factus_bill_number?: string | null;
+}
+
+const typeIconMap: Record<string, { icon: IconName; tone: LedTone }> = {
+  camera_installation: { icon: 'videocam-outline', tone: 'violet' },
+  camera_maintenance: { icon: 'videocam-outline', tone: 'violet' },
+  alarm_installation: { icon: 'notifications-outline', tone: 'amber' },
+  alarm_maintenance: { icon: 'notifications-outline', tone: 'amber' },
+  gps_installation: { icon: 'radio-outline', tone: 'violet' },
+  gps_maintenance: { icon: 'radio-outline', tone: 'violet' },
+  oil_change: { icon: 'water-outline', tone: 'amber' },
+  tire_change: { icon: 'disc-outline', tone: 'amber' },
+  battery_service: { icon: 'battery-charging-outline', tone: 'violet' },
+  brake_service: { icon: 'hand-left-outline', tone: 'red' },
+  chain_kit_service: { icon: 'link-outline', tone: 'violet' },
+  spark_bulbs_wipers: { icon: 'flash-outline', tone: 'amber' },
+  vehicle_recovery: { icon: 'shield-half-outline', tone: 'red' },
+  other: { icon: 'construct-outline', tone: 'neutral' },
+};
 
 export default function HistoryScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const [services, setServices] = useState<any[]>([]);
+  const { palette, polarity, isDark } = useAppTheme();
+  const [services, setServices] = useState<HistoryServiceItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [filter, setFilter] = useState<FilterKey>('all');
 
+  const accentBorder = isDark ? '#E2E8F0' : '#0B0B0D';
+  const accentFg = isDark ? palette.text : palette.primary;
+
   const load = useCallback(async () => {
     try {
       const res = await fetchWithAuth('/services?page_size=50');
+      if (!res.ok) return;
       const data = await res.json();
-      const list = data.services || data.items || [];
-      const historyList = (Array.isArray(list) ? list : []).filter(s =>
+      const list: unknown = data.services || data.items || [];
+      const historyList = (Array.isArray(list) ? (list as HistoryServiceItem[]) : []).filter((s) =>
         ['completed', 'confirmed', 'cancelled'].includes(s.status)
       );
       setServices(historyList);
-    } catch (e) {
+    } catch (e: unknown) {
       console.error(e);
     } finally {
       setIsLoading(false);
@@ -62,11 +87,16 @@ export default function HistoryScreen() {
     }
   }, []);
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    load();
+  }, [load]);
 
-  const onRefresh = () => { setRefreshing(true); load(); };
+  const onRefresh = () => {
+    setRefreshing(true);
+    load();
+  };
 
-  const filtered = services.filter(s => {
+  const filtered = services.filter((s) => {
     if (filter === 'all') return true;
     if (filter === 'completed') return ['completed', 'confirmed'].includes(s.status);
     if (filter === 'cancelled') return s.status === 'cancelled';
@@ -79,100 +109,220 @@ export default function HistoryScreen() {
     { key: 'cancelled', label: 'Cancelados' },
   ];
 
-  const renderServiceCard = ({ item }: { item: any }) => {
-    const cfg = statusConfig[item.status] || statusConfig.completed;
+  const raisedCardStyle = polarity === 'light' ? NEU.raisedLight : NEU.raised;
+
+  const renderServiceCard = ({ item }: { item: HistoryServiceItem }) => {
     const isCompleted = ['completed', 'confirmed'].includes(item.status);
-    const date = item.created_at ? new Date(item.created_at).toLocaleDateString('es-CO', { day: '2-digit', month: 'short' }) : '';
-    const hasActiveWarranty = isCompleted && (item.warranty_status === 'active' || (item.warranty_days_left ?? 30) > 0);
-    const hasExpiredWarranty = isCompleted && (item.warranty_status === 'expired' || item.warranty_days_left === 0);
-    const t = typeIcon[item.service_type] || typeIcon.other;
+    const isCancelled = item.status === 'cancelled';
+    const date = item.created_at
+      ? new Date(item.created_at).toLocaleDateString('es-CO', {
+          day: '2-digit',
+          month: 'short',
+        })
+      : '';
+    const hasActiveWarranty =
+      isCompleted && (item.warranty_status === 'active' || (item.warranty_days_left ?? 30) > 0);
+    const hasExpiredWarranty =
+      isCompleted && (item.warranty_status === 'expired' || item.warranty_days_left === 0);
+    const typeCfg = typeIconMap[item.service_type || 'other'] || typeIconMap.other;
 
     return (
-      <TouchableOpacity
-        style={styles.serviceCard}
-        onPress={() => router.push(`/(client)/service/${item.id}` as any)}
-        activeOpacity={0.8}
+      <View
+        style={[
+          styles.serviceCard,
+          raisedCardStyle,
+          {
+            backgroundColor: palette.surface,
+            borderColor: palette.border,
+            borderLeftColor: isCancelled ? COLORS.red : COLORS.primary,
+          },
+        ]}
       >
-        <View style={styles.cardRow}>
-          <NeuIcon name={t.icon} color={t.color} size={42} inset />
+        <Pressable
+          style={({ pressed }) => [styles.cardRow, { opacity: pressed ? 0.85 : 1 }]}
+          onPress={() => router.push(`/(client)/service/${item.id}` as Href)}
+          accessibilityRole="button"
+          accessibilityLabel={`${item.title}, ${isCancelled ? 'Cancelado' : 'Completado'}`}
+        >
+          <NeuIcon
+            name={typeCfg.icon}
+            color={palette.text}
+            size={42}
+            inset
+            polarity={polarity}
+          />
           <View style={styles.cardContent}>
-            <Text style={styles.cardTitle} numberOfLines={1}>{item.title}</Text>
+            <Text style={[styles.cardTitle, { color: palette.text }]} numberOfLines={1}>
+              {item.title}
+            </Text>
             <View style={styles.cardMeta}>
-              <Text style={styles.metaText} numberOfLines={1}>{item.service_city || 'Medellín'}</Text>
-              {date ? <Text style={styles.metaText}>· {date}</Text> : null}
+              <Text style={[styles.metaText, { color: palette.textSecondary }]} numberOfLines={1}>
+                {item.service_city || 'Medellín'}
+              </Text>
+              {date ? (
+                <Text
+                  style={[styles.metaDateText, TABULAR_NUMS, { color: palette.textSecondary }]}
+                >
+                  · {date}
+                </Text>
+              ) : null}
             </View>
           </View>
-          <View style={[styles.statusBadge, { backgroundColor: cfg.bg }]}>
-            <Text style={[styles.statusText, { color: cfg.color }]}>{cfg.label}</Text>
+          <View
+            style={[
+              styles.statusBadge,
+              isCancelled
+                ? {
+                    backgroundColor: palette.bgFlat,
+                    borderColor: COLORS.red,
+                  }
+                : {
+                    backgroundColor: COLORS.primary,
+                    borderColor: accentBorder,
+                  },
+            ]}
+          >
+            {isCancelled ? <StatusLed tone="red" polarity={polarity} /> : null}
+            <Text
+              style={[
+                styles.statusText,
+                { color: isCancelled ? palette.text : COLORS.onPrimary },
+              ]}
+            >
+              {isCancelled ? 'Cancelado' : 'Completado'}
+            </Text>
           </View>
-        </View>
+        </Pressable>
 
-        {/* Warranty and DIAN Invoices Row */}
-        {isCompleted && (
-          <View style={styles.bottomCardRow}>
-            {hasActiveWarranty && (
-              <View style={styles.warrantyBadgeActive}>
-                <Ionicons name="shield-checkmark" size={12} color={COLORS.green} />
-                <Text style={styles.warrantyBadgeTextActive}>Garantía activa ({item.warranty_days_left ?? 30}d)</Text>
-              </View>
-            )}
-            {hasExpiredWarranty && (
-              <View style={styles.warrantyBadgeExpired}>
-                <Ionicons name="shield-outline" size={12} color={COLORS.textMuted} />
-                <Text style={styles.warrantyBadgeTextExpired}>Garantía vencida</Text>
-              </View>
-            )}
-            {item.factus_bill_number && (
-              <TouchableOpacity
-                style={styles.invoiceBtn}
-                onPress={(e) => {
-                  e.stopPropagation();
-                  Linking.openURL(`https://api.factus.com.co/v1/bills/download-pdf/${item.factus_bill_number}`);
-                }}
-                activeOpacity={0.8}
+        {isCompleted ? (
+          <View style={[styles.bottomCardRow, { borderTopColor: palette.border }]}>
+            {hasActiveWarranty ? (
+              <View
+                style={[
+                  styles.warrantyBadge,
+                  {
+                    backgroundColor: palette.bgFlat,
+                    borderColor: palette.border,
+                    borderLeftColor: COLORS.primary,
+                  },
+                ]}
               >
-                <Ionicons name="receipt-outline" size={12} color={COLORS.green} />
-                <Text style={styles.invoiceBtnText}>Factura DIAN</Text>
-              </TouchableOpacity>
-            )}
+                <Ionicons name="shield-checkmark" size={13} color={accentFg} />
+                <Text style={[styles.warrantyText, TABULAR_NUMS, { color: palette.text }]}>
+                  Garantía activa ({item.warranty_days_left ?? 30}d)
+                </Text>
+              </View>
+            ) : null}
+            {hasExpiredWarranty ? (
+              <View
+                style={[
+                  styles.warrantyBadge,
+                  { backgroundColor: palette.bgFlat, borderColor: palette.border },
+                ]}
+              >
+                <Ionicons name="shield-outline" size={13} color={palette.textSecondary} />
+                <Text style={[styles.warrantyText, { color: palette.textSecondary }]}>
+                  Garantía vencida
+                </Text>
+              </View>
+            ) : null}
+            {item.factus_bill_number ? (
+              <Pressable
+                style={({ pressed }) => [
+                  styles.invoiceBtn,
+                  {
+                    backgroundColor: COLORS.primary,
+                    borderColor: accentBorder,
+                    opacity: pressed ? 0.85 : 1,
+                  },
+                ]}
+                onPress={() =>
+                  Linking.openURL(
+                    `https://api.factus.com.co/v1/bills/download-pdf/${item.factus_bill_number}`
+                  )
+                }
+                accessibilityRole="button"
+                accessibilityLabel={`Descargar factura DIAN ${item.factus_bill_number}`}
+              >
+                <Ionicons name="receipt-outline" size={14} color={COLORS.onPrimary} />
+                <Text style={[styles.invoiceBtnText, { color: COLORS.onPrimary }]}>
+                  Factura DIAN
+                </Text>
+              </Pressable>
+            ) : null}
           </View>
-        )}
-      </TouchableOpacity>
+        ) : null}
+      </View>
     );
   };
 
   if (isLoading) {
     return (
-      <View style={styles.centered}>
-        <ActivityIndicator size="large" color={COLORS.primary} />
+      <View style={[styles.centered, { backgroundColor: palette.bg }]}>
+        <ActivityIndicator size="large" color={accentFg} />
       </View>
     );
   }
 
   return (
-    <View style={[styles.container, { paddingTop: insets.top + 16 }]}>
+    <View
+      style={[
+        styles.container,
+        { backgroundColor: palette.bg, paddingTop: Math.max(insets.top, 16) + 12 },
+      ]}
+    >
       {/* Header */}
       <View style={styles.header}>
-        <Text style={styles.headerTitle}>Historial</Text>
-        <View style={styles.countWell}>
-          <Text style={styles.headerCount}>{filtered.length}</Text>
+        <Text style={[styles.headerTitle, { color: palette.text }]}>Historial</Text>
+        <View
+          style={[
+            styles.countWell,
+            { backgroundColor: palette.bgFlat, borderColor: palette.border },
+          ]}
+        >
+          <Text style={[styles.headerCount, TABULAR_NUMS, { color: palette.text }]}>
+            {filtered.length}
+          </Text>
         </View>
       </View>
 
       {/* Filter Row */}
-      <View style={{ maxHeight: 44, marginBottom: 16 }}>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterRow}>
+      <View style={styles.filterContainer}>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.filterRow}
+          accessibilityRole="tablist"
+          accessibilityLabel="Filtrar historial de servicios"
+        >
           {filters.map((f) => {
             const active = filter === f.key;
             return (
-              <TouchableOpacity
+              <Pressable
                 key={f.key}
-                style={[styles.filterChip, active ? styles.filterChipActive : NEU.raisedSm]}
+                style={({ pressed }) => [
+                  styles.filterChip,
+                  {
+                    backgroundColor: active ? COLORS.primary : palette.surface,
+                    borderColor: active ? accentBorder : palette.border,
+                    opacity: pressed ? 0.85 : 1,
+                  },
+                ]}
                 onPress={() => setFilter(f.key)}
-                activeOpacity={0.8}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: active }}
+                accessibilityLabel={f.label}
               >
-                <Text style={[styles.filterText, active && styles.filterTextActive]}>{f.label}</Text>
-              </TouchableOpacity>
+                <Text
+                  style={[
+                    styles.filterText,
+                    TABULAR_NUMS,
+                    { color: active ? COLORS.onPrimary : palette.text },
+                  ]}
+                >
+                  {f.label}
+                </Text>
+              </Pressable>
             );
           })}
         </ScrollView>
@@ -182,22 +332,30 @@ export default function HistoryScreen() {
       <FlatList
         data={filtered}
         renderItem={renderServiceCard}
-        keyExtractor={item => item.id?.toString()}
-        contentContainerStyle={{ paddingBottom: 110, paddingHorizontal: 20 }}
+        keyExtractor={(item) => item.id?.toString()}
+        contentContainerStyle={{ paddingBottom: DOCK_CLEARANCE, paddingHorizontal: 20 }}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
             onRefresh={onRefresh}
-            tintColor={COLORS.primary}
-            colors={[COLORS.primary]}
-            progressBackgroundColor={COLORS.surface}
+            tintColor={accentFg}
+            colors={[accentFg]}
+            progressBackgroundColor={palette.surface}
           />
         }
         ListEmptyComponent={
           <View style={styles.emptyContainer}>
-            <NeuIcon name="archive-outline" color={COLORS.textSecondary} size={72} inset />
-            <Text style={styles.emptyTitle}>Sin historial</Text>
-            <Text style={styles.emptySubtitle}>Aún no tienes servicios completados en esta sección.</Text>
+            <NeuIcon
+              name="archive-outline"
+              color={palette.textSecondary}
+              size={64}
+              inset
+              polarity={polarity}
+            />
+            <Text style={[styles.emptyTitle, { color: palette.text }]}>Sin historial</Text>
+            <Text style={[styles.emptySubtitle, { color: palette.textSecondary }]}>
+              Aún no tienes servicios completados en esta sección.
+            </Text>
           </View>
         }
       />
@@ -206,83 +364,95 @@ export default function HistoryScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: COLORS.bg },
-  centered: { flex: 1, backgroundColor: COLORS.bg, justifyContent: 'center', alignItems: 'center' },
-  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 20, marginBottom: 18 },
-  headerTitle: { color: COLORS.text, fontSize: 26, fontWeight: '800', letterSpacing: -0.5 },
-  countWell: { ...NEU.inset, minWidth: 32, height: 26, borderRadius: 13, paddingHorizontal: 9, alignItems: 'center', justifyContent: 'center' },
-  headerCount: { color: COLORS.primaryLight, fontSize: 13, fontWeight: '800', fontVariant: ['tabular-nums'] },
-  filterRow: { paddingHorizontal: 20, gap: 10 },
-  filterChip: {
-    paddingHorizontal: 15,
-    paddingVertical: 9,
-    borderRadius: RADIUS.round,
+  container: { flex: 1 },
+  centered: { flex: 1, justifyContent: 'center', alignItems: 'center' },
+  header: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: 20,
+    marginBottom: 16,
+  },
+  headerTitle: { fontSize: 26, fontWeight: '800', letterSpacing: -0.5 },
+  countWell: {
+    minWidth: 36,
+    height: 30,
+    borderRadius: RADIUS.sharp,
+    borderWidth: 1,
+    paddingHorizontal: 10,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  filterChipActive: {
-    ...NEU.inset,
-    backgroundColor: COLORS.surfaceHigh,
+  headerCount: { fontSize: 13, fontWeight: '800', fontFamily: MONO_FONT },
+  filterContainer: { marginBottom: 14 },
+  filterRow: { paddingHorizontal: 20, gap: 8 },
+  filterChip: {
+    minHeight: 44,
+    paddingHorizontal: 14,
+    borderRadius: RADIUS.control,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  filterText: { color: COLORS.textSecondary, fontSize: 13, fontWeight: '600' },
-  filterTextActive: { color: COLORS.primaryLight, fontWeight: '700' },
+  filterText: { fontSize: 12, fontWeight: '700', fontFamily: MONO_FONT },
 
   serviceCard: {
-    ...NEU.raised,
-    borderRadius: RADIUS.xl,
-    padding: 16,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    borderLeftWidth: 3,
+    padding: 14,
     marginBottom: 12,
   },
   cardRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   cardContent: { flex: 1 },
-  cardTitle: { color: COLORS.text, fontSize: 15, fontWeight: '700' },
+  cardTitle: { fontSize: 15, fontWeight: '700' },
   cardMeta: { flexDirection: 'row', gap: 6, marginTop: 4 },
-  metaText: { color: COLORS.textSecondary, fontSize: 12 },
-  statusBadge: { borderRadius: 8, paddingHorizontal: 9, paddingVertical: 4 },
+  metaText: { fontSize: 12 },
+  metaDateText: { fontSize: 12, fontFamily: MONO_FONT },
+  statusBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    borderRadius: RADIUS.sharp,
+    borderWidth: 1,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+  },
   statusText: { fontSize: 11, fontWeight: '700' },
 
   bottomCardRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    flexWrap: 'wrap',
     gap: 8,
     marginTop: 12,
     paddingTop: 10,
     borderTopWidth: 1,
-    borderTopColor: COLORS.border,
   },
-  warrantyBadgeActive: {
+  warrantyBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
-    backgroundColor: COLORS.greenMuted,
+    gap: 6,
+    borderWidth: 1,
+    borderLeftWidth: 3,
     paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 6,
+    paddingVertical: 6,
+    borderRadius: RADIUS.sharp,
   },
-  warrantyBadgeTextActive: { color: COLORS.green, fontSize: 11, fontWeight: '600' },
-  warrantyBadgeExpired: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    backgroundColor: 'rgba(255,255,255,0.04)',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 6,
-  },
-  warrantyBadgeTextExpired: { color: COLORS.textMuted, fontSize: 11, fontWeight: '500' },
+  warrantyText: { fontSize: 11, fontWeight: '600', fontFamily: MONO_FONT },
   invoiceBtn: {
     marginLeft: 'auto',
-    ...NEU.raisedSm,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 8,
+    gap: 6,
+    minHeight: 44,
+    paddingHorizontal: 12,
+    borderRadius: RADIUS.control,
+    borderWidth: 1,
   },
-  invoiceBtnText: { color: COLORS.green, fontSize: 11, fontWeight: '700' },
+  invoiceBtnText: { fontSize: 12, fontWeight: '700' },
 
   emptyContainer: { alignItems: 'center', paddingTop: 60, gap: 8 },
-  emptyTitle: { color: COLORS.text, fontSize: 18, fontWeight: '700', marginTop: 14 },
-  emptySubtitle: { color: COLORS.textSecondary, fontSize: 14, textAlign: 'center', maxWidth: 260 },
+  emptyTitle: { fontSize: 18, fontWeight: '700', marginTop: 12 },
+  emptySubtitle: { fontSize: 14, textAlign: 'center', maxWidth: 260, lineHeight: 20 },
 });

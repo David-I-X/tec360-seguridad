@@ -581,11 +581,12 @@ def test_ca6_admin_can_change_user_role_to_company_admin_and_provisions_organiza
     sqlite_session.refresh(target_user)
     assert target_user.role == "company_admin"
 
-    # El perfil Technician previo fue removido (el dueño no opera como técnico)
+    # El perfil Technician previo se preserva para integridad FK pero queda inhabilitado
     tech_after = sqlite_session.exec(
         select(Technician).where(Technician.user_id == target_user.id)
     ).first()
-    assert tech_after is None
+    assert tech_after is not None
+    assert tech_after.is_available is False
 
     # El usuario promovido puede consultar GET /organizations/me y tiene su bono de $200.000 COP
     org_me = _run_async(

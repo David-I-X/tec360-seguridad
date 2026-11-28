@@ -32,6 +32,15 @@ def _check_payments_enabled():
         )
 
 
+def _check_sandbox_digital_allowed():
+    """Guard: block sandbox client digital self-confirmation in production or without simulation"""
+    if settings.ENVIRONMENT == "production" or not settings.SIMULATION_ENABLED:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Pagos digitales sandbox deshabilitados; se requiere pasarela Wompi verificada.",
+        )
+
+
 # ============================================
 # ENDPOINTS DE TÉCNICO
 # ============================================
@@ -100,6 +109,7 @@ async def create_digital_payment_intent(
     En producción se conectaría a Wompi para generar un intent real.
     """
     _check_payments_enabled()
+    _check_sandbox_digital_allowed()
     return await payment_service.create_digital_intent(
         session=session,
         data=data,
@@ -118,6 +128,7 @@ async def confirm_digital_payment(
     En producción real esto vendría del webhook de Wompi, no del cliente.
     """
     _check_payments_enabled()
+    _check_sandbox_digital_allowed()
     return await payment_service.confirm_digital_payment(
         session=session,
         transaction_id=data.transaction_id,
@@ -140,6 +151,8 @@ async def get_service_payment(
     result = await payment_service.get_service_payment(
         session=session,
         service_id=service_id,
+        user_id=current_user["id"],
+        user_role=current_user["role"],
     )
     return result
 

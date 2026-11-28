@@ -1,5 +1,5 @@
 /**
- * Tec360 Mobile — API Client
+ * ORVA Mobile — API Client
  * Adapted from frontend/src/lib/api.ts for React Native
  * Uses expo-secure-store instead of localStorage
  */
@@ -19,6 +19,66 @@ export interface APIError {
   code?: string;
 }
 
+interface ApiErrorPayload {
+  error?: string;
+  detail?: string | { msg?: string }[];
+}
+
+export interface StoredUser {
+  id: string;
+  phone: string;
+  email?: string;
+  full_name?: string;
+  avatar_url?: string;
+  role?: string;
+  onboarding_completed?: boolean;
+  user_metadata?: Record<string, unknown>;
+  created_at?: string;
+  is_new_technician?: boolean;
+  [key: string]: unknown;
+}
+
+export interface ApiServiceRecord {
+  id: string;
+  status: string;
+  service_type?: string;
+  title?: string;
+  description?: string;
+  service_address?: string;
+  service_city?: string;
+  service_lat?: number;
+  service_lon?: number;
+  estimated_price?: number;
+  vehicle_type?: string;
+  vehicle_model?: string;
+  vehicle_plate?: string;
+  client_notes?: string;
+  scheduled_date?: string;
+  created_at?: string;
+  service_metadata?: Record<string, unknown> | null;
+  [key: string]: unknown;
+}
+
+export interface ServicePaymentRecord {
+  id?: string;
+  transaction_id?: string;
+  status?: string;
+  service_id?: string;
+  amount?: number;
+  payment_method?: string;
+  invoice_number?: string;
+  cufe?: string;
+  pdf_url?: string;
+  qr_url?: string;
+  [key: string]: unknown;
+}
+
+interface ReactNativeFilePart {
+  uri: string;
+  name: string;
+  type: string;
+}
+
 export interface OTPResponse {
   success: true;
   message: string;
@@ -36,7 +96,7 @@ export interface AuthResponse {
     id: string;
     phone: string;
     email?: string;
-    user_metadata: Record<string, any>;
+    user_metadata: Record<string, unknown>;
     created_at?: string;
   };
   is_new_user: boolean;
@@ -45,6 +105,8 @@ export interface AuthResponse {
 export interface OnboardingResponse {
   success: true;
   message: string;
+  access_token?: string;
+  refresh_token?: string;
   user: {
     id: string;
     phone: string;
@@ -52,6 +114,7 @@ export interface OnboardingResponse {
     email?: string;
     role: string;
     onboarding_completed: boolean;
+    is_new_technician?: boolean;
   };
 }
 
@@ -73,9 +136,9 @@ export interface UserResponse {
 // ============================================
 
 async function handleAPIError(response: Response): Promise<never> {
-  let errorData: any;
+  let errorData: ApiErrorPayload;
   try {
-    errorData = await response.json();
+    errorData = (await response.json()) as ApiErrorPayload;
   } catch {
     throw new Error(`Error ${response.status}: ${response.statusText}`);
   }
@@ -84,8 +147,8 @@ async function handleAPIError(response: Response): Promise<never> {
   if (errorData.detail) {
     if (typeof errorData.detail === "string") throw new Error(errorData.detail);
     if (Array.isArray(errorData.detail)) {
-      const errors = errorData.detail.map((e: any) => e.msg).join(", ");
-      throw new Error(errors);
+      const errors = errorData.detail.map((e) => e.msg ?? "").filter(Boolean).join(", ");
+      throw new Error(errors || "Error de validación");
     }
   }
   throw new Error("Error desconocido del servidor");
@@ -110,13 +173,13 @@ export async function clearTokens(): Promise<void> {
   await SecureStore.deleteItemAsync("user");
 }
 
-export async function saveUser(user: any): Promise<void> {
+export async function saveUser(user: StoredUser): Promise<void> {
   await SecureStore.setItemAsync("user", JSON.stringify(user));
 }
 
-export async function getUser(): Promise<any | null> {
+export async function getUser(): Promise<StoredUser | null> {
   const userData = await SecureStore.getItemAsync("user");
-  return userData ? JSON.parse(userData) : null;
+  return userData ? (JSON.parse(userData) as StoredUser) : null;
 }
 
 // ============================================
@@ -238,11 +301,16 @@ export async function completeOnboarding(data: {
   if (!response.ok) await handleAPIError(response);
 
   const responseData: OnboardingResponse = await response.json();
-  if ((responseData as any).access_token && (responseData as any).refresh_token) { await saveTokens((responseData as any).access_token, (responseData as any).refresh_token); } await saveUser(responseData.user);
+  if (responseData.access_token && responseData.refresh_token) {
+    await saveTokens(responseData.access_token, responseData.refresh_token);
+  }
+  await saveUser(responseData.user);
   return responseData;
 }
 
-export async function getPublicOrganizations(): Promise<{ organizations: Array<{ id: string; name: string; city: string; nit?: string | null }> }> {
+export async function getPublicOrganizations(): Promise<{
+  organizations: { id: string; name: string; city: string; nit?: string | null }[];
+}> {
   try {
     const response = await fetch(`${API_URL.replace(/\/$/, "")}/organizations/public-list`, { method: "GET" });
     if (!response.ok) return { organizations: [] };
@@ -282,7 +350,7 @@ export async function refreshToken(): Promise<{ access_token: string; refresh_to
 // SERVICE ENDPOINTS
 // ============================================
 
-export async function createServiceRequest(data: {
+export async function createServiceRequest<T = ApiServiceRecord>(data: {
   service_type: string;
   title: string;
   description: string;
@@ -296,39 +364,39 @@ export async function createServiceRequest(data: {
   vehicle_type?: string;
   vehicle_model?: string;
   vehicle_plate?: string;
-  service_metadata?: Record<string, any>;
-}): Promise<any> {
+  service_metadata?: Record<string, unknown>;
+}): Promise<T> {
   const response = await fetchWithAuth("/services", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(data),
   });
   if (!response.ok) await handleAPIError(response);
-  return response.json();
+  return (await response.json()) as T;
 }
 
-export async function getAvailableServices(): Promise<any> {
+export async function getAvailableServices<T = ApiServiceRecord[]>(): Promise<T> {
   const response = await fetchWithAuth("/services/available", { method: "GET" });
   if (!response.ok) await handleAPIError(response);
-  return response.json();
+  return (await response.json()) as T;
 }
 
-export async function acceptService(serviceId: string): Promise<any> {
+export async function acceptService<T = ApiServiceRecord>(serviceId: string): Promise<T> {
   const response = await fetchWithAuth(`/services/${serviceId}/accept`, { method: "POST" });
   if (!response.ok) await handleAPIError(response);
-  return response.json();
+  return (await response.json()) as T;
 }
 
-export async function getUserServices(): Promise<any> {
+export async function getUserServices<T = ApiServiceRecord[]>(): Promise<T> {
   const response = await fetchWithAuth("/services", { method: "GET" });
   if (!response.ok) await handleAPIError(response);
-  return response.json();
+  return (await response.json()) as T;
 }
 
-export async function getServiceById(serviceId: string): Promise<any> {
+export async function getServiceById<T = ApiServiceRecord>(serviceId: string): Promise<T> {
   const response = await fetchWithAuth(`/services/${serviceId}`, { method: "GET" });
   if (!response.ok) await handleAPIError(response);
-  return response.json();
+  return (await response.json()) as T;
 }
 
 export async function cancelService(serviceId: string): Promise<void> {
@@ -336,14 +404,14 @@ export async function cancelService(serviceId: string): Promise<void> {
   if (!response.ok && response.status !== 204) await handleAPIError(response);
 }
 
-export async function updateServiceStatus(serviceId: string, status: string): Promise<any> {
+export async function updateServiceStatus<T = ApiServiceRecord>(serviceId: string, status: string): Promise<T> {
   const response = await fetchWithAuth(`/services/${serviceId}/status`, {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ status }),
   });
   if (!response.ok) await handleAPIError(response);
-  return response.json();
+  return (await response.json()) as T;
 }
 
 // ============================================
@@ -509,11 +577,12 @@ export async function submitTopUpRequest(params: {
   if (params.referenceHint && params.referenceHint.trim()) {
     formData.append("reference_hint", params.referenceHint.trim().slice(0, 12));
   }
-  formData.append("receipt", {
+  const filePart: ReactNativeFilePart = {
     uri: params.receiptUri,
     name: params.receiptName || `comprobante_${Date.now()}.jpg`,
     type: params.receiptMimeType || "image/jpeg",
-  } as any);
+  };
+  formData.append("receipt", filePart as unknown as Blob);
 
   const response = await fetchWithAuth("/credits/recharge/requests", {
     method: "POST",
@@ -614,12 +683,14 @@ export async function confirmDigitalPayment(
   return response.json();
 }
 
-export async function getPaymentByServiceId(serviceId: string): Promise<any> {
+export async function getPaymentByServiceId<T = ServicePaymentRecord | null>(
+  serviceId: string
+): Promise<T | null> {
   const response = await fetchWithAuth(`/payments/service/${serviceId}`, {
     method: "GET",
   });
   if (!response.ok) return null;
-  return response.json();
+  return (await response.json()) as T;
 }
 
 // ============================================
@@ -627,45 +698,46 @@ export async function getPaymentByServiceId(serviceId: string): Promise<any> {
 // ============================================
 
 export const api = {
-  async get(endpoint: string) {
+  async get<T = unknown>(endpoint: string): Promise<{ data: T }> {
     const res = await fetchWithAuth(endpoint, { method: "GET" });
     if (!res.ok) await handleAPIError(res);
-    return { data: await res.json() };
+    return { data: (await res.json()) as T };
   },
-  async post(endpoint: string, data: any) {
+  async post<T = unknown>(endpoint: string, data?: unknown): Promise<{ data: T }> {
     const headers: Record<string, string> = {};
-    let body = data;
-    if (!(data instanceof FormData)) {
+    let body: BodyInit | undefined;
+    if (data instanceof FormData) {
+      body = data;
+    } else if (data !== undefined) {
       headers["Content-Type"] = "application/json";
       body = JSON.stringify(data);
     }
     const res = await fetchWithAuth(endpoint, { method: "POST", headers, body });
     if (!res.ok) await handleAPIError(res);
-    return { data: await res.json() };
+    return { data: (await res.json()) as T };
   },
-  async put(endpoint: string, data?: any) {
-    const fetchOptions: RequestInit = { method: "PUT", headers: {} };
-    if (data) {
-      if (!(data instanceof FormData)) {
-        (fetchOptions.headers as Record<string, string>)["Content-Type"] = "application/json";
-        fetchOptions.body = JSON.stringify(data);
-      } else {
-        fetchOptions.body = data;
-      }
+  async put<T = unknown>(endpoint: string, data?: unknown): Promise<{ data: T }> {
+    const headers: Record<string, string> = {};
+    const fetchOptions: RequestInit = { method: "PUT", headers };
+    if (data instanceof FormData) {
+      fetchOptions.body = data;
+    } else if (data !== undefined) {
+      headers["Content-Type"] = "application/json";
+      fetchOptions.body = JSON.stringify(data);
     }
     const res = await fetchWithAuth(endpoint, fetchOptions);
     if (!res.ok) await handleAPIError(res);
-    return { data: await res.json() };
+    return { data: (await res.json()) as T };
   },
-  async delete(endpoint: string) {
+  async delete<T = unknown>(endpoint: string): Promise<{ data: T }> {
     const res = await fetchWithAuth(endpoint, { method: "DELETE" });
     if (!res.ok) await handleAPIError(res);
-    return { data: await res.json() };
+    return { data: (await res.json()) as T };
   },
 };
 
 // ============================================
-// ESCUELA TEC COURSES & CERTIFICATES
+// ORVA ACADEMIA — COURSES & CERTIFICATES
 // ============================================
 
 export interface CourseListItem {
@@ -775,10 +847,26 @@ export async function getCoursesList(params?: {
   return res.json();
 }
 
-export async function getMyCoursesList(): Promise<any[]> {
+export interface MyCourseEnrollment extends CourseListItem {
+  quiz_passed?: boolean;
+  enrollment_status?: string | null;
+  completed_lessons?: number;
+  certificate_code?: string | null;
+  [key: string]: unknown;
+}
+
+export interface CourseEnrollmentResult {
+  success?: boolean;
+  enrolled?: boolean;
+  message?: string;
+  enrollment_status?: string;
+  [key: string]: unknown;
+}
+
+export async function getMyCoursesList(): Promise<MyCourseEnrollment[]> {
   const res = await fetchWithAuth("/courses/my-courses");
   if (!res.ok) await handleAPIError(res);
-  return res.json();
+  return (await res.json()) as MyCourseEnrollment[];
 }
 
 export async function getCourseDetailBySlug(slug: string): Promise<CourseDetailResponse> {
@@ -793,10 +881,10 @@ export async function getLessonDetailBySlug(slug: string, lessonSlug: string): P
   return res.json();
 }
 
-export async function enrollInCourse(slug: string): Promise<any> {
+export async function enrollInCourse(slug: string): Promise<CourseEnrollmentResult> {
   const res = await fetchWithAuth(`/courses/${slug}/enroll`, { method: "POST" });
   if (!res.ok) await handleAPIError(res);
-  return res.json();
+  return (await res.json()) as CourseEnrollmentResult;
 }
 
 export async function completeLesson(slug: string, lessonId: string): Promise<{
@@ -851,7 +939,7 @@ export async function hasCompletedOnboarding(): Promise<boolean> {
   return user?.onboarding_completed === true || !!user?.full_name;
 }
 
-const BASIC_COURSES_MODAL_KEY_PREFIX = "tec360_basic_courses_seen_";
+const BASIC_COURSES_MODAL_KEY_PREFIX = "orva_basic_courses_seen_";
 
 export async function hasSeenBasicCoursesModal(userId?: string): Promise<boolean> {
   if (!userId) return false;
@@ -906,7 +994,7 @@ export interface DispatchOffer {
   client_notes?: string | null;
   scheduled_date?: string | null;
   vehicle_photo_url?: string | null;
-  service_metadata?: Record<string, any> | null;
+  service_metadata?: Record<string, unknown> | null;
 }
 
 export interface DispatchOfferListResponse {
@@ -1129,8 +1217,8 @@ export async function rechargeOrganizationWallet(payload: {
 export async function getOrganizationServices(): Promise<{
   organization_id: string;
   dispatch_mode: 'manual' | 'direct';
-  available_services: any[];
-  team_services: any[];
+  available_services: ApiServiceRecord[];
+  team_services: ApiServiceRecord[];
 }> {
   const response = await fetchWithAuth('/organizations/me/services', { method: 'GET' });
   if (!response.ok) await handleAPIError(response);

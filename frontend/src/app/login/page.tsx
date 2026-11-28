@@ -4,13 +4,15 @@ import { useEffect } from "react"
 import { useRouter } from "next/navigation"
 import Link from "next/link"
 import { ArrowRight, Phone, ShieldCheck, Radio, ArrowLeft } from "lucide-react"
-import { motion } from "framer-motion"
+import { motion, useReducedMotion } from "framer-motion"
 import { useAuth } from "@/lib/auth-context"
-import { Tec360Logo } from "@/components/brand/tec360-logo"
+import { OrvaLogo } from "@/components/brand/tec360-logo"
+import { StatusLed } from "@/components/ui/button"
 
 export default function LoginPage() {
   const router = useRouter()
   const { isAuthenticated, user } = useAuth()
+  const shouldReduceMotion = useReducedMotion()
 
   useEffect(() => {
     if (isAuthenticated && user) {
@@ -23,123 +25,123 @@ export default function LoginPage() {
   }, [isAuthenticated, user, router])
 
   return (
-    <div className="min-h-screen flex items-center justify-center relative overflow-hidden px-4 pt-24 pb-12 bg-[#050810] text-[#f8fafc]">
-      {/* Silk Auroras & Tactical Lighting */}
-      <div className="absolute inset-0 pointer-events-none overflow-hidden">
-        <div className="absolute -top-[10%] left-[10%] w-[520px] h-[520px] rounded-full bg-violet-600/15 blur-[120px] mix-blend-screen" />
-        <div className="absolute -bottom-[10%] right-[10%] w-[580px] h-[580px] rounded-full bg-cyan-500/10 blur-[130px] mix-blend-screen" />
-        <div className="absolute inset-0 bg-[radial-gradient(#6366f1_1px,transparent_1px)] [background-size:32px_32px] opacity-[0.04]" />
-      </div>
-
+    <div className="min-h-screen flex items-center justify-center px-4 pt-24 pb-12 bg-[#D8DEE9] dark:bg-[#0B0B0D] text-[#0B0B0D] dark:text-[#E2E8F0]">
       <motion.div
-        initial={{ opacity: 0, y: 16 }}
+        initial={shouldReduceMotion ? false : { opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
-        className="w-full max-w-md relative z-10"
+        transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.25 }}
+        className="w-full max-w-md"
       >
-        {/* Back Link */}
         <Link
           href="/"
-          className="mb-6 inline-flex items-center gap-2 text-xs font-mono tracking-wider text-[#b4b0c8] hover:text-[#00f0ff] transition-colors"
+          className="mb-5 inline-flex items-center gap-2 font-mono text-xs font-semibold uppercase tracking-[0.12em] text-[#334155] dark:text-[#CBD5E1] hover:text-[#0B0B0D] dark:hover:text-[#E2E8F0] transition-colors motion-reduce:transition-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B0B0D] dark:focus-visible:outline-[#E2E8F0]"
         >
-          <ArrowLeft className="w-3.5 h-3.5" />
-          VOLVER AL PORTAL
+          <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
+          <span>VOLVER AL PORTAL</span>
         </Link>
 
-        {/* Main Card with Sculpted Interlocking Header */}
-        <div className="relative rounded-2xl border border-violet-500/25 bg-[#0b0f19]/90 backdrop-blur-2xl p-7 shadow-2xl shadow-black/80">
-          {/* Top Notch Badge */}
-          <div className="flex items-center justify-between pb-6 mb-6 border-b border-white/[0.08]">
-            <Tec360Logo size="sm" />
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#111827] border border-emerald-500/30 text-[10px] font-mono text-emerald-400">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-              CANAL 24/7
+        <div className="border border-[#64748B] bg-[#FFFFFF] dark:bg-[#16181D] rounded-none p-6 sm:p-7">
+          <div className="flex items-center justify-between gap-3 pb-5 mb-6 border-b border-[#64748B]">
+            <OrvaLogo size="sm" tone="adaptive" />
+            <div className="flat-readout-light dark:flat-readout-dark inline-flex items-center gap-2 px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.12em] text-[#0B0B0D] dark:text-[#E2E8F0]">
+              <span
+                aria-hidden="true"
+                className="inline-block w-2 h-2 rounded-[2px] bg-[#5A29E4] border border-[#0B0B0D] dark:border-[#E2E8F0]"
+              />
+              <span>CANAL 24/7</span>
             </div>
           </div>
 
-          {/* Heading */}
           <div className="mb-6">
-            <h1 className="font-display text-2xl font-bold tracking-tight text-[#f8fafc]">
-              Consola de Seguridad.{" "}
-              <span className="text-[#a39eb8] font-normal">Acceso </span>
-              <span className="text-[#00f0ff] whitespace-nowrap">[360°]</span>
+            <h1 className="font-display text-2xl font-extrabold uppercase tracking-[-0.02em] text-[#0B0B0D] dark:text-[#E2E8F0]">
+              Acceso a Consola ORVA
             </h1>
-            <p className="mt-2 text-xs text-[#b4b0c8] leading-relaxed">
-              Inicia sesión o regístrate en segundos vía código SMS sin contraseñas.
+            <p className="mt-2 text-sm text-[#334155] dark:text-[#CBD5E1] leading-relaxed">
+              Inicia sesión o regístrate con verificación por SMS sin contraseñas.
             </p>
           </div>
 
-          {/* Auth Action */}
           <div className="space-y-4">
-            <Link href="/auth/phone" className="block">
-              <button
-                type="button"
-                className="w-full group flex items-center justify-between px-5 py-3.5 rounded-xl bg-gradient-to-r from-[#7c3aed] to-[#6d28d9] text-[#f8fafc] font-semibold text-sm shadow-lg shadow-violet-600/25 hover:shadow-violet-600/40 hover:from-[#8b5cf6] hover:to-[#7c3aed] transition-all"
-              >
-                <div className="flex items-center gap-3">
-                  <div className="w-8 h-8 rounded-lg bg-white/15 flex items-center justify-center">
-                    <Phone className="h-4 w-4 text-white" />
-                  </div>
-                  <span>Continuar con Teléfono</span>
-                </div>
-                <ArrowRight className="h-4 w-4 text-[#00f0ff] group-hover:translate-x-1 transition-transform" />
-              </button>
+            <Link
+              href="/auth/phone"
+              className="neu-raised-light dark:neu-raised-dark w-full group flex items-center justify-between px-4 h-12 rounded-[6px] font-mono text-xs font-bold uppercase tracking-[0.12em] text-[#0B0B0D] dark:text-[#E2E8F0] transition-all motion-reduce:transition-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-[#0B0B0D] dark:focus-visible:outline-[#E2E8F0]"
+            >
+              <span className="flex items-center gap-3">
+                <StatusLed
+                  tone="violet"
+                  className="border-[#0B0B0D] dark:border-[#E2E8F0]"
+                />
+                <Phone className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>Continuar con Teléfono</span>
+              </span>
+              <ArrowRight
+                className="h-4 w-4 shrink-0 transition-transform motion-reduce:transition-none group-hover:translate-x-0.5"
+                aria-hidden="true"
+              />
             </Link>
 
-            {/* Divider */}
             <div className="flex items-center gap-3 py-1">
-              <div className="flex-1 h-px bg-white/[0.08]" />
-              <span className="text-[11px] font-mono uppercase tracking-wider text-[#7c7894]">
-                Respaldo Oficial
+              <div className="flex-1 h-px bg-[#64748B]" />
+              <span className="text-[10px] font-mono font-bold uppercase tracking-[0.14em] text-[#334155] dark:text-[#CBD5E1]">
+                Respaldo Operativo
               </span>
-              <div className="flex-1 h-px bg-white/[0.08]" />
+              <div className="flex-1 h-px bg-[#64748B]" />
             </div>
 
-            {/* Tactical Info Box */}
-            <div className="p-3.5 rounded-xl bg-[#111827]/70 border border-white/[0.08] space-y-2.5">
-              <div className="flex items-start gap-2.5">
-                <Radio className="w-4 h-4 text-[#00f0ff] flex-shrink-0 mt-0.5" />
+            <div className="flat-readout-light dark:flat-readout-dark p-4 space-y-3 border-l-[3px] border-l-[#5A29E4] dark:border-l-[3px] dark:border-l-[#5A29E4]">
+              <div className="flex items-start gap-3">
+                <Radio className="w-4 h-4 text-[#0B0B0D] dark:text-[#E2E8F0] shrink-0 mt-0.5" aria-hidden="true" />
                 <div>
-                  <p className="text-xs font-semibold text-[#f8fafc]">Validación Celular Inmediata</p>
-                  <p className="text-[11px] text-[#b4b0c8]">
-                    Código de 6 dígitos enviado por SMS a tu línea móvil en Colombia.
+                  <p className="text-xs font-bold text-[#0B0B0D] dark:text-[#E2E8F0]">
+                    Validación Celular Inmediata
+                  </p>
+                  <p className="text-xs text-[#334155] dark:text-[#CBD5E1] mt-0.5">
+                    Código SMS de 6 dígitos para líneas móviles en Colombia y México.
                   </p>
                 </div>
               </div>
-              <div className="flex items-start gap-2.5">
-                <ShieldCheck className="w-4 h-4 text-emerald-400 flex-shrink-0 mt-0.5" />
+              <div className="border-t border-[#64748B] pt-3 flex items-start gap-3">
+                <ShieldCheck className="w-4 h-4 text-[#0B0B0D] dark:text-[#E2E8F0] shrink-0 mt-0.5" aria-hidden="true" />
                 <div>
-                  <p className="text-xs font-semibold text-[#f8fafc]">Red con Técnicos Certificados</p>
-                  <p className="text-[11px] text-[#b4b0c8]">
-                    Especialistas auditados para instalaciones, reacción 24/7 y mecánica express.
+                  <p className="text-xs font-bold text-[#0B0B0D] dark:text-[#E2E8F0]">
+                    Red con Técnicos Certificados
+                  </p>
+                  <p className="text-xs text-[#334155] dark:text-[#CBD5E1] mt-0.5">
+                    Instalaciones GPS, mecánica express y reacción 24/7.
                   </p>
                 </div>
               </div>
             </div>
           </div>
 
-          {/* Legal */}
-          <p className="text-center text-[11px] text-[#7c7894] mt-6">
+          <p className="text-center text-xs text-[#334155] dark:text-[#CBD5E1] mt-6">
             Al continuar aceptas los{" "}
-            <Link href="/terminos" className="text-[#00f0ff] hover:underline">
+            <Link
+              href="/terminos"
+              className="font-semibold text-[#0B0B0D] dark:text-[#E2E8F0] underline underline-offset-4 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B0B0D] dark:focus-visible:outline-[#E2E8F0]"
+            >
               Términos de Servicio
             </Link>{" "}
             y{" "}
-            <Link href="/privacidad" className="text-[#00f0ff] hover:underline">
+            <Link
+              href="/privacidad"
+              className="font-semibold text-[#0B0B0D] dark:text-[#E2E8F0] underline underline-offset-4 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B0B0D] dark:focus-visible:outline-[#E2E8F0]"
+            >
               Privacidad
             </Link>
             .
           </p>
         </div>
 
-        {/* Existing Code Link */}
         <div className="mt-5 text-center">
-          <span className="text-xs text-[#b4b0c8]">¿Ya recibiste un código OTP? </span>
+          <span className="text-xs text-[#334155] dark:text-[#CBD5E1]">
+            ¿Ya recibiste un código OTP?{" "}
+          </span>
           <Link
             href="/auth/verify"
-            className="text-xs font-mono text-[#00f0ff] hover:underline font-semibold"
+            className="text-xs font-mono font-bold uppercase tracking-[0.08em] text-[#0B0B0D] dark:text-[#E2E8F0] underline underline-offset-4 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B0B0D] dark:focus-visible:outline-[#E2E8F0]"
           >
-            [VERIFICAR AQUÍ]
+            Verificar aquí →
           </Link>
         </div>
       </motion.div>

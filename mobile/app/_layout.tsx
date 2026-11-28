@@ -1,8 +1,9 @@
 import { useEffect, useRef } from 'react';
-import { Stack, useRouter } from 'expo-router';
+import { Stack, useRouter, type Href } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import 'react-native-reanimated';
 import { AuthProvider, useAuth } from '@/lib/auth-context';
+import { ThemeProvider, useAppTheme } from '@/lib/theme-context';
 import {
   registerForPushNotificationsAsync,
   sendPushTokenToBackend,
@@ -18,7 +19,6 @@ function NotificationSetup() {
   useEffect(() => {
     if (!user) return;
 
-    // Register push token after login
     (async () => {
       const token = await registerForPushNotificationsAsync();
       if (token) {
@@ -26,15 +26,22 @@ function NotificationSetup() {
       }
     })();
 
-    // Handle notification taps — navigate to service detail
     responseListenerRef.current = addNotificationResponseListener((response) => {
       const data = response.notification.request.content.data;
       if (data?.service_id) {
+        const serviceId = String(data.service_id);
         if (user.role === 'company_admin') {
-          router.push('/(tech)/taller' as any);
+          router.push('/(tech)/taller' as Href);
+        } else if (user.role === 'technician') {
+          router.push({
+            pathname: '/(tech)/service/[id]',
+            params: { id: serviceId },
+          });
         } else {
-          const role = user.role === 'technician' ? 'tech' : 'client';
-          router.push(`/(${role})/service/${data.service_id}` as any);
+          router.push({
+            pathname: '/(client)/service/[id]',
+            params: { id: serviceId },
+          });
         }
       }
     });
@@ -42,22 +49,39 @@ function NotificationSetup() {
     return () => {
       responseListenerRef.current?.remove();
     };
-  }, [user]);
+  }, [user, router]);
 
   return null;
 }
 
-export default function RootLayout() {
+function AppShell() {
+  const { isDark, palette } = useAppTheme();
+
   return (
-    <AuthProvider>
+    <>
       <NotificationSetup />
-      <Stack screenOptions={{ headerShown: false }}>
+      <Stack
+        screenOptions={{
+          headerShown: false,
+          contentStyle: { backgroundColor: palette.bg },
+        }}
+      >
         <Stack.Screen name="index" />
         <Stack.Screen name="(auth)" />
         <Stack.Screen name="(client)" />
         <Stack.Screen name="(tech)" />
       </Stack>
-      <StatusBar style="light" />
-    </AuthProvider>
+      <StatusBar style={isDark ? 'light' : 'dark'} />
+    </>
+  );
+}
+
+export default function RootLayout() {
+  return (
+    <ThemeProvider>
+      <AuthProvider>
+        <AppShell />
+      </AuthProvider>
+    </ThemeProvider>
   );
 }

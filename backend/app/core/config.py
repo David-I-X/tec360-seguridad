@@ -22,7 +22,7 @@ class Settings(BaseSettings):
     APP_NAME: str = "Tec360 Seguridad API"
     VERSION: str = "1.0.0"
     ENVIRONMENT: str = os.getenv("ENVIRONMENT", "development")
-    DEBUG: bool = os.getenv("DEBUG", "True") == "True"
+    DEBUG: bool = os.getenv("DEBUG", "False") == "True"
 
     # Database (PostgreSQL propio)
     DATABASE_URL: str = os.getenv(
@@ -40,6 +40,7 @@ class Settings(BaseSettings):
     )
     SAS_VERTICAL_API_KEY: str = os.getenv("SAS_VERTICAL_API_KEY", "")
     SAS_BASE_URL: str = os.getenv("SAS_BASE_URL", "http://127.0.0.1:8000/api/v1")
+    SAS_WEBHOOK_SECRET: str = os.getenv("SAS_WEBHOOK_SECRET", "")
 
     # Twilio - SMS/OTP
     TWILIO_ACCOUNT_SID: str = os.getenv("TWILIO_ACCOUNT_SID", "")
@@ -59,11 +60,27 @@ class Settings(BaseSettings):
     OTP_RATE_LIMIT_MINUTES: int = int(os.getenv("OTP_RATE_LIMIT_MINUTES", "15"))
     OTP_RATE_LIMIT_MAX: int = int(os.getenv("OTP_RATE_LIMIT_MAX", "5"))
 
-    # Payments (enabled by default)
-    PAYMENTS_ENABLED: bool = os.getenv("PAYMENTS_ENABLED", "true").lower() == "true"
+    # Payments (disabled by default until gateway webhooks verified)
+    PAYMENTS_ENABLED: bool = os.getenv("PAYMENTS_ENABLED", "false").lower() == "true"
     WOMPI_PUBLIC_KEY: str = os.getenv("WOMPI_PUBLIC_KEY", "")
     WOMPI_PRIVATE_KEY: str = os.getenv("WOMPI_PRIVATE_KEY", "")
     WOMPI_EVENTS_SECRET: str = os.getenv("WOMPI_EVENTS_SECRET", "")
+    WOMPI_FIXED_FEE_COP: float = float(os.getenv("WOMPI_FIXED_FEE_COP", "800.0"))
+    WOMPI_VARIABLE_RATE: float = float(os.getenv("WOMPI_VARIABLE_RATE", "0.0315"))
+
+    # Traccar / Tec360 GPS Platform (Instancia Perla)
+    TRACCAR_URL: str = os.getenv("TRACCAR_URL", "http://10.0.1.56:8082")
+    TRACCAR_USER: str = os.getenv("TRACCAR_USER", "admin")
+    TRACCAR_PASSWORD: str = os.getenv("TRACCAR_PASSWORD", "admin")
+    TRACCAR_API_TOKEN: str = os.getenv("TRACCAR_API_TOKEN", "")
+    TRACCAR_WEBHOOK_SECRET: str = os.getenv("TRACCAR_WEBHOOK_SECRET", "")
+    TRACCAR_PUBLIC_HOST: str = os.getenv("TRACCAR_PUBLIC_HOST", "gps.tec-360.tech")
+    TRACCAR_PUBLIC_IP: str = os.getenv("TRACCAR_PUBLIC_IP", "157.137.224.103")
+    GPS_GRACE_DAYS: int = int(os.getenv("GPS_GRACE_DAYS", "5"))
+    GPS_SIM_CANCEL_RISK_DAYS: int = int(os.getenv("GPS_SIM_CANCEL_RISK_DAYS", "45"))
+    GPS_TECH_REFERRAL_BONUS_COP: float = float(os.getenv("GPS_TECH_REFERRAL_BONUS_COP", "5000.0"))
+    GPS_PRO_TECH_MIN_ACTIVE_DEVICES: int = int(os.getenv("GPS_PRO_TECH_MIN_ACTIVE_DEVICES", "20"))
+    GPS_PRO_TECH_COMMISSION_RATE: float = float(os.getenv("GPS_PRO_TECH_COMMISSION_RATE", "0.08"))
 
     # Simulation (field testing)
     SIMULATION_ENABLED: bool = os.getenv("SIMULATION_ENABLED", "false").lower() == "true"
@@ -80,12 +97,12 @@ class Settings(BaseSettings):
     TOPUP_RECEIPTS_DIR: str = os.getenv(
         "TOPUP_RECEIPTS_DIR",
         os.path.join(os.getcwd(), "uploads", "_private", "topups")
-        if os.name == "nt"
+        if os.name == "nt" or os.getenv("ENVIRONMENT") == "test"
         else "/opt/tec360-seguridad/uploads/_private/topups",
     )
 
     # VAPID / Web Push
-    VAPID_PRIVATE_KEY: str = os.getenv("VAPID_PRIVATE_KEY", "jiYgW-HF0vQuS5xwcOts4Q8LSpL4MiU32GCIdEZuYhM")
+    VAPID_PRIVATE_KEY: str = os.getenv("VAPID_PRIVATE_KEY", "")
     VAPID_SUBJECT: str = os.getenv("VAPID_SUBJECT", "mailto:johan@tec-360.tech")
 
     # Object Storage (Oracle Cloud Infrastructure / S3-compatible / Local volume)
@@ -165,6 +182,12 @@ def validate_settings():
     # Google Maps (warning)
     if not settings.GOOGLE_MAPS_API_KEY:
         warnings.append("⚠️ GOOGLE_MAPS_API_KEY no configurada — mapas deshabilitados")
+
+    if is_prod and not settings.SMS_ENABLED:
+        warnings.append("ℹ️ SMS_ENABLED=false en producción — OTP SMS deshabilitado (solo Firebase Phone Auth)")
+
+    if is_prod and not settings.TRACCAR_WEBHOOK_SECRET:
+        warnings.append("⚠️ TRACCAR_WEBHOOK_SECRET no configurado en producción — webhook Traccar rechazará solicitudes")
 
     # Mostrar resultados
     def _safe_print(text: str, fallback: str):

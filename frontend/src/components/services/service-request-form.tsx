@@ -1,18 +1,38 @@
 "use client"
 
-import { useState, useEffect } from "react"
-import { useForm } from "react-hook-form"
+import { useState, useEffect, useMemo, useId, useRef } from "react"
+import NextImage from "next/image"
+import { useRouter } from "next/navigation"
+import { useForm, useWatch, type Resolver } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import * as z from "zod"
 import { format, addDays, startOfDay, isSameDay } from "date-fns"
 import { es } from "date-fns/locale"
 import { motion, AnimatePresence } from "framer-motion"
-import { Loader2, ArrowRight, ArrowLeft, MapPin, Check, Car, Clock, DollarSign, ShieldAlert, Radio, Wrench } from "lucide-react"
+import {
+    Loader2,
+    ArrowRight,
+    ArrowLeft,
+    MapPin,
+    Check,
+    Car,
+    Bike,
+    Truck,
+    Hash,
+    Clock,
+    ShieldAlert,
+    Radio,
+    Wrench,
+    Zap,
+    Calendar,
+    Camera,
+    ChevronDown,
+} from "lucide-react"
 import dynamic from "next/dynamic"
 
 import { cn } from "@/lib/utils"
 import { createServiceRequest, fetchWithAuth } from "@/lib/api"
-import { Button } from "@/components/ui/button"
+import { StatusLed } from "@/components/ui/button"
 import {
     Form,
     FormControl,
@@ -23,46 +43,72 @@ import {
 } from "@/components/ui/form"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
-import { GlassCard } from "@/components/ui/glass-card"
 import { ServiceTypeSelector } from "@/components/services/service-type-selector"
 
-// Importar LocationPicker dinámicamente (no SSR para Leaflet)
 const LocationPicker = dynamic(
     () => import("@/components/services/location-picker"),
     {
         ssr: false,
-        loading: () => <div className="h-[300px] w-full bg-muted/20 animate-pulse rounded-xl" />
+        loading: () => (
+            <div className="h-[300px] w-full bg-[#E8ECF4] dark:bg-[#121317] border border-[#64748B] animate-pulse" />
+        ),
     }
 )
 
-// Tipos de vehículo
+interface SavedGpsVehicle {
+    id: string
+    plate: string
+    alias?: string | null
+    vehicle_type?: string | null
+    model_name?: string | null
+}
+
 const vehicleTypes = [
-    { value: "car", label: "Carro", icon: "🚗" },
-    { value: "motorcycle", label: "Moto", icon: "🏍️" },
-    { value: "heavy_cargo", label: "Carga Pesada", icon: "🚛" },
-]
+    { value: "car", label: "Carro", icon: Car },
+    { value: "motorcycle", label: "Moto", icon: Bike },
+    { value: "heavy_cargo", label: "Carga Pesada", icon: Truck },
+] as const
+
+const QUICK_PRICE_PRESETS = [40000, 60000, 90000, 120000]
 
 const TODAY = startOfDay(new Date())
 const MAX_DATE = addDays(TODAY, 5)
+
+function getDefaultTime(): string {
+    const d = new Date()
+    d.setHours(d.getHours() + 1)
+    const mins = d.getMinutes()
+    const roundedMins = mins < 30 ? 30 : 0
+    if (mins >= 30) d.setHours(d.getHours() + 1)
+    let h = d.getHours()
+    if (h < 7) h = 8
+    if (h > 20) h = 20
+    const pad = (n: number) => n.toString().padStart(2, "0")
+    return `${pad(h)}:${pad(h === 20 ? 0 : roundedMins)}`
+}
 
 const serviceSchema = z.object({
     service_type: z.string().min(1, "Selecciona un tipo de servicio"),
     description: z.string().optional(),
     address: z.string().min(5, "Ingresa una referencia de dirección"),
-    estimated_price: z.number({
-        required_error: "Ingresa el precio ofrecido",
-        invalid_type_error: "Ingresa un número válido",
-    }).min(30, "El precio mínimo es $30.000 COP"),
-    scheduled_date: z.date({
-        required_error: "Selecciona una fecha preferida",
-    }).refine(d => startOfDay(d) >= TODAY, "No puedes seleccionar fechas pasadas")
-        .refine(d => startOfDay(d) <= MAX_DATE, "Máximo 5 días desde hoy"),
+    estimated_price: z
+        .number({
+            required_error: "Ingresa el precio ofrecido",
+            invalid_type_error: "Ingresa un número válido",
+        })
+        .min(30000, "El precio mínimo es $30.000 COP"),
+    scheduled_date: z
+        .date({
+            required_error: "Selecciona una fecha preferida",
+        })
+        .refine((d) => startOfDay(d) >= TODAY, "No puedes seleccionar fechas pasadas")
+        .refine((d) => startOfDay(d) <= MAX_DATE, "Máximo 5 días desde hoy"),
     scheduled_time: z.string().min(1, "Selecciona una hora"),
     vehicle_type: z.string().min(1, "Selecciona un tipo de vehículo"),
     vehicle_model: z.string().min(1, "Ingresa el modelo del vehículo"),
     vehicle_plate: z.string().min(1, "Ingresa la placa del vehículo"),
     lat: z.number().optional(),
-    lng: z.number().optional()
+    lng: z.number().optional(),
 })
 
 export type ServiceValues = z.infer<typeof serviceSchema> & {
@@ -73,45 +119,38 @@ const steps = [
     { id: 0, title: "Servicio" },
     { id: 1, title: "Vehículo" },
     { id: 2, title: "Ubicación" },
-    { id: 3, title: "Detalles" }
+    { id: 3, title: "Detalles" },
 ]
 
+const PILLAR_MODES = ["normal", "mechanics", "recovery"] as const
+
 export function ServiceRequestForm() {
+    const router = useRouter()
+    const baseId = useId()
+    const tabRefs = useRef<Record<"normal" | "mechanics" | "recovery", HTMLButtonElement | null>>({
+        normal: null,
+        mechanics: null,
+        recovery: null,
+    })
     const [step, setStep] = useState(0)
     const [isSubmitting, setIsSubmitting] = useState(false)
     const [success, setSuccess] = useState(false)
     const [error, setError] = useState("")
-    const [createdServiceId, setCreatedServiceId] = useState<string | null>(null)
     const [vehiclePhotoPreview, setVehiclePhotoPreview] = useState<string | null>(null)
-    const [vehiclePhotoFile, setVehiclePhotoFile] = useState<File | null>(null)
     const [showDayPicker, setShowDayPicker] = useState(false)
     const [formMode, setFormMode] = useState<"normal" | "mechanics" | "recovery">("normal")
     const [suppliesProvider, setSuppliesProvider] = useState<"client" | "technician">("client")
     const [suppliesNotes, setSuppliesNotes] = useState("")
-
-    useEffect(() => {
-        if (typeof window === "undefined") return
-        const tipo = new URLSearchParams(window.location.search).get("tipo")
-        if (tipo === "mecanica" || tipo === "mechanics") {
-            setFormMode("mechanics")
-        } else if (tipo === "recuperacion" || tipo === "recovery") {
-            setFormMode("recovery")
-        } else if (tipo === "instalacion") {
-            setFormMode("normal")
-        }
-    }, [])
+    const [savedVehicles, setSavedVehicles] = useState<SavedGpsVehicle[]>([])
 
     // Recovery-specific state
-    const [recStolenDate, setRecStolenDate] = useState("")
-    const [recStolenTime, setRecStolenTime] = useState("")
     const [recHasGps, setRecHasGps] = useState<"yes" | "no" | "unknown">("unknown")
-    const [recGpsBrand, setRecGpsBrand] = useState("")
     const [recVehicleColor, setRecVehicleColor] = useState("")
     const [recDistinctiveMarks, setRecDistinctiveMarks] = useState("")
     const [recPoliceReport, setRecPoliceReport] = useState("")
     const [recDescription, setRecDescription] = useState("")
     const [recAdditionalPhone, setRecAdditionalPhone] = useState("")
-    const [recVehicleType, setRecVehicleType] = useState("")
+    const [recVehicleType, setRecVehicleType] = useState("motorcycle")
     const [recVehicleModel, setRecVehicleModel] = useState("")
     const [recVehiclePlate, setRecVehiclePlate] = useState("")
     const [recAddress, setRecAddress] = useState("")
@@ -120,33 +159,109 @@ export function ServiceRequestForm() {
     const [recSubmitting, setRecSubmitting] = useState(false)
     const [recError, setRecError] = useState("")
 
+    const defaultTime = useMemo(() => getDefaultTime(), [])
+
     const form = useForm<ServiceValues>({
-        resolver: zodResolver(serviceSchema) as any,
+        resolver: zodResolver(serviceSchema) as unknown as Resolver<ServiceValues>,
         defaultValues: {
             service_type: "",
             description: "",
             address: "",
-            estimated_price: 0,
+            estimated_price: 60000,
             scheduled_date: new Date(),
-            scheduled_time: "10:00",
-            vehicle_type: "",
+            scheduled_time: defaultTime,
+            vehicle_type: "car",
             vehicle_model: "",
             vehicle_plate: "",
             lat: undefined,
             lng: undefined,
-            vehiclePhotoFile: undefined
-        }
+            vehiclePhotoFile: undefined,
+        },
     })
 
+    const watchedPlate = useWatch({
+        control: form.control,
+        name: "vehicle_plate",
+    })
+
+    useEffect(() => {
+        if (typeof window === "undefined") return
+        const params = new URLSearchParams(window.location.search)
+        const tipo = (params.get("tipo") || params.get("type") || "").toLowerCase()
+        const plateParam = params.get("plate")
+
+        if (tipo === "mecanica" || tipo === "mechanics") {
+            setFormMode("mechanics")
+        } else if (
+            tipo === "recuperacion" ||
+            tipo === "recovery" ||
+            tipo === "vehicle_recovery"
+        ) {
+            setFormMode("recovery")
+            if (plateParam) setRecHasGps("yes")
+        } else if (tipo === "instalacion" || tipo === "installations") {
+            setFormMode("normal")
+        }
+
+        if (plateParam) {
+            const cleanPlate = plateParam.trim().toUpperCase()
+            setRecVehiclePlate(cleanPlate)
+            form.setValue("vehicle_plate", cleanPlate)
+        }
+    }, [form])
+
+    useEffect(() => {
+        let active = true
+        const loadSavedDevices = async () => {
+            try {
+                const res = await fetchWithAuth("/gps/my-devices")
+                if (!res.ok || !active) return
+                const data = (await res.json()) as { devices?: SavedGpsVehicle[] }
+                if (active && Array.isArray(data.devices)) {
+                    setSavedVehicles(data.devices)
+                }
+            } catch {
+                // Opcional: si no hay sesión o flota previa, continuar manualmente
+            }
+        }
+        void loadSavedDevices()
+        return () => {
+            active = false
+        }
+    }, [])
+
+    const applySavedVehicle = (v: SavedGpsVehicle, target: "wizard" | "recovery") => {
+        const normalizedType =
+            v.vehicle_type === "motorcycle"
+                ? "motorcycle"
+                : v.vehicle_type === "heavy_cargo" || v.vehicle_type === "truck"
+                    ? "heavy_cargo"
+                    : "car"
+        const plate = (v.plate || "").toUpperCase()
+        const model = v.alias || v.model_name || ""
+
+        if (target === "recovery") {
+            setRecVehicleType(normalizedType === "heavy_cargo" ? "car" : normalizedType)
+            setRecVehiclePlate(plate)
+            if (model) setRecVehicleModel(model)
+            setRecHasGps("yes")
+            return
+        }
+
+        form.setValue("vehicle_type", normalizedType, { shouldValidate: true })
+        form.setValue("vehicle_plate", plate, { shouldValidate: true })
+        if (model) form.setValue("vehicle_model", model, { shouldValidate: true })
+    }
+
     const handleVehiclePhoto = (file: File) => {
-        setVehiclePhotoFile(file)
         form.setValue("vehiclePhotoFile", file)
         setVehiclePhotoPreview(URL.createObjectURL(file))
     }
 
     const handleGetLocation = () => {
+        setRecError("")
         if (!navigator.geolocation) {
-            alert("Tu navegador no soporta geolocalización. Ingresa la ubicación manualmente.")
+            setRecError("Tu navegador no soporta geolocalización. Ingresa la ubicación manualmente.")
             return
         }
         navigator.geolocation.getCurrentPosition(
@@ -155,26 +270,25 @@ export function ServiceRequestForm() {
                 setRecLng(position.coords.longitude)
                 setRecAddress("Ubicación por GPS actual")
             },
-            (error) => {
-                console.error("Error GPS:", error)
-                alert("No pudimos obtener tu ubicación. Verifica los permisos de tu navegador o escribe la dirección manualmente.")
+            () => {
+                setRecError(
+                    "No pudimos obtener tu ubicación. Verifica los permisos o escribe la dirección manualmente."
+                )
             }
         )
     }
 
-    // Prevención de pérdida de datos
     useEffect(() => {
         const handleBeforeUnload = (e: BeforeUnloadEvent) => {
             if (form.formState.isDirty && !isSubmitting && !success) {
                 e.preventDefault()
-                e.returnValue = "" // El navegador mostrará su mensaje estándar
+                e.returnValue = ""
             }
         }
         window.addEventListener("beforeunload", handleBeforeUnload)
         return () => window.removeEventListener("beforeunload", handleBeforeUnload)
     }, [form.formState.isDirty, isSubmitting, success])
 
-    // Validación por paso
     const nextStep = async () => {
         let isValid = false
         if (step === 0) {
@@ -187,14 +301,11 @@ export function ServiceRequestForm() {
             isValid = await form.trigger()
         }
 
-        if (isValid) setStep(s => s + 1)
+        if (isValid) setStep((s) => s + 1)
     }
 
-    const prevStep = () => setStep(s => s - 1)
+    const prevStep = () => setStep((s) => s - 1)
 
-    // ============================================
-    // PHOTO COMPRESSION
-    // ============================================
     const compressImage = (file: File, maxSizePx = 1200, quality = 0.82): Promise<Blob> => {
         return new Promise((resolve, reject) => {
             const reader = new FileReader()
@@ -211,11 +322,9 @@ export function ServiceRequestForm() {
                             height = Math.round((height * maxSizePx) / width)
                             width = maxSizePx
                         }
-                    } else {
-                        if (height > maxSizePx) {
-                            width = Math.round((width * maxSizePx) / height)
-                            height = maxSizePx
-                        }
+                    } else if (height > maxSizePx) {
+                        width = Math.round((width * maxSizePx) / height)
+                        height = maxSizePx
                     }
 
                     canvas.width = width
@@ -243,25 +352,25 @@ export function ServiceRequestForm() {
         setError("")
 
         try {
-            const typeLabel = {
-                "camera_installation": "Instalación Dashcam",
-                "alarm_installation": "Instalación de Alarma",
-                "gps_installation": "Instalación de GPS",
-                "camera_maintenance": "Mantenimiento Dashcam",
-                "alarm_maintenance": "Mantenimiento Alarma",
-                "gps_maintenance": "Mantenimiento GPS",
-                "oil_change": "Cambio de Aceite y Filtro",
-                "tire_change": "Cambio / Desvare de Llantas",
-                "battery_service": "Batería (Inicio / Cambio)",
-                "brake_service": "Pastillas y Ajuste de Frenos",
-                "chain_kit_service": "Kit de Arrastre / Cadena",
-                "spark_bulbs_wipers": "Vehículo no enciende",
-                "other": "Servicio Técnico"
-            }[data.service_type] || "Servicio"
+            const typeLabel =
+                {
+                    camera_installation: "Instalación Dashcam",
+                    alarm_installation: "Instalación de Alarma",
+                    gps_installation: "Instalación de GPS",
+                    camera_maintenance: "Mantenimiento Dashcam",
+                    alarm_maintenance: "Mantenimiento Alarma",
+                    gps_maintenance: "Mantenimiento GPS",
+                    oil_change: "Cambio de Aceite y Filtro",
+                    tire_change: "Cambio / Desvare de Llantas",
+                    battery_service: "Batería (Inicio / Cambio)",
+                    brake_service: "Pastillas y Ajuste de Frenos",
+                    chain_kit_service: "Kit de Arrastre / Cadena",
+                    spark_bulbs_wipers: "Vehículo no enciende",
+                    other: "Servicio Técnico",
+                }[data.service_type] || "Servicio"
 
-            const vehicleLabel = vehicleTypes.find(v => v.value === data.vehicle_type)?.label || ""
+            const vehicleLabel = vehicleTypes.find((v) => v.value === data.vehicle_type)?.label || ""
 
-            // Combine date + time — preserve local time (avoid UTC conversion from toISOString)
             const [hours, minutes] = data.scheduled_time.split(":").map(Number)
             const d = new Date(data.scheduled_date)
             d.setHours(hours, minutes, 0, 0)
@@ -272,7 +381,7 @@ export function ServiceRequestForm() {
 
             const result = await createServiceRequest({
                 service_type: data.service_type,
-                title: title,
+                title,
                 description: data.description ?? "",
                 service_address: data.address,
                 service_city: "Medellín",
@@ -288,10 +397,9 @@ export function ServiceRequestForm() {
                     service_category: formMode === "mechanics" ? "quick_mechanics" : "installations",
                     supplies_provider: suppliesProvider,
                     supplies_notes: suppliesNotes.trim() || null,
-                }
+                },
             })
 
-            // If there's a vehicle photo, compress and upload it
             if (data.vehiclePhotoFile && result.id) {
                 try {
                     const compressedBlob = await compressImage(data.vehiclePhotoFile)
@@ -313,55 +421,49 @@ export function ServiceRequestForm() {
                     }
                 } catch (photoErr) {
                     console.error("Error al subir foto del vehículo:", photoErr)
-                    // We don't block the flow if photo fails, just log it
                 }
             }
 
-            setCreatedServiceId(result.id)
             setSuccess(true)
-        } catch (err: any) {
-            setError(err.message || "Error al crear solicitud")
+            router.push(`/servicios/${result.id}/esperando`)
+        } catch (err: unknown) {
+            setError(err instanceof Error ? err.message : "Error al crear solicitud")
         } finally {
             setIsSubmitting(false)
         }
     }
 
-    // ============================================
-    // RECOVERY SUBMISSION
-    // ============================================
     async function onRecoverySubmit() {
         setRecSubmitting(true)
         setRecError("")
         try {
-            if (!recPoliceReport) {
-                setRecError("El número de denuncia policial es obligatorio")
+            if (!recVehicleType || !recVehicleModel.trim() || !recVehiclePlate.trim()) {
+                setRecError("Completa tipo, modelo y placa del vehículo")
                 setRecSubmitting(false)
                 return
             }
-            if (!recVehicleType || !recVehicleModel || !recVehiclePlate) {
-                setRecError("Completa todos los datos del vehículo")
-                setRecSubmitting(false)
-                return
-            }
-            if (recHasGps !== "yes" && !recAddress) {
+            if (recHasGps !== "yes" && !recAddress.trim()) {
                 setRecError("Ingresa la última ubicación vista o usa el botón de ubicación actual")
                 setRecSubmitting(false)
                 return
             }
 
-            const title = `🚨 Recuperación - ${recVehicleType === "motorcycle" ? "Moto" : "Carro"} ${recVehicleModel} (${recVehiclePlate})`
+            const title = `Recuperación - ${recVehicleType === "motorcycle" ? "Moto" : "Carro"} ${recVehicleModel.trim()} (${recVehiclePlate.trim()})`
 
             const result = await createServiceRequest({
                 service_type: "vehicle_recovery",
                 title,
                 description: recDescription || "Solicitud de recuperación de vehículo robado",
-                service_address: recHasGps === "yes" && !recAddress ? "Seguimiento por GPS activo" : recAddress,
+                service_address:
+                    recHasGps === "yes" && !recAddress.trim()
+                        ? "Seguimiento por GPS activo"
+                        : recAddress.trim(),
                 service_city: "Medellín",
                 service_lat: recLat || 6.2442,
                 service_lon: recLng || -75.5636,
                 vehicle_type: recVehicleType,
-                vehicle_model: recVehicleModel,
-                vehicle_plate: recVehiclePlate,
+                vehicle_model: recVehicleModel.trim(),
+                vehicle_plate: recVehiclePlate.trim(),
                 service_metadata: {
                     has_gps: recHasGps,
                     vehicle_color: recVehicleColor || null,
@@ -371,729 +473,1258 @@ export function ServiceRequestForm() {
                 },
             })
 
-            setCreatedServiceId(result.id)
             setSuccess(true)
-        } catch (err: any) {
-            setRecError(err.message || "Error al crear solicitud de recuperación")
+            router.push(`/servicios/${result.id}/esperando`)
+        } catch (err: unknown) {
+            setRecError(
+                err instanceof Error ? err.message : "Error al crear solicitud de recuperación"
+            )
         } finally {
             setRecSubmitting(false)
         }
     }
 
-    if (success && createdServiceId) {
-        window.location.href = `/servicios/${createdServiceId}/esperando`
-        return null
+    const selectFormMode = (nextMode: "normal" | "mechanics" | "recovery") => {
+        if (nextMode !== "recovery" && formMode !== nextMode) {
+            form.setValue("service_type", "")
+            setStep(0)
+        }
+        setFormMode(nextMode)
     }
+
+    const handlePillarTabKeyDown = (e: React.KeyboardEvent, idx: number) => {
+        let nextIdx: number | null = null
+        if (e.key === "ArrowRight") nextIdx = (idx + 1) % PILLAR_MODES.length
+        else if (e.key === "ArrowLeft") nextIdx = (idx - 1 + PILLAR_MODES.length) % PILLAR_MODES.length
+        else if (e.key === "Home") nextIdx = 0
+        else if (e.key === "End") nextIdx = PILLAR_MODES.length - 1
+        if (nextIdx !== null) {
+            e.preventDefault()
+            const nextMode = PILLAR_MODES[nextIdx]
+            selectFormMode(nextMode)
+            tabRefs.current[nextMode]?.focus()
+        }
+    }
+
+    const inputClass =
+        "bg-[#E8ECF4] dark:bg-[#121317] border-[#64748B] text-[#0B0B0D] dark:text-[#E2E8F0] placeholder:text-[#334155] dark:placeholder:text-[#CBD5E1] rounded-[6px] font-mono text-sm"
 
     return (
         <div className="max-w-2xl mx-auto">
             {/* ========== 3-PILLAR MODE SELECTOR ========== */}
-            <div className="mb-8 grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div
+                role="tablist"
+                aria-label="Categoría de servicio"
+                className="mb-8 grid grid-cols-1 sm:grid-cols-3 gap-3"
+            >
                 <button
-                    type="button"
-                    onClick={() => {
-                        if (formMode !== "normal") {
-                            setFormMode("normal")
-                            form.setValue("service_type", "")
-                            setStep(0)
-                        }
+                    ref={(el) => {
+                        tabRefs.current.normal = el
                     }}
+                    type="button"
+                    role="tab"
+                    id={`${baseId}-tab-normal`}
+                    aria-selected={formMode === "normal"}
+                    aria-controls={`${baseId}-panel-service`}
+                    tabIndex={formMode === "normal" ? 0 : -1}
+                    onKeyDown={(e) => handlePillarTabKeyDown(e, 0)}
+                    onClick={() => selectFormMode("normal")}
                     className={cn(
-                        "flex flex-col items-center justify-center gap-1.5 p-3.5 sm:p-4 rounded-xl border-2 transition-all duration-200 cursor-pointer text-center",
+                        "flex flex-col items-start justify-center gap-1.5 p-4 rounded-[6px] transition-all duration-150 cursor-pointer text-left focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-[#0B0B0D] dark:focus-visible:outline-[#E2E8F0]",
                         formMode === "normal"
-                            ? "border-violet-500 bg-violet-600/15 text-white shadow-lg shadow-violet-600/25 ring-1 ring-violet-500/40"
-                            : "border-white/[0.08] hover:border-violet-500/40 bg-[#0B0F19]/90 text-slate-400 hover:text-white"
+                            ? "neu-inset-light dark:neu-inset-dark border-l-[3px] border-l-[#5A29E4] text-[#0B0B0D] dark:text-[#E2E8F0]"
+                            : "neu-raised-light dark:neu-raised-dark text-[#0B0B0D] dark:text-[#E2E8F0]"
                     )}
                 >
                     <div className="flex items-center gap-2">
-                        <Radio className={cn("h-4 w-4", formMode === "normal" ? "text-violet-400" : "text-slate-400")} />
-                        <span className="font-bold text-sm sm:text-base font-display">Instalaciones</span>
+                        <StatusLed
+                            tone={formMode === "normal" ? "violet" : "neutral"}
+                            className="border-[#0B0B0D] dark:border-[#E2E8F0]"
+                        />
+                        <Radio className="h-4 w-4 text-[#0B0B0D] dark:text-[#E2E8F0]" aria-hidden="true" />
+                        <span className="font-bold text-sm font-display">Instalaciones</span>
                     </div>
-                    <span className="text-[11px] font-mono text-slate-400">GPS, Dashcam & Alarmas</span>
+                    <span className="text-[11px] font-mono text-[#334155] dark:text-[#CBD5E1]">
+                        GPS, Dashcam y Alarmas
+                    </span>
                 </button>
+
                 <button
-                    type="button"
-                    onClick={() => {
-                        if (formMode !== "mechanics") {
-                            setFormMode("mechanics")
-                            form.setValue("service_type", "")
-                            setStep(0)
-                        }
+                    ref={(el) => {
+                        tabRefs.current.mechanics = el
                     }}
-                    className={cn(
-                        "flex flex-col items-center justify-center gap-1.5 p-3.5 sm:p-4 rounded-xl border-2 transition-all duration-200 cursor-pointer text-center",
-                        formMode === "mechanics"
-                            ? "border-amber-500 bg-amber-500/15 text-white shadow-lg shadow-amber-500/25 ring-1 ring-amber-500/40"
-                            : "border-white/[0.08] hover:border-amber-500/40 bg-[#0B0F19]/90 text-slate-400 hover:text-white"
-                    )}
-                >
-                    <div className="flex items-center gap-2">
-                        <Wrench className={cn("h-4 w-4", formMode === "mechanics" ? "text-amber-400" : "text-slate-400")} />
-                        <span className="font-bold text-sm sm:text-base font-display">Mecánica Básica</span>
-                    </div>
-                    <span className="text-[11px] font-mono text-slate-400">Express (&lt; 45 min)</span>
-                </button>
-                <button
                     type="button"
-                    onClick={() => setFormMode("recovery")}
+                    role="tab"
+                    id={`${baseId}-tab-mechanics`}
+                    aria-selected={formMode === "mechanics"}
+                    aria-controls={`${baseId}-panel-service`}
+                    tabIndex={formMode === "mechanics" ? 0 : -1}
+                    onKeyDown={(e) => handlePillarTabKeyDown(e, 1)}
+                    onClick={() => selectFormMode("mechanics")}
                     className={cn(
-                        "flex flex-col items-center justify-center gap-1.5 p-3.5 sm:p-4 rounded-xl border-2 transition-all duration-200 cursor-pointer text-center",
-                        formMode === "recovery"
-                            ? "border-rose-500 bg-rose-500/15 text-white shadow-lg shadow-rose-500/25 ring-1 ring-rose-500/40"
-                            : "border-white/[0.08] hover:border-rose-500/40 bg-[#0B0F19]/90 text-slate-400 hover:text-white"
+                        "flex flex-col items-start justify-center gap-1.5 p-4 rounded-[6px] transition-all duration-150 cursor-pointer text-left focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-[#0B0B0D] dark:focus-visible:outline-[#E2E8F0]",
+                        formMode === "mechanics"
+                            ? "neu-inset-light dark:neu-inset-dark border-l-[3px] border-l-[#E9A100] text-[#0B0B0D] dark:text-[#E2E8F0]"
+                            : "neu-raised-light dark:neu-raised-dark text-[#0B0B0D] dark:text-[#E2E8F0]"
                     )}
                 >
                     <div className="flex items-center gap-2">
-                        <ShieldAlert className={cn("h-4 w-4", formMode === "recovery" ? "text-rose-400 animate-pulse" : "text-slate-400")} />
-                        <span className="font-bold text-sm sm:text-base font-display">Reacción 24/7</span>
+                        <StatusLed
+                            tone={formMode === "mechanics" ? "amber" : "neutral"}
+                            className="border-[#0B0B0D] dark:border-[#E2E8F0]"
+                        />
+                        <Wrench className="h-4 w-4 text-[#0B0B0D] dark:text-[#E2E8F0]" aria-hidden="true" />
+                        <span className="font-bold text-sm font-display">Mecánica Básica</span>
                     </div>
-                    <span className="text-[11px] font-mono text-slate-400">Recuperación Inmediata</span>
+                    <span className="text-[11px] font-mono text-[#334155] dark:text-[#CBD5E1]">
+                        Express (&lt; 45 min)
+                    </span>
+                </button>
+
+                <button
+                    ref={(el) => {
+                        tabRefs.current.recovery = el
+                    }}
+                    type="button"
+                    role="tab"
+                    id={`${baseId}-tab-recovery`}
+                    aria-selected={formMode === "recovery"}
+                    aria-controls={`${baseId}-panel-recovery`}
+                    tabIndex={formMode === "recovery" ? 0 : -1}
+                    onKeyDown={(e) => handlePillarTabKeyDown(e, 2)}
+                    onClick={() => selectFormMode("recovery")}
+                    className={cn(
+                        "flex flex-col items-start justify-center gap-1.5 p-4 rounded-[6px] transition-all duration-150 cursor-pointer text-left focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-[#0B0B0D] dark:focus-visible:outline-[#E2E8F0]",
+                        formMode === "recovery"
+                            ? "neu-inset-light dark:neu-inset-dark border-l-[3px] border-l-[#D91E36] text-[#0B0B0D] dark:text-[#E2E8F0]"
+                            : "neu-raised-light dark:neu-raised-dark text-[#0B0B0D] dark:text-[#E2E8F0]"
+                    )}
+                >
+                    <div className="flex items-center gap-2">
+                        <StatusLed
+                            tone={formMode === "recovery" ? "red" : "neutral"}
+                            className="border-[#0B0B0D] dark:border-[#E2E8F0]"
+                        />
+                        <ShieldAlert
+                            className="h-4 w-4 text-[#0B0B0D] dark:text-[#E2E8F0]"
+                            aria-hidden="true"
+                        />
+                        <span className="font-bold text-sm font-display">Reacción 24/7</span>
+                    </div>
+                    <span className="text-[11px] font-mono text-[#334155] dark:text-[#CBD5E1]">
+                        Recuperación Inmediata
+                    </span>
                 </button>
             </div>
 
-            {/* ========== RECOVERY FORM ========== */}
+            {/* ========== RECOVERY FORM (TESLER SIMPLIFICADO) ========== */}
             {formMode === "recovery" ? (
-                <GlassCard className="p-6 md:p-8" gradient>
-                    <div className="text-center mb-6">
-                        <div className="inline-flex items-center gap-2 bg-red-500/10 border border-red-500/30 text-red-400 px-4 py-2 rounded-full text-sm font-medium mb-4">
-                            <ShieldAlert className="h-4 w-4" />
-                            Recuperación de Vehículo Robado
+                <div
+                    role="tabpanel"
+                    id={`${baseId}-panel-recovery`}
+                    aria-labelledby={`${baseId}-tab-recovery`}
+                    tabIndex={0}
+                    className="rounded-none border border-[#64748B] border-l-[3px] border-l-[#D91E36] bg-[#FFFFFF] dark:bg-[#16181D] p-5 sm:p-7 space-y-5"
+                >
+                    <div className="border-b border-[#64748B] pb-4 space-y-1.5">
+                        <div className="inline-flex items-center gap-2 font-mono text-[11px] font-bold uppercase tracking-[0.12em] text-[#0B0B0D] dark:text-[#E2E8F0]">
+                            <StatusLed tone="red" className="border-[#0B0B0D] dark:border-[#E2E8F0]" />
+                            <span>PROTOCOLO DE REACCIÓN 24/7</span>
                         </div>
-                        <h2 className="text-2xl font-bold">Reportar Robo</h2>
-                        <p className="text-muted-foreground text-sm mt-1">Completa la información para activar al equipo de reacción</p>
+                        <h2 className="font-display text-2xl font-black uppercase tracking-[-0.02em] text-[#0B0B0D] dark:text-[#E2E8F0]">
+                            Activar Recuperación Vehicular
+                        </h2>
+                        <p className="text-xs sm:text-sm text-[#334155] dark:text-[#CBD5E1]">
+                            Completa los 3 datos esenciales para despachar al equipo de reacción de inmediato.
+                        </p>
                     </div>
 
-                    <div className="space-y-5">
-                        {/* Police report - Top Priority */}
-                        <div className="bg-red-500/10 border-l-4 border-red-500 p-4 rounded-r-lg">
-                            <label className="text-sm font-bold text-red-500 uppercase tracking-wide block mb-1">
-                                N° Denuncia Policial *
-                            </label>
-                            <p className="text-xs text-red-400 mb-2">⚠️ ¡Importante! Primero marca al 123 para realizar la denuncia.</p>
-                            <Input 
-                                type="text"
-                                inputMode="numeric"
-                                pattern="[0-9]*"
-                                placeholder="Ej: 202500123" 
-                                value={recPoliceReport} 
-                                onChange={(e) => setRecPoliceReport(e.target.value.replace(/[^0-9]/g, ''))} 
-                                className="border-red-500/30 focus-visible:ring-red-500 bg-background font-mono text-lg"
-                            />
+                    {savedVehicles.length > 0 && (
+                        <div className="space-y-2">
+                            <span className="block font-mono text-[11px] font-bold uppercase tracking-[0.1em] text-[#334155] dark:text-[#CBD5E1]">
+                                Vehículos registrados en tu cuenta
+                            </span>
+                            <div className="flex flex-wrap gap-2">
+                                {savedVehicles.map((v) => {
+                                    const active = recVehiclePlate === v.plate.toUpperCase()
+                                    return (
+                                        <button
+                                            key={v.id}
+                                            type="button"
+                                            onClick={() => applySavedVehicle(v, "recovery")}
+                                            className={cn(
+                                                "inline-flex items-center gap-2 px-3 py-1.5 rounded-[6px] font-mono text-xs font-bold uppercase transition-all cursor-pointer",
+                                                active
+                                                    ? "neu-inset-light dark:neu-inset-dark border-l-[3px] border-l-[#D91E36]"
+                                                    : "neu-raised-light dark:neu-raised-dark"
+                                            )}
+                                        >
+                                            <StatusLed
+                                                tone={active ? "red" : "neutral"}
+                                                className="border-[#0B0B0D] dark:border-[#E2E8F0]"
+                                            />
+                                            <span>{v.plate}</span>
+                                            {v.alias ? (
+                                                <span className="text-[#334155] dark:text-[#CBD5E1] font-normal">
+                                                    · {v.alias}
+                                                </span>
+                                            ) : null}
+                                        </button>
+                                    )
+                                })}
+                            </div>
                         </div>
+                    )}
 
-                        {/* Vehicle type */}
-                        <div>
-                            <label className="text-xs font-medium text-muted-foreground uppercase tracking-wide block mb-2">Tipo de Vehículo *</label>
-                            <div className="grid grid-cols-2 gap-3">
-                                {[{ value: "motorcycle", label: "Moto", icon: "🏍️" }, { value: "car", label: "Carro", icon: "🚗" }].map((vt) => (
+                    {/* 1. Vehicle type */}
+                    <div>
+                        <label className="text-xs font-mono font-bold text-[#0B0B0D] dark:text-[#E2E8F0] uppercase tracking-wide block mb-2">
+                            1. Tipo de Vehículo *
+                        </label>
+                        <div role="radiogroup" aria-label="Tipo de vehículo" className="grid grid-cols-2 gap-3">
+                            {[
+                                { value: "motorcycle", label: "Moto", icon: Bike },
+                                { value: "car", label: "Carro", icon: Car },
+                            ].map((vt) => {
+                                const Icon = vt.icon
+                                const active = recVehicleType === vt.value
+                                return (
                                     <button
                                         key={vt.value}
                                         type="button"
+                                        role="radio"
+                                        aria-checked={active}
                                         onClick={() => setRecVehicleType(vt.value)}
                                         className={cn(
-                                            "flex flex-col items-center gap-2 p-4 rounded-xl border-2 transition-all",
-                                            recVehicleType === vt.value ? "border-red-500 bg-red-500/10" : "border-muted hover:border-red-500/50 bg-muted/20"
+                                            "flex items-center justify-center gap-2.5 p-3.5 rounded-[6px] transition-all cursor-pointer",
+                                            active
+                                                ? "neu-inset-light dark:neu-inset-dark border-l-[3px] border-l-[#D91E36]"
+                                                : "neu-raised-light dark:neu-raised-dark"
                                         )}
                                     >
-                                        <span className="text-3xl">{vt.icon}</span>
-                                        <span className="text-sm font-semibold">{vt.label}</span>
+                                        <StatusLed
+                                            tone={active ? "red" : "neutral"}
+                                            className="border-[#0B0B0D] dark:border-[#E2E8F0]"
+                                        />
+                                        <Icon className="h-4 w-4 text-[#0B0B0D] dark:text-[#E2E8F0]" aria-hidden="true" />
+                                        <span className="text-sm font-bold font-display text-[#0B0B0D] dark:text-[#E2E8F0]">
+                                            {vt.label}
+                                        </span>
                                     </button>
-                                ))}
-                            </div>
+                                )
+                            })}
                         </div>
+                    </div>
 
-                        {/* Vehicle model + plate */}
-                        <div className="grid grid-cols-2 gap-3">
-                            <div>
-                                <label className="text-xs font-medium text-muted-foreground uppercase tracking-wide block mb-1.5">Modelo *</label>
-                                <Input placeholder="Ej: Honda CB 190R" value={recVehicleModel} onChange={(e) => setRecVehicleModel(e.target.value)} />
-                            </div>
-                            <div>
-                                <label className="text-xs font-medium text-muted-foreground uppercase tracking-wide block mb-1.5">Placa *</label>
-                                <Input placeholder="ABC123" className="uppercase font-mono" maxLength={10} value={recVehiclePlate} onChange={(e) => setRecVehiclePlate(e.target.value.toUpperCase())} />
-                            </div>
-                        </div>
-
-                        {/* Color + Distinctive marks */}
-                        <div className="grid grid-cols-2 gap-3">
-                            <div>
-                                <label className="text-xs font-medium text-muted-foreground uppercase tracking-wide block mb-1.5">Color del vehículo</label>
-                                <Input placeholder="Ej: Rojo, Negro mate" value={recVehicleColor} onChange={(e) => setRecVehicleColor(e.target.value)} />
-                            </div>
-                            <div>
-                                <label className="text-xs font-medium text-muted-foreground uppercase tracking-wide block mb-1.5">Marcas Distintivas</label>
-                                <Input placeholder="Stickers, rayas, etc." value={recDistinctiveMarks} onChange={(e) => setRecDistinctiveMarks(e.target.value)} />
-                            </div>
-                        </div>
-
-                        {/* Has GPS? */}
+                    {/* 2. Placa + Modelo */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div>
-                            <label className="text-xs font-medium text-muted-foreground uppercase tracking-wide block mb-2">¿El vehículo tiene GPS activo?</label>
-                            <div className="grid grid-cols-3 gap-2">
-                                {(["yes", "no", "unknown"] as const).map((opt) => (
+                            <label
+                                htmlFor={`${baseId}-rec-plate`}
+                                className="text-xs font-mono font-bold text-[#0B0B0D] dark:text-[#E2E8F0] uppercase tracking-wide block mb-1.5"
+                            >
+                                2. Placa *
+                            </label>
+                            <Input
+                                id={`${baseId}-rec-plate`}
+                                placeholder="ABC123"
+                                className={cn(inputClass, "uppercase tracking-wider font-bold")}
+                                maxLength={10}
+                                value={recVehiclePlate}
+                                onChange={(e) => setRecVehiclePlate(e.target.value.toUpperCase())}
+                            />
+                        </div>
+                        <div>
+                            <label
+                                htmlFor={`${baseId}-rec-model`}
+                                className="text-xs font-mono font-bold text-[#0B0B0D] dark:text-[#E2E8F0] uppercase tracking-wide block mb-1.5"
+                            >
+                                Modelo *
+                            </label>
+                            <Input
+                                id={`${baseId}-rec-model`}
+                                placeholder="Ej: Honda CB 190R"
+                                className={inputClass}
+                                value={recVehicleModel}
+                                onChange={(e) => setRecVehicleModel(e.target.value)}
+                            />
+                        </div>
+                    </div>
+
+                    {/* 3. Has GPS? */}
+                    <div className="space-y-3">
+                        <span className="text-xs font-mono font-bold text-[#0B0B0D] dark:text-[#E2E8F0] uppercase tracking-wide block">
+                            3. ¿Tiene GPS ORVA / Traccar activo?
+                        </span>
+                        <div role="radiogroup" aria-label="Estado de GPS" className="grid grid-cols-3 gap-2">
+                            {(["yes", "no", "unknown"] as const).map((opt) => {
+                                const active = recHasGps === opt
+                                return (
                                     <button
                                         key={opt}
                                         type="button"
+                                        role="radio"
+                                        aria-checked={active}
                                         onClick={() => setRecHasGps(opt)}
                                         className={cn(
-                                            "py-2 px-3 rounded-lg border-2 text-sm font-medium transition-all",
-                                            recHasGps === opt ? "border-red-500 bg-red-500/10 text-red-400" : "border-muted hover:border-red-500/50"
+                                            "py-2.5 px-3 rounded-[6px] text-xs font-mono font-bold uppercase transition-all cursor-pointer inline-flex items-center justify-center gap-2",
+                                            active
+                                                ? "neu-inset-light dark:neu-inset-dark border-l-[3px] border-l-[#D91E36]"
+                                                : "neu-raised-light dark:neu-raised-dark"
                                         )}
                                     >
-                                        {opt === "yes" ? "Sí" : opt === "no" ? "No" : "No sé"}
+                                        <StatusLed
+                                            tone={active ? "red" : "neutral"}
+                                            className="border-[#0B0B0D] dark:border-[#E2E8F0]"
+                                        />
+                                        <span>{opt === "yes" ? "Sí" : opt === "no" ? "No" : "No sé"}</span>
                                     </button>
-                                ))}
-                            </div>
+                                )
+                            })}
                         </div>
 
-                        {/* Location logic: Show only if NO GPS */}
                         {recHasGps !== "yes" && (
-                            <div className="bg-muted/10 p-4 rounded-xl space-y-3 border border-muted">
-                                <label className="text-xs font-medium text-muted-foreground uppercase tracking-wide block">Última ubicación vista *</label>
+                            <div className="bg-[#E8ECF4] dark:bg-[#121317] p-4 border border-[#64748B] space-y-3">
+                                <label
+                                    htmlFor={`${baseId}-rec-address`}
+                                    className="text-xs font-mono font-bold text-[#0B0B0D] dark:text-[#E2E8F0] uppercase tracking-wide block"
+                                >
+                                    Última ubicación vista *
+                                </label>
                                 <div className="relative">
-                                    <MapPin className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
-                                    <Input className="pl-9 bg-background" placeholder="Ej: Barrio Castilla, frente al centro comercial..." value={recAddress} onChange={(e) => setRecAddress(e.target.value)} />
+                                    <MapPin
+                                        className="absolute left-3 top-2.5 h-4 w-4 text-[#334155] dark:text-[#CBD5E1]"
+                                        aria-hidden="true"
+                                    />
+                                    <Input
+                                        id={`${baseId}-rec-address`}
+                                        className={cn(inputClass, "pl-9 bg-[#FFFFFF] dark:bg-[#16181D]")}
+                                        placeholder="Ej: Barrio Castilla, frente al centro comercial..."
+                                        value={recAddress}
+                                        onChange={(e) => setRecAddress(e.target.value)}
+                                    />
                                 </div>
-                                <Button 
-                                    type="button" 
-                                    variant="outline" 
-                                    className="w-full text-xs h-9 border-dashed"
+                                <button
+                                    type="button"
                                     onClick={handleGetLocation}
+                                    className="w-full h-10 neu-raised-light dark:neu-raised-dark rounded-[6px] px-4 font-mono text-xs font-bold uppercase text-[#0B0B0D] dark:text-[#E2E8F0] inline-flex items-center justify-center gap-2 cursor-pointer"
                                 >
-                                    📍 Obtener mi ubicación actual
-                                </Button>
+                                    <StatusLed
+                                        tone="red"
+                                        className="border-[#0B0B0D] dark:border-[#E2E8F0]"
+                                    />
+                                    <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
+                                    <span>Obtener mi ubicación actual</span>
+                                </button>
                             </div>
                         )}
+                    </div>
 
-                        {/* Additional phone */}
-                        <div>
-                            <label className="text-xs font-medium text-muted-foreground uppercase tracking-wide block mb-1.5">Teléfono Alterno (opcional)</label>
-                            <Input type="tel" placeholder="Ej: 300 123 4567" value={recAdditionalPhone} onChange={(e) => setRecAdditionalPhone(e.target.value)} />
-                        </div>
-
-                        {/* Extra notes */}
-                        <div>
-                            <label className="text-xs font-medium text-muted-foreground uppercase tracking-wide block mb-1.5">
-                                Información adicional <span className="normal-case font-normal">(opcional)</span>
-                            </label>
-                            <Textarea
-                                placeholder="Cualquier dato relevante que ayude a la recuperación..."
-                                className="resize-none min-h-[80px] text-sm bg-muted/20"
-                                value={recDescription}
-                                onChange={(e) => setRecDescription(e.target.value)}
-                            />
-                        </div>
-
-                        {recError && (
-                            <div className="p-3 text-sm text-red-500 bg-red-50 rounded-md border border-red-100">
-                                {recError}
+                    {/* Divulgación progresiva: detalles policiales y señas opcionales */}
+                    <details className="border border-[#64748B] bg-[#E8ECF4] dark:bg-[#121317] p-4 group">
+                        <summary className="flex items-center justify-between gap-2 cursor-pointer font-mono text-xs font-bold uppercase tracking-[0.08em] text-[#0B0B0D] dark:text-[#E2E8F0] list-none">
+                            <span>Datos policiales y señas particulares (opcional)</span>
+                            <ChevronDown className="h-4 w-4 transition-transform group-open:rotate-180" aria-hidden="true" />
+                        </summary>
+                        <div className="mt-4 pt-4 border-t border-[#64748B] space-y-4">
+                            <div>
+                                <label
+                                    htmlFor={`${baseId}-rec-police`}
+                                    className="text-xs font-mono font-bold text-[#0B0B0D] dark:text-[#E2E8F0] uppercase tracking-wide block mb-1"
+                                >
+                                    N° Denuncia Policial (123)
+                                </label>
+                                <p className="text-[11px] text-[#334155] dark:text-[#CBD5E1] mb-2">
+                                    Puedes activarnos primero y adjuntar el radicado policial al comunicarte con la línea 123.
+                                </p>
+                                <Input
+                                    id={`${baseId}-rec-police`}
+                                    type="text"
+                                    inputMode="numeric"
+                                    pattern="[0-9]*"
+                                    placeholder="Ej: 202500123"
+                                    value={recPoliceReport}
+                                    onChange={(e) => setRecPoliceReport(e.target.value.replace(/[^0-9]/g, ""))}
+                                    className={cn(inputClass, "bg-[#FFFFFF] dark:bg-[#16181D]")}
+                                />
                             </div>
-                        )}
 
-                        <Button
-                            type="button"
-                            onClick={onRecoverySubmit}
-                            disabled={recSubmitting}
-                            className="w-full bg-red-600 hover:bg-red-700 text-white h-12 text-base"
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <div>
+                                    <label
+                                        htmlFor={`${baseId}-rec-color`}
+                                        className="text-xs font-mono text-[#334155] dark:text-[#CBD5E1] uppercase block mb-1"
+                                    >
+                                        Color del vehículo
+                                    </label>
+                                    <Input
+                                        id={`${baseId}-rec-color`}
+                                        placeholder="Ej: Rojo, Negro mate"
+                                        className={cn(inputClass, "bg-[#FFFFFF] dark:bg-[#16181D]")}
+                                        value={recVehicleColor}
+                                        onChange={(e) => setRecVehicleColor(e.target.value)}
+                                    />
+                                </div>
+                                <div>
+                                    <label
+                                        htmlFor={`${baseId}-rec-marks`}
+                                        className="text-xs font-mono text-[#334155] dark:text-[#CBD5E1] uppercase block mb-1"
+                                    >
+                                        Marcas distintivas
+                                    </label>
+                                    <Input
+                                        id={`${baseId}-rec-marks`}
+                                        placeholder="Calcomanías, rayones, accesorios..."
+                                        className={cn(inputClass, "bg-[#FFFFFF] dark:bg-[#16181D]")}
+                                        value={recDistinctiveMarks}
+                                        onChange={(e) => setRecDistinctiveMarks(e.target.value)}
+                                    />
+                                </div>
+                            </div>
+
+                            <div>
+                                <label
+                                    htmlFor={`${baseId}-rec-phone`}
+                                    className="text-xs font-mono text-[#334155] dark:text-[#CBD5E1] uppercase block mb-1"
+                                >
+                                    Teléfono Alterno
+                                </label>
+                                <Input
+                                    id={`${baseId}-rec-phone`}
+                                    type="tel"
+                                    placeholder="Ej: 300 123 4567"
+                                    className={cn(inputClass, "bg-[#FFFFFF] dark:bg-[#16181D]")}
+                                    value={recAdditionalPhone}
+                                    onChange={(e) => setRecAdditionalPhone(e.target.value)}
+                                />
+                            </div>
+
+                            <div>
+                                <label
+                                    htmlFor={`${baseId}-rec-desc`}
+                                    className="text-xs font-mono text-[#334155] dark:text-[#CBD5E1] uppercase block mb-1"
+                                >
+                                    Información adicional
+                                </label>
+                                <Textarea
+                                    id={`${baseId}-rec-desc`}
+                                    placeholder="Dirección de fuga o detalle clave para el equipo..."
+                                    className="resize-none min-h-[76px] text-xs font-mono bg-[#FFFFFF] dark:bg-[#16181D] border-[#64748B] text-[#0B0B0D] dark:text-[#E2E8F0] placeholder:text-[#334155] dark:placeholder:text-[#CBD5E1] rounded-[6px]"
+                                    value={recDescription}
+                                    onChange={(e) => setRecDescription(e.target.value)}
+                                />
+                            </div>
+                        </div>
+                    </details>
+
+                    {recError && (
+                        <div
+                            role="alert"
+                            className="p-3 border border-[#D91E36] bg-[#E8ECF4] dark:bg-[#121317] text-xs font-mono text-[#0B0B0D] dark:text-[#E2E8F0] flex items-center gap-2"
                         >
-                            {recSubmitting ? (
-                                <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Enviando Alerta...</>
-                            ) : (
-                                <>🚨 Activar Equipo de Reacción</>
-                            )}
-                        </Button>
-                    </div>
-                </GlassCard>
-            ) : (
-            /* ========== NORMAL FORM (original wizard) ========== */
-            <>
-            {/* Progress Bar */}
-            <div className="mb-8 flex justify-between items-center relative">
-                <div className="absolute left-0 top-1/2 w-full h-1 bg-muted -z-10 rounded-full" />
-                <div
-                    className="absolute left-0 top-1/2 h-1 bg-primary -z-10 rounded-full transition-all duration-300"
-                    style={{ width: `${(step / (steps.length - 1)) * 100}%` }}
-                />
-
-                {steps.map((s, i) => (
-                    <div key={s.id} className="flex flex-col items-center gap-2 bg-background p-2 rounded-full">
-                        <div className={cn(
-                            "w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold border-2 transition-colors",
-                            i <= step ? "border-primary bg-primary text-primary-foreground" : "border-muted text-muted-foreground"
-                        )}>
-                            {i + 1}
+                            <StatusLed tone="red" className="border-[#0B0B0D] dark:border-[#E2E8F0]" />
+                            <span>{recError}</span>
                         </div>
-                        <span className={cn("text-xs font-medium absolute -bottom-6 w-20 text-center", i === step ? "text-primary" : "text-muted-foreground")}>
-                            {s.title}
-                        </span>
-                    </div>
-                ))}
-            </div>
+                    )}
 
-            <GlassCard className="p-6 md:p-8 mt-10" gradient>
-                <Form {...form}>
-                    <form onSubmit={form.handleSubmit(onSubmit)}>
-                        <AnimatePresence mode="wait">
-                            {/* Step 0: Service Type */}
-                            {step === 0 && (
-                                <motion.div
-                                    key="step0"
-                                    initial={{ opacity: 0, x: 20 }}
-                                    animate={{ opacity: 1, x: 0 }}
-                                    exit={{ opacity: 0, x: -20 }}
-                                    className="space-y-6"
-                                >
-                                    <div className="text-center mb-6">
-                                        {formMode === "mechanics" && (
-                                            <div className="inline-flex items-center gap-1.5 bg-amber-500/10 border border-amber-500/30 text-amber-400 px-3 py-1 rounded-full text-xs font-semibold mb-2">
-                                                ⏱ Servicio Express a Domicilio (&lt; 1 hora)
+                    <button
+                        type="button"
+                        onClick={onRecoverySubmit}
+                        disabled={recSubmitting}
+                        className="w-full h-12 neu-raised-light dark:neu-raised-dark rounded-[6px] px-5 font-mono text-xs font-bold uppercase tracking-[0.12em] text-[#0B0B0D] dark:text-[#E2E8F0] inline-flex items-center justify-center gap-3 cursor-pointer disabled:opacity-50"
+                    >
+                        <StatusLed tone="red" className="border-[#0B0B0D] dark:border-[#E2E8F0]" />
+                        {recSubmitting ? (
+                            <>
+                                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                                <span>ACTIVANDO EQUIPO DE REACCIÓN...</span>
+                            </>
+                        ) : (
+                            <span>ACTIVAR EQUIPO DE REACCIÓN 24/7 →</span>
+                        )}
+                    </button>
+                </div>
+            ) : (
+                /* ========== NORMAL / MECHANICS WIZARD ========== */
+                <div
+                    role="tabpanel"
+                    id={`${baseId}-panel-service`}
+                    aria-labelledby={`${baseId}-tab-${formMode}`}
+                    tabIndex={0}
+                    className="space-y-6"
+                >
+                    {/* Uniform Connectedness Stepper */}
+                    <nav aria-label="Progreso de solicitud" className="relative pb-2">
+                        <div className="relative flex items-center justify-between">
+                            <div className="absolute left-4 right-4 top-4 h-[2px] bg-[#64748B] -z-0" />
+                            <div
+                                className={cn(
+                                    "absolute left-4 top-4 h-[2px] transition-all duration-300 -z-0",
+                                    formMode === "mechanics" ? "bg-[#E9A100]" : "bg-[#5A29E4]"
+                                )}
+                                style={{
+                                    width: `calc((100% - 2rem) * ${step / (steps.length - 1)})`,
+                                }}
+                            />
+                            {steps.map((s, i) => {
+                                const isDoneOrActive = i <= step
+                                return (
+                                    <div
+                                        key={s.id}
+                                        className="relative z-10 flex flex-col items-center gap-1.5"
+                                    >
+                                        <div
+                                            className={cn(
+                                                "w-8 h-8 rounded-[6px] flex items-center justify-center font-mono text-xs font-bold border transition-colors",
+                                                isDoneOrActive
+                                                    ? cn(
+                                                          "bg-[#FFFFFF] dark:bg-[#232429] text-[#0B0B0D] dark:text-[#E2E8F0]",
+                                                          formMode === "mechanics"
+                                                              ? "border-[#E9A100]"
+                                                              : "border-[#5A29E4]"
+                                                      )
+                                                    : "bg-[#E8ECF4] dark:bg-[#121317] border-[#64748B] text-[#334155] dark:text-[#CBD5E1]"
+                                            )}
+                                        >
+                                            {i + 1}
+                                        </div>
+                                        <span
+                                            className={cn(
+                                                "font-mono text-[10px] font-bold uppercase tracking-[0.08em]",
+                                                i === step
+                                                    ? "text-[#0B0B0D] dark:text-[#E2E8F0]"
+                                                    : "text-[#334155] dark:text-[#CBD5E1]"
+                                            )}
+                                        >
+                                            {s.title}
+                                        </span>
+                                    </div>
+                                )
+                            })}
+                        </div>
+                    </nav>
+
+                    <div className="rounded-none border border-[#64748B] bg-[#FFFFFF] dark:bg-[#16181D] p-5 sm:p-7">
+                        <Form {...form}>
+                            <form onSubmit={form.handleSubmit(onSubmit)}>
+                                <AnimatePresence mode="wait">
+                                    {/* Step 0: Service Type */}
+                                    {step === 0 && (
+                                        <motion.div
+                                            key="step0"
+                                            initial={{ opacity: 0, x: 12 }}
+                                            animate={{ opacity: 1, x: 0 }}
+                                            exit={{ opacity: 0, x: -12 }}
+                                            className="space-y-6"
+                                        >
+                                            <div className="border-b border-[#64748B] pb-4 space-y-1.5">
+                                                {formMode === "mechanics" && (
+                                                    <div className="inline-flex items-center gap-2 font-mono text-[11px] font-bold uppercase tracking-[0.12em] text-[#0B0B0D] dark:text-[#E2E8F0]">
+                                                        <StatusLed
+                                                            tone="amber"
+                                                            className="border-[#0B0B0D] dark:border-[#E2E8F0]"
+                                                        />
+                                                        <span>SERVICIO EXPRESS A DOMICILIO (&lt; 45 MIN)</span>
+                                                    </div>
+                                                )}
+                                                <h2 className="font-display text-xl sm:text-2xl font-black uppercase tracking-[-0.02em] text-[#0B0B0D] dark:text-[#E2E8F0]">
+                                                    {formMode === "mechanics"
+                                                        ? "¿Qué servicio de mecánica necesitas?"
+                                                        : "¿Qué instalación o mantenimiento necesitas?"}
+                                                </h2>
+                                                <p className="text-xs sm:text-sm text-[#334155] dark:text-[#CBD5E1]">
+                                                    Selecciona una especialidad para continuar.
+                                                </p>
                                             </div>
-                                        )}
-                                        <h2 className="text-2xl font-bold">
-                                            {formMode === "mechanics" ? "¿Qué servicio de mecánica necesitas?" : "¿Qué necesitas hoy?"}
-                                        </h2>
-                                        <p className="text-muted-foreground">Selecciona el tipo de servicio</p>
-                                    </div>
-                                    <div className="hidden">
-                                    </div>
 
-                                    <FormField
-                                        control={form.control}
-                                        name="service_type"
-                                        render={({ field }) => (
-                                            <FormItem>
-                                                <FormControl>
-                                                    <ServiceTypeSelector
-                                                        selected={field.value}
-                                                        onChange={field.onChange}
-                                                        category={formMode === "mechanics" ? "mechanics" : "installations"}
-                                                        suppliesProvider={suppliesProvider}
-                                                        onSuppliesProviderChange={setSuppliesProvider}
-                                                        suppliesNotes={suppliesNotes}
-                                                        onSuppliesNotesChange={setSuppliesNotes}
-                                                    />
-                                                </FormControl>
-                                                <FormMessage />
-                                            </FormItem>
-                                        )}
-                                    />
-                                </motion.div>
-                            )}
+                                            <FormField
+                                                control={form.control}
+                                                name="service_type"
+                                                render={({ field }) => (
+                                                    <FormItem>
+                                                        <FormControl>
+                                                            <ServiceTypeSelector
+                                                                selected={field.value}
+                                                                onChange={field.onChange}
+                                                                category={
+                                                                    formMode === "mechanics"
+                                                                        ? "mechanics"
+                                                                        : "installations"
+                                                                }
+                                                                suppliesProvider={suppliesProvider}
+                                                                onSuppliesProviderChange={
+                                                                    setSuppliesProvider
+                                                                }
+                                                                suppliesNotes={suppliesNotes}
+                                                                onSuppliesNotesChange={setSuppliesNotes}
+                                                            />
+                                                        </FormControl>
+                                                        <FormMessage />
+                                                    </FormItem>
+                                                )}
+                                            />
+                                        </motion.div>
+                                    )}
 
-                            {/* Step 1: Vehicle Type + Model */}
-                            {step === 1 && (
-                                <motion.div
-                                    key="step1"
-                                    initial={{ opacity: 0, x: 20 }}
-                                    animate={{ opacity: 1, x: 0 }}
-                                    exit={{ opacity: 0, x: -20 }}
-                                    className="space-y-6"
-                                >
-                                    <div className="text-center mb-6">
-                                        <h2 className="text-2xl font-bold">Tipo de Vehículo</h2>
-                                        <p className="text-muted-foreground">¿En qué vehículo se realizará el trabajo?</p>
-                                    </div>
+                                    {/* Step 1: Vehicle Type + Model + Plate */}
+                                    {step === 1 && (
+                                        <motion.div
+                                            key="step1"
+                                            initial={{ opacity: 0, x: 12 }}
+                                            animate={{ opacity: 1, x: 0 }}
+                                            exit={{ opacity: 0, x: -12 }}
+                                            className="space-y-6"
+                                        >
+                                            <div className="border-b border-[#64748B] pb-4">
+                                                <h2 className="font-display text-xl sm:text-2xl font-black uppercase tracking-[-0.02em] text-[#0B0B0D] dark:text-[#E2E8F0]">
+                                                    Datos del Vehículo
+                                                </h2>
+                                                <p className="text-xs sm:text-sm text-[#334155] dark:text-[#CBD5E1] mt-1">
+                                                    ¿En qué vehículo se realizará el trabajo?
+                                                </p>
+                                            </div>
 
-                                    <FormField
-                                        control={form.control}
-                                        name="vehicle_type"
-                                        render={({ field }) => (
-                                            <FormItem>
-                                                <FormControl>
-                                                    <div className="grid grid-cols-3 gap-3">
-                                                        {vehicleTypes.map((vt) => (
-                                                            <button
-                                                                key={vt.value}
-                                                                type="button"
-                                                                onClick={() => field.onChange(vt.value)}
-                                                                className={cn(
-                                                                    "flex flex-col items-center gap-3 p-4 rounded-xl border-2 transition-all duration-200 hover:scale-105",
-                                                                    field.value === vt.value
-                                                                        ? "border-primary bg-primary/10 shadow-lg shadow-primary/20"
-                                                                        : "border-muted hover:border-primary/50 bg-muted/20"
-                                                                )}
+                                            {savedVehicles.length > 0 && (
+                                                <div className="p-3.5 border border-[#64748B] bg-[#E8ECF4] dark:bg-[#121317] space-y-2">
+                                                    <span className="block font-mono text-[11px] font-bold uppercase tracking-[0.1em] text-[#0B0B0D] dark:text-[#E2E8F0]">
+                                                        Usar vehículo vinculado
+                                                    </span>
+                                                    <div className="flex flex-wrap gap-2">
+                                                        {savedVehicles.map((v) => {
+                                                            const active =
+                                                                (watchedPlate || "").toUpperCase() ===
+                                                                v.plate.toUpperCase()
+                                                            return (
+                                                                <button
+                                                                    key={v.id}
+                                                                    type="button"
+                                                                    onClick={() =>
+                                                                        applySavedVehicle(v, "wizard")
+                                                                    }
+                                                                    className={cn(
+                                                                        "inline-flex items-center gap-2 px-3 py-1.5 rounded-[6px] font-mono text-xs font-bold uppercase cursor-pointer",
+                                                                        active
+                                                                            ? "neu-inset-light dark:neu-inset-dark border-l-[3px] border-l-[#5A29E4]"
+                                                                            : "neu-raised-light dark:neu-raised-dark"
+                                                                    )}
+                                                                >
+                                                                    <StatusLed
+                                                                        tone={active ? "violet" : "neutral"}
+                                                                        className="border-[#0B0B0D] dark:border-[#E2E8F0]"
+                                                                    />
+                                                                    <span>{v.plate}</span>
+                                                                    {v.alias ? (
+                                                                        <span className="font-normal text-[#334155] dark:text-[#CBD5E1]">
+                                                                            · {v.alias}
+                                                                        </span>
+                                                                    ) : null}
+                                                                </button>
+                                                            )
+                                                        })}
+                                                    </div>
+                                                </div>
+                                            )}
+
+                                            <FormField
+                                                control={form.control}
+                                                name="vehicle_type"
+                                                render={({ field }) => (
+                                                    <FormItem>
+                                                        <FormControl>
+                                                            <div
+                                                                role="radiogroup"
+                                                                aria-label="Tipo de vehículo"
+                                                                className="grid grid-cols-3 gap-3"
                                                             >
-                                                                <span className="text-4xl">{vt.icon}</span>
-                                                                <span className={cn(
-                                                                    "text-sm font-semibold",
-                                                                    field.value === vt.value ? "text-primary" : "text-muted-foreground"
-                                                                )}>
-                                                                    {vt.label}
-                                                                </span>
-                                                            </button>
-                                                        ))}
-                                                    </div>
-                                                </FormControl>
-                                                <FormMessage />
-                                            </FormItem>
-                                        )}
-                                    />
+                                                                {vehicleTypes.map((vt) => {
+                                                                    const Icon = vt.icon
+                                                                    const active = field.value === vt.value
+                                                                    return (
+                                                                        <button
+                                                                            key={vt.value}
+                                                                            type="button"
+                                                                            role="radio"
+                                                                            aria-checked={active}
+                                                                            onClick={() =>
+                                                                                field.onChange(vt.value)
+                                                                            }
+                                                                            className={cn(
+                                                                                "flex flex-col items-center justify-center gap-2 p-4 rounded-[6px] transition-all cursor-pointer",
+                                                                                active
+                                                                                    ? "neu-inset-light dark:neu-inset-dark border-l-[3px] border-l-[#5A29E4]"
+                                                                                    : "neu-raised-light dark:neu-raised-dark"
+                                                                            )}
+                                                                        >
+                                                                            <StatusLed
+                                                                                tone={
+                                                                                    active
+                                                                                        ? "violet"
+                                                                                        : "neutral"
+                                                                                }
+                                                                                className="border-[#0B0B0D] dark:border-[#E2E8F0]"
+                                                                            />
+                                                                            <Icon
+                                                                                className="h-5 w-5 text-[#0B0B0D] dark:text-[#E2E8F0]"
+                                                                                aria-hidden="true"
+                                                                            />
+                                                                            <span className="text-xs sm:text-sm font-bold font-display text-[#0B0B0D] dark:text-[#E2E8F0]">
+                                                                                {vt.label}
+                                                                            </span>
+                                                                        </button>
+                                                                    )
+                                                                })}
+                                                            </div>
+                                                        </FormControl>
+                                                        <FormMessage />
+                                                    </FormItem>
+                                                )}
+                                            />
 
-                                    <FormField
-                                        control={form.control}
-                                        name="vehicle_model"
-                                        render={({ field }) => (
-                                            <FormItem>
-                                                <FormLabel>Modelo del Vehículo</FormLabel>
-                                                <FormControl>
-                                                    <div className="relative">
-                                                        <Car className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
-                                                        <Input
-                                                            className="pl-9"
-                                                            placeholder="Ej: Mazda 3 2020, Honda CB190R, Kenworth T800..."
-                                                            {...field}
-                                                        />
-                                                    </div>
-                                                </FormControl>
-                                                <FormMessage />
-                                            </FormItem>
-                                        )}
-                                    />
+                                            <FormField
+                                                control={form.control}
+                                                name="vehicle_model"
+                                                render={({ field }) => (
+                                                    <FormItem>
+                                                        <FormLabel className="font-mono text-xs uppercase text-[#0B0B0D] dark:text-[#E2E8F0]">
+                                                            Modelo del Vehículo
+                                                        </FormLabel>
+                                                        <FormControl>
+                                                            <div className="relative">
+                                                                <Car
+                                                                    className="absolute left-3 top-2.5 h-4 w-4 text-[#334155] dark:text-[#CBD5E1]"
+                                                                    aria-hidden="true"
+                                                                />
+                                                                <Input
+                                                                    className={cn(inputClass, "pl-9")}
+                                                                    placeholder="Ej: Mazda 3 2020, Honda CB190R, Kenworth T800..."
+                                                                    {...field}
+                                                                />
+                                                            </div>
+                                                        </FormControl>
+                                                        <FormMessage />
+                                                    </FormItem>
+                                                )}
+                                            />
 
-                                    <FormField
-                                        control={form.control}
-                                        name="vehicle_plate"
-                                        render={({ field }) => (
-                                            <FormItem>
-                                                <FormLabel>Placa del Vehículo</FormLabel>
-                                                <FormControl>
-                                                    <div className="relative">
-                                                        <span className="absolute left-3 top-2.5 text-sm text-muted-foreground font-mono">🔢</span>
-                                                        <Input
-                                                            className="pl-9 uppercase font-mono tracking-wider"
-                                                            placeholder="Ej: ABC123, XYZ 789..."
-                                                            maxLength={10}
-                                                            {...field}
-                                                            onChange={(e) => field.onChange(e.target.value.toUpperCase())}
-                                                        />
-                                                    </div>
-                                                </FormControl>
-                                                <FormMessage />
-                                            </FormItem>
-                                        )}
-                                    />
-                                </motion.div>
-                            )}
+                                            <FormField
+                                                control={form.control}
+                                                name="vehicle_plate"
+                                                render={({ field }) => (
+                                                    <FormItem>
+                                                        <FormLabel className="font-mono text-xs uppercase text-[#0B0B0D] dark:text-[#E2E8F0]">
+                                                            Placa del Vehículo
+                                                        </FormLabel>
+                                                        <FormControl>
+                                                            <div className="relative">
+                                                                <Hash
+                                                                    className="absolute left-3 top-2.5 h-4 w-4 text-[#334155] dark:text-[#CBD5E1]"
+                                                                    aria-hidden="true"
+                                                                />
+                                                                <Input
+                                                                    className={cn(
+                                                                        inputClass,
+                                                                        "pl-9 uppercase tracking-wider font-bold"
+                                                                    )}
+                                                                    placeholder="Ej: ABC123"
+                                                                    maxLength={10}
+                                                                    {...field}
+                                                                    onChange={(e) =>
+                                                                        field.onChange(
+                                                                            e.target.value.toUpperCase()
+                                                                        )
+                                                                    }
+                                                                />
+                                                            </div>
+                                                        </FormControl>
+                                                        <FormMessage />
+                                                    </FormItem>
+                                                )}
+                                            />
+                                        </motion.div>
+                                    )}
 
-                            {/* Step 2: Location */}
-                            {step === 2 && (
-                                <motion.div
-                                    key="step2"
-                                    initial={{ opacity: 0, x: 20 }}
-                                    animate={{ opacity: 1, x: 0 }}
-                                    exit={{ opacity: 0, x: -20 }}
-                                    className="space-y-6"
-                                >
-                                    <div className="text-center mb-4">
-                                        <h2 className="text-2xl font-bold">Confirma la ubicación</h2>
-                                        <p className="text-muted-foreground">Arrastra el mapa para fijar el punto exacto</p>
-                                    </div>
+                                    {/* Step 2: Location */}
+                                    {step === 2 && (
+                                        <motion.div
+                                            key="step2"
+                                            initial={{ opacity: 0, x: 12 }}
+                                            animate={{ opacity: 1, x: 0 }}
+                                            exit={{ opacity: 0, x: -12 }}
+                                            className="space-y-6"
+                                        >
+                                            <div className="border-b border-[#64748B] pb-4">
+                                                <h2 className="font-display text-xl sm:text-2xl font-black uppercase tracking-[-0.02em] text-[#0B0B0D] dark:text-[#E2E8F0]">
+                                                    Confirma la Ubicación
+                                                </h2>
+                                                <p className="text-xs sm:text-sm text-[#334155] dark:text-[#CBD5E1] mt-1">
+                                                    Arrastra el marcador para fijar el punto exacto de atención.
+                                                </p>
+                                            </div>
 
-                                    <LocationPicker
-                                        initialLat={form.getValues("lat")}
-                                        initialLng={form.getValues("lng")}
-                                        onLocationSelect={(lat, lng, address) => {
-                                            form.setValue("lat", lat)
-                                            form.setValue("lng", lng)
-                                            if (address) {
-                                                form.setValue("address", address, { shouldValidate: true })
-                                            }
-                                        }}
-                                    />
+                                            <LocationPicker
+                                                initialLat={form.getValues("lat")}
+                                                initialLng={form.getValues("lng")}
+                                                onLocationSelect={(lat, lng, address) => {
+                                                    form.setValue("lat", lat)
+                                                    form.setValue("lng", lng)
+                                                    if (address) {
+                                                        form.setValue("address", address, {
+                                                            shouldValidate: true,
+                                                        })
+                                                    }
+                                                }}
+                                            />
 
-                                    <FormField
-                                        control={form.control}
-                                        name="address"
-                                        render={({ field }) => (
-                                            <FormItem>
-                                                <FormLabel>Referencia / Dirección Exacta</FormLabel>
-                                                <FormControl>
-                                                    <div className="relative">
-                                                        <MapPin className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
-                                                        <Input className="pl-9" placeholder="Ej. Frente al parque, casa blanca..." {...field} />
-                                                    </div>
-                                                </FormControl>
-                                                <FormMessage />
-                                            </FormItem>
-                                        )}
-                                    />
-                                </motion.div>
-                            )}
+                                            <FormField
+                                                control={form.control}
+                                                name="address"
+                                                render={({ field }) => (
+                                                    <FormItem>
+                                                        <FormLabel className="font-mono text-xs uppercase text-[#0B0B0D] dark:text-[#E2E8F0]">
+                                                            Referencia / Dirección Exacta
+                                                        </FormLabel>
+                                                        <FormControl>
+                                                            <div className="relative">
+                                                                <MapPin
+                                                                    className="absolute left-3 top-2.5 h-4 w-4 text-[#334155] dark:text-[#CBD5E1]"
+                                                                    aria-hidden="true"
+                                                                />
+                                                                <Input
+                                                                    className={cn(inputClass, "pl-9")}
+                                                                    placeholder="Ej: Frente al parque, edificio Torre Norte..."
+                                                                    {...field}
+                                                                />
+                                                            </div>
+                                                        </FormControl>
+                                                        <FormMessage />
+                                                    </FormItem>
+                                                )}
+                                            />
+                                        </motion.div>
+                                    )}
 
-                            {/* Step 3: Details — clean layout */}
-                            {step === 3 && (
-                                <motion.div
-                                    key="step3"
-                                    initial={{ opacity: 0, x: 20 }}
-                                    animate={{ opacity: 1, x: 0 }}
-                                    exit={{ opacity: 0, x: -20 }}
-                                    className="space-y-5"
-                                >
-                                    <div className="text-center mb-4">
-                                        <h2 className="text-2xl font-bold">Últimos detalles</h2>
-                                        <p className="text-sm text-muted-foreground mt-1">Fecha, precio y foto de tu vehículo</p>
-                                    </div>
+                                    {/* Step 3: Schedule, Price, Photo & Notes */}
+                                    {step === 3 && (
+                                        <motion.div
+                                            key="step3"
+                                            initial={{ opacity: 0, x: 12 }}
+                                            animate={{ opacity: 1, x: 0 }}
+                                            exit={{ opacity: 0, x: -12 }}
+                                            className="space-y-5"
+                                        >
+                                            <div className="border-b border-[#64748B] pb-4">
+                                                <h2 className="font-display text-xl sm:text-2xl font-black uppercase tracking-[-0.02em] text-[#0B0B0D] dark:text-[#E2E8F0]">
+                                                    Horario y Tarifa Ofrecida
+                                                </h2>
+                                                <p className="text-xs sm:text-sm text-[#334155] dark:text-[#CBD5E1] mt-1">
+                                                    Confirma fecha, hora, presupuesto y foto opcional.
+                                                </p>
+                                            </div>
 
-                                    {/* Date selector — 2 buttons + day pills */}
-                                    <FormField
-                                        control={form.control}
-                                        name="scheduled_date"
-                                        render={({ field }) => {
-                                            const isToday = field.value && isSameDay(field.value, TODAY)
-                                            const isScheduled = field.value && !isSameDay(field.value, TODAY)
-                                            return (
-                                                <FormItem className="space-y-3">
-                                                    <FormLabel className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
-                                                        ¿Cuándo lo necesitas?
-                                                    </FormLabel>
+                                            <FormField
+                                                control={form.control}
+                                                name="scheduled_date"
+                                                render={({ field }) => {
+                                                    const isToday =
+                                                        field.value && isSameDay(field.value, TODAY)
+                                                    const isScheduled =
+                                                        field.value && !isSameDay(field.value, TODAY)
+                                                    return (
+                                                        <FormItem className="space-y-3">
+                                                            <FormLabel className="text-xs font-mono font-bold text-[#0B0B0D] dark:text-[#E2E8F0] uppercase tracking-wide">
+                                                                ¿Cuándo lo necesitas?
+                                                            </FormLabel>
 
-                                                    {/* Primary 2 choices */}
-                                                    <div className="grid grid-cols-2 gap-3">
-                                                        <button
-                                                            type="button"
-                                                            onClick={() => {
-                                                                field.onChange(TODAY)
-                                                                setShowDayPicker(false)
-                                                            }}
-                                                            className={cn(
-                                                                "flex flex-col items-center gap-1.5 p-4 rounded-xl border-2 transition-all duration-200",
-                                                                isToday
-                                                                    ? "border-amber-500 bg-amber-500/10 text-amber-400"
-                                                                    : "border-border hover:border-amber-500/50 hover:bg-amber-500/5"
+                                                            <div
+                                                                role="radiogroup"
+                                                                aria-label="Cuándo necesitas el servicio"
+                                                                className="grid grid-cols-2 gap-3"
+                                                            >
+                                                                <button
+                                                                    type="button"
+                                                                    role="radio"
+                                                                    aria-checked={Boolean(isToday)}
+                                                                    onClick={() => {
+                                                                        field.onChange(TODAY)
+                                                                        setShowDayPicker(false)
+                                                                    }}
+                                                                    className={cn(
+                                                                        "flex flex-col items-start gap-1.5 p-3.5 rounded-[6px] text-left transition-all cursor-pointer",
+                                                                        isToday
+                                                                            ? "neu-inset-light dark:neu-inset-dark border-l-[3px] border-l-[#E9A100]"
+                                                                            : "neu-raised-light dark:neu-raised-dark"
+                                                                    )}
+                                                                >
+                                                                    <div className="flex items-center gap-2">
+                                                                        <StatusLed
+                                                                            tone={
+                                                                                isToday
+                                                                                    ? "amber"
+                                                                                    : "neutral"
+                                                                            }
+                                                                            className="border-[#0B0B0D] dark:border-[#E2E8F0]"
+                                                                        />
+                                                                        <Zap
+                                                                            className="h-4 w-4 text-[#0B0B0D] dark:text-[#E2E8F0]"
+                                                                            aria-hidden="true"
+                                                                        />
+                                                                        <span className="text-sm font-bold font-display">
+                                                                            Hoy mismo
+                                                                        </span>
+                                                                    </div>
+                                                                    <span className="text-xs font-mono text-[#334155] dark:text-[#CBD5E1]">
+                                                                        Servicio Express
+                                                                    </span>
+                                                                </button>
+
+                                                                <button
+                                                                    type="button"
+                                                                    role="radio"
+                                                                    aria-checked={Boolean(
+                                                                        isScheduled || showDayPicker
+                                                                    )}
+                                                                    onClick={() => setShowDayPicker(true)}
+                                                                    className={cn(
+                                                                        "flex flex-col items-start gap-1.5 p-3.5 rounded-[6px] text-left transition-all cursor-pointer",
+                                                                        isScheduled || showDayPicker
+                                                                            ? "neu-inset-light dark:neu-inset-dark border-l-[3px] border-l-[#5A29E4]"
+                                                                            : "neu-raised-light dark:neu-raised-dark"
+                                                                    )}
+                                                                >
+                                                                    <div className="flex items-center gap-2">
+                                                                        <StatusLed
+                                                                            tone={
+                                                                                isScheduled || showDayPicker
+                                                                                    ? "violet"
+                                                                                    : "neutral"
+                                                                            }
+                                                                            className="border-[#0B0B0D] dark:border-[#E2E8F0]"
+                                                                        />
+                                                                        <Calendar
+                                                                            className="h-4 w-4 text-[#0B0B0D] dark:text-[#E2E8F0]"
+                                                                            aria-hidden="true"
+                                                                        />
+                                                                        <span className="text-sm font-bold font-display">
+                                                                            {isScheduled
+                                                                                ? format(
+                                                                                      field.value!,
+                                                                                      "dd MMM",
+                                                                                      { locale: es }
+                                                                                  )
+                                                                                : "Programar"}
+                                                                        </span>
+                                                                    </div>
+                                                                    <span className="text-xs font-mono text-[#334155] dark:text-[#CBD5E1]">
+                                                                        Hasta 5 días
+                                                                    </span>
+                                                                </button>
+                                                            </div>
+
+                                                            {showDayPicker && (
+                                                                <div
+                                                                    role="radiogroup"
+                                                                    aria-label="Seleccionar día programado"
+                                                                    className="flex gap-2 flex-wrap pt-1"
+                                                                >
+                                                                    {Array.from({ length: 5 }, (_, i) => {
+                                                                        const day = addDays(TODAY, i + 1)
+                                                                        const isSelected = Boolean(
+                                                                            field.value &&
+                                                                                isSameDay(field.value, day)
+                                                                        )
+                                                                        return (
+                                                                            <button
+                                                                                key={i}
+                                                                                type="button"
+                                                                                role="radio"
+                                                                                aria-checked={isSelected}
+                                                                                onClick={() =>
+                                                                                    field.onChange(day)
+                                                                                }
+                                                                                className={cn(
+                                                                                    "flex-1 min-w-[72px] flex flex-col items-center py-2 px-1 rounded-[6px] transition-all text-center cursor-pointer",
+                                                                                    isSelected
+                                                                                        ? "neu-inset-light dark:neu-inset-dark border-l-[3px] border-l-[#5A29E4]"
+                                                                                        : "neu-raised-light dark:neu-raised-dark"
+                                                                                )}
+                                                                            >
+                                                                                <span className="font-mono text-[10px] font-bold uppercase text-[#334155] dark:text-[#CBD5E1]">
+                                                                                    {format(day, "EEE", {
+                                                                                        locale: es,
+                                                                                    })}
+                                                                                </span>
+                                                                                <span className="font-mono text-base font-bold tabular-nums text-[#0B0B0D] dark:text-[#E2E8F0]">
+                                                                                    {format(day, "d", {
+                                                                                        locale: es,
+                                                                                    })}
+                                                                                </span>
+                                                                                <span className="font-mono text-[10px] text-[#334155] dark:text-[#CBD5E1]">
+                                                                                    {format(day, "MMM", {
+                                                                                        locale: es,
+                                                                                    })}
+                                                                                </span>
+                                                                            </button>
+                                                                        )
+                                                                    })}
+                                                                </div>
                                                             )}
-                                                        >
-                                                            <span className="text-2xl">⚡</span>
-                                                            <span className="text-sm font-semibold">Hoy mismo</span>
-                                                            <span className="text-xs text-muted-foreground">Servicio Express</span>
-                                                        </button>
 
-                                                        <button
-                                                            type="button"
-                                                            onClick={() => setShowDayPicker(true)}
-                                                            className={cn(
-                                                                "flex flex-col items-center gap-1.5 p-4 rounded-xl border-2 transition-all duration-200",
-                                                                isScheduled || showDayPicker
-                                                                    ? "border-primary bg-primary/10 text-primary"
-                                                                    : "border-border hover:border-primary/50 hover:bg-primary/5"
-                                                            )}
-                                                        >
-                                                            <span className="text-2xl">📅</span>
-                                                            <span className="text-sm font-semibold">
-                                                                {isScheduled
-                                                                    ? format(field.value!, "dd MMM", { locale: es })
-                                                                    : "Programar"}
-                                                            </span>
-                                                            <span className="text-xs text-muted-foreground">Hasta 5 días</span>
-                                                        </button>
-                                                    </div>
+                                                            <FormMessage className="text-xs" />
+                                                        </FormItem>
+                                                    )
+                                                }}
+                                            />
 
-                                                    {/* Day pills — shown when Programar is selected */}
-                                                    {showDayPicker && (
-                                                        <motion.div
-                                                            initial={{ opacity: 0, y: -8 }}
-                                                            animate={{ opacity: 1, y: 0 }}
-                                                            className="flex gap-2 flex-wrap"
+                                            <FormField
+                                                control={form.control}
+                                                name="scheduled_time"
+                                                render={({ field }) => (
+                                                    <FormItem className="flex flex-col">
+                                                        <FormLabel className="text-xs font-mono font-bold text-[#0B0B0D] dark:text-[#E2E8F0] uppercase tracking-wide flex items-center gap-1.5">
+                                                            <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+                                                            <span>Hora preferida</span>
+                                                        </FormLabel>
+                                                        <FormControl>
+                                                            <Input
+                                                                type="time"
+                                                                className={cn(inputClass, "h-10")}
+                                                                {...field}
+                                                            />
+                                                        </FormControl>
+                                                        <FormMessage className="text-xs" />
+                                                    </FormItem>
+                                                )}
+                                            />
+
+                                            <FormField
+                                                control={form.control}
+                                                name="estimated_price"
+                                                render={({ field }) => (
+                                                    <FormItem className="space-y-2.5">
+                                                        <FormLabel className="text-xs font-mono font-bold text-[#0B0B0D] dark:text-[#E2E8F0] uppercase tracking-wide">
+                                                            Precio ofrecido (COP)
+                                                        </FormLabel>
+                                                        <div
+                                                            role="radiogroup"
+                                                            aria-label="Tarifas rápidas sugeridas"
+                                                            className="flex flex-wrap gap-2"
                                                         >
-                                                            {Array.from({ length: 5 }, (_, i) => {
-                                                                const day = addDays(TODAY, i + 1)
-                                                                const isSelected = field.value && isSameDay(field.value, day)
+                                                            {QUICK_PRICE_PRESETS.map((preset) => {
+                                                                const active = field.value === preset
                                                                 return (
                                                                     <button
-                                                                        key={i}
+                                                                        key={preset}
                                                                         type="button"
-                                                                        onClick={() => field.onChange(day)}
+                                                                        role="radio"
+                                                                        aria-checked={active}
+                                                                        onClick={() =>
+                                                                            field.onChange(preset)
+                                                                        }
                                                                         className={cn(
-                                                                            "flex-1 min-w-[72px] flex flex-col items-center py-2 px-1 rounded-lg border transition-all text-center",
-                                                                            isSelected
-                                                                                ? "border-primary bg-primary text-primary-foreground shadow-md"
-                                                                                : "border-border hover:border-primary/50 hover:bg-primary/5"
+                                                                            "px-3 py-1.5 rounded-[6px] font-mono text-xs font-bold tabular-nums cursor-pointer",
+                                                                            active
+                                                                                ? "neu-inset-light dark:neu-inset-dark border-l-[3px] border-l-[#5A29E4]"
+                                                                                : "neu-raised-light dark:neu-raised-dark"
                                                                         )}
                                                                     >
-                                                                        <span className="text-xs font-medium uppercase opacity-60">
-                                                                            {format(day, "EEE", { locale: es })}
-                                                                        </span>
-                                                                        <span className="text-lg font-bold leading-tight">
-                                                                            {format(day, "d", { locale: es })}
-                                                                        </span>
-                                                                        <span className="text-xs opacity-60">
-                                                                            {format(day, "MMM", { locale: es })}
-                                                                        </span>
+                                                                        ${preset.toLocaleString("es-CO")}
                                                                     </button>
                                                                 )
                                                             })}
-                                                        </motion.div>
+                                                        </div>
+                                                        <FormControl>
+                                                            <div className="relative">
+                                                                <span className="absolute left-3 top-1/2 -translate-y-1/2 font-mono text-lg font-bold text-[#334155] dark:text-[#CBD5E1]">
+                                                                    $
+                                                                </span>
+                                                                <Input
+                                                                    type="number"
+                                                                    min={30000}
+                                                                    step={5000}
+                                                                    className={cn(
+                                                                        inputClass,
+                                                                        "pl-8 pr-14 h-12 text-lg font-bold tabular-nums"
+                                                                    )}
+                                                                    placeholder="60000"
+                                                                    {...field}
+                                                                    value={field.value || ""}
+                                                                    onChange={(e) =>
+                                                                        field.onChange(
+                                                                            e.target.value === ""
+                                                                                ? 0
+                                                                                : parseFloat(
+                                                                                      e.target.value
+                                                                                  )
+                                                                        )
+                                                                    }
+                                                                />
+                                                                <span className="absolute right-3 top-1/2 -translate-y-1/2 font-mono text-xs text-[#334155] dark:text-[#CBD5E1]">
+                                                                    COP
+                                                                </span>
+                                                            </div>
+                                                        </FormControl>
+                                                        <p className="font-mono text-[11px] text-[#334155] dark:text-[#CBD5E1]">
+                                                            Mín. $30.000 COP • El técnico verá tu oferta antes de aceptar
+                                                        </p>
+                                                        <FormMessage className="text-xs" />
+                                                    </FormItem>
+                                                )}
+                                            />
+
+                                            {/* Vehicle photo */}
+                                            <div className="space-y-2">
+                                                <p className="text-xs font-mono font-bold text-[#0B0B0D] dark:text-[#E2E8F0] uppercase tracking-wide">
+                                                    Foto del vehículo o falla (opcional)
+                                                </p>
+                                                <label
+                                                    htmlFor="vehicle-photo"
+                                                    className="flex items-center gap-4 p-4 border border-dashed border-[#64748B] bg-[#E8ECF4] dark:bg-[#121317] cursor-pointer transition-colors hover:bg-[#FFFFFF] dark:hover:bg-[#232429]"
+                                                >
+                                                    {vehiclePhotoPreview ? (
+                                                        <>
+                                                            <NextImage
+                                                                src={vehiclePhotoPreview}
+                                                                alt="Foto del vehículo"
+                                                                width={64}
+                                                                height={64}
+                                                                unoptimized
+                                                                className="h-16 w-16 object-cover border border-[#64748B] shrink-0"
+                                                            />
+                                                            <div>
+                                                                <p className="inline-flex items-center gap-1.5 text-sm font-bold text-[#0B0B0D] dark:text-[#E2E8F0]">
+                                                                    <Check className="h-4 w-4 text-[#0B0B0D] dark:text-[#E2E8F0]" aria-hidden="true" />
+                                                                    <span>Foto cargada</span>
+                                                                </p>
+                                                                <p className="text-xs font-mono text-[#334155] dark:text-[#CBD5E1]">
+                                                                    Toca para reemplazar la imagen
+                                                                </p>
+                                                            </div>
+                                                        </>
+                                                    ) : (
+                                                        <>
+                                                            <div className="h-14 w-14 border border-[#64748B] bg-[#FFFFFF] dark:bg-[#16181D] flex items-center justify-center shrink-0">
+                                                                <Camera
+                                                                    className="h-5 w-5 text-[#0B0B0D] dark:text-[#E2E8F0]"
+                                                                    aria-hidden="true"
+                                                                />
+                                                            </div>
+                                                            <div>
+                                                                <p className="text-sm font-bold text-[#0B0B0D] dark:text-[#E2E8F0]">
+                                                                    Adjuntar foto de referencia
+                                                                </p>
+                                                                <p className="text-xs font-mono text-[#334155] dark:text-[#CBD5E1]">
+                                                                    Ayuda al técnico a preparar herramientas antes de salir
+                                                                </p>
+                                                            </div>
+                                                        </>
                                                     )}
+                                                </label>
+                                                <input
+                                                    id="vehicle-photo"
+                                                    type="file"
+                                                    accept="image/*"
+                                                    capture="environment"
+                                                    className="hidden"
+                                                    onChange={(e) => {
+                                                        const file = e.target.files?.[0]
+                                                        if (file) handleVehiclePhoto(file)
+                                                    }}
+                                                />
+                                            </div>
 
-                                                    <FormMessage className="text-xs" />
-                                                </FormItem>
-                                            )
-                                        }}
-                                    />
+                                            <FormField
+                                                control={form.control}
+                                                name="description"
+                                                render={({ field }) => (
+                                                    <FormItem>
+                                                        <FormLabel className="text-xs font-mono font-bold text-[#0B0B0D] dark:text-[#E2E8F0] uppercase tracking-wide">
+                                                            Observaciones para el técnico{" "}
+                                                            <span className="normal-case font-normal text-[#334155] dark:text-[#CBD5E1]">
+                                                                (opcional)
+                                                            </span>
+                                                        </FormLabel>
+                                                        <FormControl>
+                                                            <Textarea
+                                                                placeholder="Describe síntomas, si no enciende o indicaciones de acceso..."
+                                                                className="resize-none min-h-[80px] text-xs font-mono bg-[#E8ECF4] dark:bg-[#121317] border-[#64748B] text-[#0B0B0D] dark:text-[#E2E8F0] rounded-[6px]"
+                                                                {...field}
+                                                            />
+                                                        </FormControl>
+                                                        <FormMessage />
+                                                    </FormItem>
+                                                )}
+                                            />
+                                        </motion.div>
+                                    )}
+                                </AnimatePresence>
 
-                                    {/* Time */}
-                                    <FormField
-                                        control={form.control}
-                                        name="scheduled_time"
-                                        render={({ field }) => (
-                                            <FormItem className="flex flex-col">
-                                                <FormLabel className="text-xs font-medium text-muted-foreground uppercase tracking-wide flex items-center gap-1">
-                                                    <Clock className="h-3 w-3" /> Hora preferida
-                                                </FormLabel>
-                                                <FormControl>
-                                                    <Input
-                                                        type="time"
-                                                        className="h-10 text-sm"
-                                                        {...field}
-                                                    />
-                                                </FormControl>
-                                                <FormMessage className="text-xs" />
-                                            </FormItem>
-                                        )}
-                                    />
+                                {error && (
+                                    <div
+                                        role="alert"
+                                        className="mt-4 p-3 border border-[#D91E36] bg-[#E8ECF4] dark:bg-[#121317] text-xs font-mono text-[#0B0B0D] dark:text-[#E2E8F0] flex items-center gap-2"
+                                    >
+                                        <StatusLed
+                                            tone="red"
+                                            className="border-[#0B0B0D] dark:border-[#E2E8F0]"
+                                        />
+                                        <span>{error}</span>
+                                    </div>
+                                )}
 
-                                    {/* Price field — prominent */}
-                                    <FormField
-                                        control={form.control}
-                                        name="estimated_price"
-                                        render={({ field }) => (
-                                            <FormItem>
-                                                <FormLabel className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
-                                                    Precio ofrecido
-                                                </FormLabel>
-                                                <FormControl>
-                                                    <div className="relative">
-                                                        <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xl font-bold text-muted-foreground">$</span>
-                                                        <Input
-                                                            type="number"
-                                                            min={30}
-                                                            step={10}
-                                                            className="pl-8 h-12 text-xl font-bold tracking-tight"
-                                                            placeholder="30.000"
-                                                            {...field}
-                                                            value={field.value || ""}
-                                                            onChange={(e) => field.onChange(e.target.value === "" ? 0 : parseFloat(e.target.value))}
-                                                        />
-                                                        <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">COP</span>
-                                                    </div>
-                                                </FormControl>
-                                                <p className="text-xs text-muted-foreground">Mín. $30.000 • El técnico verá esto antes de aceptar</p>
-                                                <FormMessage className="text-xs" />
-                                            </FormItem>
-                                        )}
-                                    />
-
-                                    {/* Vehicle photo */}
-                                    <div className="space-y-2">
-                                        <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Foto del vehículo o problema (ayuda al técnico)</p>
-                                        <label
-                                            htmlFor="vehicle-photo"
-                                            className={cn(
-                                                "flex items-center gap-4 p-4 rounded-xl border-2 border-dashed cursor-pointer transition-all",
-                                                vehiclePhotoPreview
-                                                    ? "border-green-500/50 bg-green-500/5"
-                                                    : "border-border hover:border-primary/50 hover:bg-primary/5 bg-muted/10"
-                                            )}
+                                <div className="mt-8 pt-4 border-t border-[#64748B] flex flex-col-reverse sm:flex-row justify-between gap-3">
+                                    {step > 0 && (
+                                        <button
+                                            type="button"
+                                            onClick={prevStep}
+                                            disabled={isSubmitting}
+                                            className="neu-raised-light dark:neu-raised-dark rounded-[6px] h-11 px-4 font-mono text-xs font-bold uppercase tracking-[0.1em] text-[#0B0B0D] dark:text-[#E2E8F0] inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
                                         >
-                                            {vehiclePhotoPreview ? (
+                                            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                                            <span>Atrás</span>
+                                        </button>
+                                    )}
+
+                                    {step < steps.length - 1 ? (
+                                        <button
+                                            type="button"
+                                            onClick={nextStep}
+                                            className="neu-raised-light dark:neu-raised-dark rounded-[6px] h-11 px-5 font-mono text-xs font-bold uppercase tracking-[0.1em] text-[#0B0B0D] dark:text-[#E2E8F0] inline-flex items-center justify-center gap-2.5 sm:ml-auto cursor-pointer"
+                                        >
+                                            <StatusLed
+                                                tone={formMode === "mechanics" ? "amber" : "violet"}
+                                                className="border-[#0B0B0D] dark:border-[#E2E8F0]"
+                                            />
+                                            <span>Siguiente</span>
+                                            <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                                        </button>
+                                    ) : (
+                                        <button
+                                            type="submit"
+                                            disabled={isSubmitting}
+                                            className="neu-raised-light dark:neu-raised-dark rounded-[6px] h-11 px-5 font-mono text-xs font-bold uppercase tracking-[0.1em] text-[#0B0B0D] dark:text-[#E2E8F0] inline-flex items-center justify-center gap-2.5 sm:ml-auto cursor-pointer disabled:opacity-50"
+                                        >
+                                            <StatusLed
+                                                tone={formMode === "mechanics" ? "amber" : "violet"}
+                                                className="border-[#0B0B0D] dark:border-[#E2E8F0]"
+                                            />
+                                            {isSubmitting ? (
                                                 <>
-                                                    <img
-                                                        src={vehiclePhotoPreview}
-                                                        alt="Foto del vehículo"
-                                                        className="h-16 w-16 object-cover rounded-lg shrink-0"
-                                                    />
-                                                    <div>
-                                                        <p className="text-sm font-medium text-green-500">✓ Foto cargada</p>
-                                                        <p className="text-xs text-muted-foreground">Toca para cambiarla</p>
-                                                    </div>
+                                                    <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                                                    <span>Enviando...</span>
                                                 </>
                                             ) : (
                                                 <>
-                                                    <div className="h-16 w-16 rounded-lg bg-muted/30 flex items-center justify-center shrink-0">
-                                                        <span className="text-3xl">🚗</span>
-                                                    </div>
-                                                    <div>
-                                                        <p className="text-sm font-medium">Sube una foto de tu vehículo o falla</p>
-                                                        <p className="text-xs text-muted-foreground">El técnico la verá antes de aceptar el servicio</p>
-                                                    </div>
+                                                    <Check className="h-4 w-4" aria-hidden="true" />
+                                                    <span>Confirmar Solicitud</span>
                                                 </>
                                             )}
-                                        </label>
-                                        <input
-                                            id="vehicle-photo"
-                                            type="file"
-                                            accept="image/*"
-                                            capture="environment"
-                                            className="hidden"
-                                            onChange={(e) => {
-                                                const file = e.target.files?.[0]
-                                                if (file) handleVehiclePhoto(file)
-                                            }}
-                                        />
-                                    </div>
-
-                                    {/* Description — optional, collapsed feel */}
-                                    <FormField
-                                        control={form.control}
-                                        name="description"
-                                        render={({ field }) => (
-                                            <FormItem>
-                                                <FormLabel className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
-                                                    Observaciones para el técnico <span className="normal-case font-normal">(opcional)</span>
-                                                </FormLabel>
-                                                <FormControl>
-                                                    <Textarea
-                                                        placeholder="Describe qué falla presenta tu vehículo, síntomas, si no enciende o referencias de acceso..."
-                                                        className="resize-none min-h-[80px] text-sm bg-muted/20"
-                                                        {...field}
-                                                    />
-                                                </FormControl>
-                                                <FormMessage />
-                                            </FormItem>
-                                        )}
-                                    />
-                                </motion.div>
-                            )}
-                        </AnimatePresence>
-
-                        {error && (
-                            <div className="mt-4 p-3 text-sm text-red-500 bg-red-50 rounded-md border border-red-100">
-                                {error}
-                            </div>
-                        )}
-
-                        <div className="mt-8 flex flex-col-reverse sm:flex-row justify-between gap-3">
-                            {step > 0 && (
-                                <Button type="button" variant="outline" onClick={prevStep} disabled={isSubmitting} className="w-full sm:w-auto">
-                                    <ArrowLeft className="mr-2 h-4 w-4" />
-                                    Atrás
-                                </Button>
-                            )}
-
-                            {step < steps.length - 1 ? (
-                                <Button type="button" onClick={nextStep} className="w-full sm:w-auto sm:ml-auto">
-                                    Siguiente
-                                    <ArrowRight className="ml-2 h-4 w-4" />
-                                </Button>
-                            ) : (
-                                <Button type="submit" className="w-full sm:w-auto sm:ml-auto" disabled={isSubmitting}>
-                                    {isSubmitting ? (
-                                        <>
-                                            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                                            Enviando...
-                                        </>
-                                    ) : (
-                                        <>
-                                            <Check className="mr-2 h-4 w-4" />
-                                            Confirmar Solicitud
-                                        </>
+                                        </button>
                                     )}
-                                </Button>
-                            )}
-                        </div>
-                    </form>
-                </Form>
-            </GlassCard>
-            </>
+                                </div>
+                            </form>
+                        </Form>
+                    </div>
+                </div>
             )}
         </div>
     )

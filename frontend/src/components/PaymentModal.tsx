@@ -1,245 +1,351 @@
-import React, { useState } from 'react';
-import { 
-  CheckCircle, 
-  X, 
-  ShieldCheck, 
-  Zap, 
-  Banknote, 
-  ChevronDown, 
-  AlertCircle, 
-  CreditCard, 
-  Check, 
-  Lock 
-} from 'lucide-react';
-import { fetchWithAuth } from '@/lib/api';
+"use client"
+
+import React, { useState } from "react"
+import {
+  CheckCircle,
+  ShieldCheck,
+  Zap,
+  Banknote,
+  ChevronDown,
+  AlertCircle,
+  CreditCard,
+  Check,
+  Lock,
+  Loader2,
+} from "lucide-react"
+import { fetchWithAuth } from "@/lib/api"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
 
 interface PaymentModalProps {
-  isOpen: boolean;
-  onClose: () => void;
-  amount: number;
-  onConfirm: (method: string) => void;
-  service_id: string;
+  isOpen: boolean
+  onClose: () => void
+  amount: number
+  onConfirm: (method: string) => void
+  service_id: string
 }
 
-export default function PaymentModal({ isOpen, onClose, amount, onConfirm, service_id }: PaymentModalProps) {
-  const [method, setMethod] = useState<'online' | 'cash'>('online');
-  const [onlineType, setOnlineType] = useState<'pse' | 'card'>('pse');
-  const [isLoading, setIsLoading] = useState(false);
-  const [isSuccess, setIsSuccess] = useState(false);
+export default function PaymentModal({
+  isOpen,
+  onClose,
+  amount,
+  onConfirm,
+  service_id,
+}: PaymentModalProps) {
+  const [method, setMethod] = useState<"online" | "cash">("online")
+  const [onlineType, setOnlineType] = useState<"pse" | "card">("pse")
+  const [isLoading, setIsLoading] = useState(false)
+  const [isSuccess, setIsSuccess] = useState(false)
 
-  const [apiError, setApiError] = useState<string | null>(null);
-  const [transactionId, setTransactionId] = useState<string | null>(null);
-
-  if (!isOpen && !isSuccess) return null;
+  const [apiError, setApiError] = useState<string | null>(null)
+  const [transactionId, setTransactionId] = useState<string | null>(null)
 
   const handleConfirm = async () => {
-    setIsLoading(true);
-    setApiError(null);
+    setIsLoading(true)
+    setApiError(null)
 
     try {
-      if (method === 'online') {
-        const intentRes = await fetchWithAuth('/payments/digital/intent', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ service_id, amount, payment_method: onlineType })
-        });
-        const intentData = await intentRes.json();
-        
-        if (!intentRes.ok) throw new Error(intentData.error || intentData.detail || 'Error al iniciar pago');
+      if (method === "online") {
+        const intentRes = await fetchWithAuth("/payments/digital/intent", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ service_id, amount, payment_method: onlineType }),
+        })
+        const intentData = await intentRes.json()
 
-        const txId = intentData.transaction_id || intentData.id;
+        if (!intentRes.ok) {
+          throw new Error(intentData.error || intentData.detail || "Error al iniciar pago")
+        }
 
-        // Mostrar animación de progreso
-        await new Promise(resolve => setTimeout(resolve, 2500));
+        const txId = intentData.transaction_id || intentData.id
 
-        const confirmRes = await fetchWithAuth('/payments/digital/confirm', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ transaction_id: txId })
-        });
-        const confirmData = await confirmRes.json();
-        
-        if (!confirmRes.ok) throw new Error(confirmData.error || confirmData.detail || 'Error al confirmar pago');
+        await new Promise((resolve) => setTimeout(resolve, 2500))
 
-        setTransactionId(txId);
+        const confirmRes = await fetchWithAuth("/payments/digital/confirm", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ transaction_id: txId }),
+        })
+        const confirmData = await confirmRes.json()
+
+        if (!confirmRes.ok) {
+          throw new Error(confirmData.error || confirmData.detail || "Error al confirmar pago")
+        }
+
+        setTransactionId(txId)
       } else {
-        if (onConfirm) onConfirm(method);
+        if (onConfirm) onConfirm(method)
       }
 
-      setIsSuccess(true);
-      if (method === 'online' && onConfirm) onConfirm(method);
-      
+      setIsSuccess(true)
+      if (method === "online" && onConfirm) onConfirm(method)
+
       setTimeout(() => {
-        setIsSuccess(false);
-        setTransactionId(null);
-        onClose();
-      }, 3000);
-    } catch (error: any) {
-      setApiError(error.message || 'Error en el proceso de pago');
+        setIsSuccess(false)
+        setTransactionId(null)
+        onClose()
+      }, 3000)
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : "Error en el proceso de pago"
+      setApiError(message)
     } finally {
-      setIsLoading(false);
+      setIsLoading(false)
     }
-  };
+  }
 
   const formatCurrency = (val: number) => {
-    return new Intl.NumberFormat('es-CO', {
-      style: 'currency',
-      currency: 'COP',
-      maximumFractionDigits: 0
-    }).format(val);
-  };
+    return new Intl.NumberFormat("es-CO", {
+      style: "currency",
+      currency: "COP",
+      maximumFractionDigits: 0,
+    }).format(val)
+  }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 overflow-y-auto">
-      {/* Backdrop */}
-      <div 
-        className="fixed inset-0 bg-black/60 backdrop-blur-sm transition-opacity"
-        onClick={onClose}
-      />
-
-      {/* Modal Content */}
-      <div className={`relative w-full max-w-lg glass-premium rounded-3xl shadow-2xl overflow-hidden transition-all transform ${isOpen || isSuccess ? 'scale-100 opacity-100' : 'scale-95 opacity-0'}`}>
-        
+    <Dialog
+      open={isOpen || isSuccess}
+      onOpenChange={(open) => {
+        if (!open && !isLoading) onClose()
+      }}
+    >
+      <DialogContent
+        showCloseButton={!isSuccess}
+        className="sm:max-w-lg p-0 gap-0 max-h-[90vh] flex flex-col overflow-hidden"
+      >
         {isSuccess ? (
-          <div className="p-12 flex flex-col items-center text-center animate-fade-in-up">
-            <div className="w-20 h-20 rounded-full bg-emerald-500/20 flex items-center justify-center mb-6">
-              <CheckCircle className="w-12 h-12 text-emerald-500" />
+          <div className="p-10 flex flex-col items-center text-center space-y-4">
+            <div className="w-16 h-16 rounded-none border border-[#64748B] border-l-[3px] border-l-[#5A29E4] bg-[#E8ECF4] dark:bg-[#121317] flex items-center justify-center">
+              <CheckCircle
+                className="w-9 h-9 text-[#5A29E4] dark:text-[#E2E8F0]"
+                aria-hidden="true"
+              />
             </div>
-            <h2 className="text-3xl font-bold mb-2">¡Pago Exitoso!</h2>
-            <p className="text-white/60 mb-2">Tu servicio ha sido confirmado. Hemos registrado tu método de pago.</p>
+            <DialogHeader className="text-center sm:text-center">
+              <DialogTitle className="font-display text-2xl font-bold text-[#0B0B0D] dark:text-[#E2E8F0]">
+                ¡Pago Exitoso!
+              </DialogTitle>
+              <DialogDescription className="text-sm text-[#334155] dark:text-[#CBD5E1]">
+                Tu servicio ha sido confirmado. Hemos registrado tu método de pago.
+              </DialogDescription>
+            </DialogHeader>
             {transactionId && (
-              <p className="text-emerald-400 font-mono bg-emerald-500/10 px-4 py-2 rounded-lg text-sm">
+              <p className="font-mono text-xs bg-[#E8ECF4] dark:bg-[#121317] border border-[#64748B] text-[#0B0B0D] dark:text-[#E2E8F0] px-4 py-2 rounded-none tabular-telemetry">
                 Referencia de pago: {transactionId}
               </p>
             )}
           </div>
         ) : (
           <>
-            {/* Header */}
-            <div className="p-6 border-b border-white/10 flex justify-between items-center">
-              <div>
-                <h2 className="text-xl font-bold">Confirmar y Pagar</h2>
-                <p className="text-sm text-white/50">Completa tu transacción para finalizar el servicio</p>
-              </div>
-              <button onClick={onClose} className="p-2 hover:bg-white/5 rounded-lg transition-colors">
-                <X className="w-5 h-5 text-white/50" />
-              </button>
-            </div>
+            <DialogHeader className="p-6 pr-14 border-b border-[#64748B] bg-[#E8ECF4] dark:bg-[#121317] text-left shrink-0">
+              <DialogTitle className="font-display text-xl font-bold text-[#0B0B0D] dark:text-[#E2E8F0]">
+                Confirmar y Pagar
+              </DialogTitle>
+              <DialogDescription className="text-sm text-[#334155] dark:text-[#CBD5E1]">
+                Completa tu transacción para finalizar el servicio
+              </DialogDescription>
+            </DialogHeader>
 
-            <div className="p-6 space-y-6">
+            <div className="flex-1 overflow-y-auto overscroll-contain p-6 space-y-6">
               {/* Amount Card */}
-              <div className="glass rounded-2xl p-6 flex justify-between items-center bg-white/[0.02]">
+              <div className="rounded-none p-5 bg-[#E8ECF4] dark:bg-[#121317] border border-[#64748B] border-l-[3px] border-l-[#5A29E4] dark:border-l-[3px] dark:border-l-[#5A29E4] flex justify-between items-center gap-4">
                 <div className="space-y-1">
-                  <span className="text-xs uppercase tracking-wider text-white/40 font-semibold">Total a pagar</span>
-                  <div className="text-3xl font-bold font-mono tracking-tight text-white">{formatCurrency(amount || 0)}</div>
+                  <span className="text-[10px] font-mono uppercase tracking-[0.12em] text-[#334155] dark:text-[#CBD5E1] font-bold">
+                    Total a pagar
+                  </span>
+                  <div className="text-2xl sm:text-3xl font-bold font-mono tracking-tight text-[#0B0B0D] dark:text-[#E2E8F0] tabular-telemetry">
+                    {formatCurrency(amount || 0)}
+                  </div>
                 </div>
-                <div className="p-3 brand-btn rounded-xl shadow-lg">
-                  <ShieldCheck className="w-6 h-6 text-white" />
+                <div className="p-3 rounded-none border border-[#64748B] bg-[#5A29E4] text-[#FFFFFF]">
+                  <ShieldCheck className="w-6 h-6" aria-hidden="true" />
                 </div>
               </div>
 
               {apiError && (
-                <div className="bg-red-500/10 border border-red-500/20 p-4 rounded-xl flex gap-3 animate-scale-in">
-                  <div className="text-red-500 pt-0.5">
-                    <AlertCircle className="w-5 h-5" />
-                  </div>
+                <div className="bg-[#FFFFFF] dark:bg-[#16181D] border border-[#64748B] border-l-[3px] border-l-[#D91E36] dark:border-l-[3px] dark:border-l-[#D91E36] p-4 rounded-none flex gap-3">
+                  <AlertCircle className="w-5 h-5 text-[#D91E36] shrink-0 mt-0.5" aria-hidden="true" />
                   <div className="space-y-1 flex-1">
-                    <h4 className="text-sm font-semibold text-red-500">Error en el pago</h4>
-                    <p className="text-xs text-red-400 leading-relaxed">{apiError}</p>
+                    <h3 className="text-sm font-semibold text-[#0B0B0D] dark:text-[#E2E8F0]">
+                      Error en el pago
+                    </h3>
+                    <p className="text-xs text-[#334155] dark:text-[#CBD5E1] leading-relaxed">
+                      {apiError}
+                    </p>
                   </div>
                 </div>
               )}
 
               {/* Payment Method Selector */}
-              <div className="space-y-3">
-                <label className="text-sm font-semibold text-white/60">Método de Pago</label>
-                <div className="grid grid-cols-2 gap-3">
-                  <button 
-                    onClick={() => setMethod('online')}
-                    className={`p-4 rounded-xl border flex flex-col items-center gap-2 transition-all ${method === 'online' ? 'bg-white/10 border-blue-500/50 ring-1 ring-blue-500/50' : 'bg-white/5 border-white/5 hover:bg-white/[0.08]'}`}
+              <div className="space-y-2.5">
+                <span
+                  id="payment-modal-method-label"
+                  className="block text-xs font-mono uppercase tracking-[0.08em] font-bold text-[#0B0B0D] dark:text-[#E2E8F0]"
+                >
+                  Método de Pago
+                </span>
+                <div
+                  role="group"
+                  aria-labelledby="payment-modal-method-label"
+                  className="grid grid-cols-2 gap-3"
+                >
+                  <button
+                    type="button"
+                    aria-pressed={method === "online"}
+                    onClick={() => setMethod("online")}
+                    className={`p-4 rounded-none border flex flex-col items-center gap-2 transition-colors motion-reduce:transition-none cursor-pointer focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B0B0D] dark:focus-visible:outline-[#E2E8F0] ${
+                      method === "online"
+                        ? "bg-[#16181D] text-[#FFFFFF] border-[#0B0B0D] border-l-[3px] border-l-[#5A29E4] dark:bg-[#232429] dark:text-[#E2E8F0] dark:border-[#E2E8F0] dark:border-l-[3px] dark:border-l-[#5A29E4]"
+                        : "bg-[#FFFFFF] dark:bg-[#121317] border-[#64748B] text-[#0B0B0D] dark:text-[#E2E8F0] hover:bg-[#E8ECF4] dark:hover:bg-[#232429]"
+                    }`}
                   >
-                    <div className={`p-2 rounded-lg ${method === 'online' ? 'bg-blue-500/20 text-blue-400' : 'bg-white/10 text-white/40'}`}>
-                      <Zap className="w-5 h-5" />
-                    </div>
+                    <Zap className="w-5 h-5" aria-hidden="true" />
                     <span className="text-sm font-medium">Pago en Línea</span>
                   </button>
-                  <button 
-                    onClick={() => setMethod('cash')}
-                    className={`p-4 rounded-xl border flex flex-col items-center gap-2 transition-all ${method === 'cash' ? 'bg-white/10 border-indigo-500/50 ring-1 ring-indigo-500/50' : 'bg-white/5 border-white/5 hover:bg-white/[0.08]'}`}
+                  <button
+                    type="button"
+                    aria-pressed={method === "cash"}
+                    onClick={() => setMethod("cash")}
+                    className={`p-4 rounded-none border flex flex-col items-center gap-2 transition-colors motion-reduce:transition-none cursor-pointer focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B0B0D] dark:focus-visible:outline-[#E2E8F0] ${
+                      method === "cash"
+                        ? "bg-[#16181D] text-[#FFFFFF] border-[#0B0B0D] border-l-[3px] border-l-[#5A29E4] dark:bg-[#232429] dark:text-[#E2E8F0] dark:border-[#E2E8F0] dark:border-l-[3px] dark:border-l-[#5A29E4]"
+                        : "bg-[#FFFFFF] dark:bg-[#121317] border-[#64748B] text-[#0B0B0D] dark:text-[#E2E8F0] hover:bg-[#E8ECF4] dark:hover:bg-[#232429]"
+                    }`}
                   >
-                    <div className={`p-2 rounded-lg ${method === 'cash' ? 'bg-indigo-500/20 text-indigo-400' : 'bg-white/10 text-white/40'}`}>
-                      <Banknote className="w-5 h-5" />
-                    </div>
+                    <Banknote className="w-5 h-5" aria-hidden="true" />
                     <span className="text-sm font-medium">Efectivo</span>
                   </button>
                 </div>
               </div>
 
-              {/* Conditional Content */}
-              <div className="min-h-[140px] transition-all">
-                {method === 'online' ? (
-                  <div className="space-y-4 animate-scale-in">
-                    <div className="flex gap-2 p-1 bg-white/5 rounded-lg">
-                      <button 
-                        onClick={() => setOnlineType('pse')}
-                        className={`flex-1 py-2 text-xs font-semibold rounded-md transition-all ${onlineType === 'pse' ? 'bg-white/10 text-white' : 'text-white/40 hover:text-white/60'}`}
+              {/* Conditional Payment Fields */}
+              <div className="min-h-[140px]">
+                {method === "online" ? (
+                  <div className="space-y-4">
+                    <div
+                      role="group"
+                      aria-label="Modalidad de pago en línea"
+                      className="grid grid-cols-2 gap-1.5 p-1 rounded-none bg-[#E8ECF4] dark:bg-[#121317] border border-[#64748B]"
+                    >
+                      <button
+                        type="button"
+                        aria-pressed={onlineType === "pse"}
+                        onClick={() => setOnlineType("pse")}
+                        className={`py-2 text-xs font-mono font-semibold rounded-none transition-colors motion-reduce:transition-none cursor-pointer focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B0B0D] dark:focus-visible:outline-[#E2E8F0] ${
+                          onlineType === "pse"
+                            ? "bg-[#5A29E4] text-[#FFFFFF] border border-[#0B0B0D] dark:border-[#E2E8F0]"
+                            : "border border-transparent text-[#0B0B0D] dark:text-[#E2E8F0] hover:bg-[#D8DEE9] dark:hover:bg-[#232429]"
+                        }`}
                       >
                         PSE / Transferencia
                       </button>
-                      <button 
-                        onClick={() => setOnlineType('card')}
-                        className={`flex-1 py-2 text-xs font-semibold rounded-md transition-all ${onlineType === 'card' ? 'bg-white/10 text-white' : 'text-white/40 hover:text-white/60'}`}
+                      <button
+                        type="button"
+                        aria-pressed={onlineType === "card"}
+                        onClick={() => setOnlineType("card")}
+                        className={`py-2 text-xs font-mono font-semibold rounded-none transition-colors motion-reduce:transition-none cursor-pointer focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B0B0D] dark:focus-visible:outline-[#E2E8F0] ${
+                          onlineType === "card"
+                            ? "bg-[#5A29E4] text-[#FFFFFF] border border-[#0B0B0D] dark:border-[#E2E8F0]"
+                            : "border border-transparent text-[#0B0B0D] dark:text-[#E2E8F0] hover:bg-[#D8DEE9] dark:hover:bg-[#232429]"
+                        }`}
                       >
                         Tarjeta Crédito
                       </button>
                     </div>
 
-                    {onlineType === 'pse' ? (
-                      <div className="space-y-3">
-                        <label className="text-xs text-white/40 ml-1">Selecciona tu banco</label>
+                    {onlineType === "pse" ? (
+                      <div className="space-y-2">
+                        <Label
+                          htmlFor="payment-bank-select"
+                          className="text-xs font-mono uppercase tracking-[0.06em] text-[#0B0B0D] dark:text-[#E2E8F0]"
+                        >
+                          Selecciona tu banco
+                        </Label>
                         <div className="relative">
-                          <select className="w-full bg-slate-800/80 border border-white/10 rounded-xl px-4 py-3 text-sm appearance-none focus:outline-none focus:border-blue-500/50 focus:ring-1 focus:ring-blue-500/50 transition-all">
-                            <option className="bg-slate-900">Bancolombia</option>
-                            <option className="bg-slate-900">Davivienda</option>
-                            <option className="bg-slate-900">Banco de Bogotá</option>
-                            <option className="bg-slate-900">Nequi</option>
-                            <option className="bg-slate-900">Daviplata</option>
+                          <select
+                            id="payment-bank-select"
+                            className="neu-inset-light dark:neu-inset-dark w-full h-11 rounded-none px-3 pr-9 text-sm text-[#0B0B0D] dark:text-[#E2E8F0] appearance-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#0B0B0D] dark:focus-visible:outline-[#E2E8F0]"
+                          >
+                            <option className="bg-[#FFFFFF] text-[#0B0B0D] dark:bg-[#121317] dark:text-[#E2E8F0]">
+                              Bancolombia
+                            </option>
+                            <option className="bg-[#FFFFFF] text-[#0B0B0D] dark:bg-[#121317] dark:text-[#E2E8F0]">
+                              Davivienda
+                            </option>
+                            <option className="bg-[#FFFFFF] text-[#0B0B0D] dark:bg-[#121317] dark:text-[#E2E8F0]">
+                              Banco de Bogotá
+                            </option>
+                            <option className="bg-[#FFFFFF] text-[#0B0B0D] dark:bg-[#121317] dark:text-[#E2E8F0]">
+                              Nequi
+                            </option>
+                            <option className="bg-[#FFFFFF] text-[#0B0B0D] dark:bg-[#121317] dark:text-[#E2E8F0]">
+                              Daviplata
+                            </option>
                           </select>
-                          <div className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none">
-                            <ChevronDown className="w-4 h-4 text-white/40" />
+                          <div className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none">
+                            <ChevronDown
+                              className="w-4 h-4 text-[#0B0B0D] dark:text-[#E2E8F0]"
+                              aria-hidden="true"
+                            />
                           </div>
                         </div>
                       </div>
                     ) : (
                       <div className="grid grid-cols-2 gap-3">
                         <div className="col-span-2">
-                          <input 
-                            type="text" 
-                            placeholder="Número de tarjeta" 
-                            className="w-full bg-slate-800/80 border border-white/10 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-blue-500/50" 
+                          <Label htmlFor="payment-card-number" className="sr-only">
+                            Número de tarjeta
+                          </Label>
+                          <Input
+                            id="payment-card-number"
+                            type="text"
+                            placeholder="Número de tarjeta"
+                            className="rounded-none"
                           />
                         </div>
-                        <input 
-                          type="text" 
-                          placeholder="MM/YY" 
-                          className="bg-slate-800/80 border border-white/10 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-blue-500/50" 
-                        />
-                        <input 
-                          type="text" 
-                          placeholder="CVV" 
-                          className="bg-slate-800/80 border border-white/10 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-blue-500/50" 
-                        />
+                        <div>
+                          <Label htmlFor="payment-card-expiry" className="sr-only">
+                            Fecha de vencimiento
+                          </Label>
+                          <Input
+                            id="payment-card-expiry"
+                            type="text"
+                            placeholder="MM/YY"
+                            className="rounded-none tabular-telemetry"
+                          />
+                        </div>
+                        <div>
+                          <Label htmlFor="payment-card-cvv" className="sr-only">
+                            Código CVV
+                          </Label>
+                          <Input
+                            id="payment-card-cvv"
+                            type="text"
+                            placeholder="CVV"
+                            className="rounded-none tabular-telemetry"
+                          />
+                        </div>
                       </div>
                     )}
                   </div>
                 ) : (
-                  <div className="bg-amber-500/10 border border-amber-500/20 p-4 rounded-xl flex gap-3 animate-scale-in">
-                    <div className="text-amber-500 pt-0.5">
-                      <AlertCircle className="w-5 h-5" />
-                    </div>
+                  <div className="bg-[#E8ECF4] dark:bg-[#121317] border border-[#64748B] border-l-[3px] border-l-[#E9A100] dark:border-l-[3px] dark:border-l-[#E9A100] p-4 rounded-none flex gap-3">
+                    <AlertCircle
+                      className="w-5 h-5 text-[#0B0B0D] dark:text-[#E9A100] shrink-0 mt-0.5"
+                      aria-hidden="true"
+                    />
                     <div className="space-y-1">
-                      <h4 className="text-sm font-semibold text-amber-500">Pago Directo al Técnico</h4>
-                      <p className="text-xs text-amber-500/70 leading-relaxed">
+                      <h3 className="text-sm font-semibold text-[#0B0B0D] dark:text-[#E2E8F0]">
+                        Pago Directo al Técnico
+                      </h3>
+                      <p className="text-xs text-[#334155] dark:text-[#CBD5E1] leading-relaxed">
                         Debes entregar el valor total en efectivo al técnico una vez finalizado y confirmado el servicio en tu ubicación.
                       </p>
                     </div>
@@ -249,34 +355,38 @@ export default function PaymentModal({ isOpen, onClose, amount, onConfirm, servi
             </div>
 
             {/* Footer */}
-            <div className="p-6 pt-0">
-              <button 
-                className="w-full px-6 py-3 rounded-xl font-semibold transition-all flex items-center justify-center gap-2 brand-btn text-white shadow-lg disabled:opacity-50 disabled:cursor-not-allowed" 
+            <div className="p-6 pt-0 space-y-4 shrink-0">
+              <Button
+                className="w-full"
+                size="lg"
                 disabled={isLoading}
                 onClick={handleConfirm}
               >
                 {isLoading ? (
-                  <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                ) : method === 'online' ? (
                   <>
-                    <CreditCard className="w-5 h-5" />
+                    <Loader2 className="w-4 h-4 motion-safe:animate-spin" aria-hidden="true" />
+                    <span>Procesando pago...</span>
+                  </>
+                ) : method === "online" ? (
+                  <>
+                    <CreditCard className="w-4 h-4" aria-hidden="true" />
                     <span>Pagar ahora</span>
                   </>
                 ) : (
                   <>
-                    <Check className="w-5 h-5" />
+                    <Check className="w-4 h-4" aria-hidden="true" />
                     <span>Confirmar Pago en Efectivo</span>
                   </>
                 )}
-              </button>
-              <p className="mt-4 text-[10px] text-center text-white/30 flex items-center justify-center gap-1">
-                <Lock className="w-3 h-3" />
-                Pago seguro procesado por Tec360 Gateway
+              </Button>
+              <p className="text-[11px] font-mono text-center text-[#334155] dark:text-[#CBD5E1] flex items-center justify-center gap-1.5">
+                <Lock className="w-3 h-3" aria-hidden="true" />
+                <span>Pago seguro procesado por ORVA Gateway</span>
               </p>
             </div>
           </>
         )}
-      </div>
-    </div>
-  );
+      </DialogContent>
+    </Dialog>
+  )
 }

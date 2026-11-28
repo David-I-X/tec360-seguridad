@@ -1,7 +1,6 @@
 """
 Tests unitarios para normalización y soporte de números de México (+52) y Colombia (+57)
 """
-import pytest
 from app.api.auth import normalize_phone
 
 

@@ -157,16 +157,16 @@ def test_storage_service_path_and_uploads():
 
 
 def test_nginx_conf_preferential_prefixes():
-    import os
+    from pathlib import Path
 
-    nginx_path = os.path.join(os.getcwd(), "nginx", "nginx.conf")
-    assert os.path.exists(nginx_path)
+    nginx_path = Path(__file__).resolve().parents[2] / "nginx" / "nginx.conf"
+    assert nginx_path.exists()
 
-    with open(nginx_path, "r", encoding="utf-8") as f:
-        content = f.read()
+    content = nginx_path.read_text(encoding="utf-8")
 
-    # Verificar que las rutas críticas usan ^~ para no ser interceptadas por el regex de imágenes
+    # Verificar que uploads/_next usen ^~ y que /api/ mantenga regla segura sin ^~ para permitir regex whitelist caché
     assert "location ^~ /uploads/" in content, "Falta ^~ en /uploads/ para evitar que regex lo secuestre"
     assert "location ^~ /_next/static/" in content, "Falta ^~ en /_next/static/"
-    assert "location ^~ /api/" in content, "Falta ^~ en /api/"
+    assert "location /api/ {" in content, "Falta bloque location /api/ {"
+    assert "location ~ ^/api/(organizations/public-list|courses)$" in content
     assert "root /opt/tec360-seguridad;" in content, "Debe usar root en vez de alias con try_files"

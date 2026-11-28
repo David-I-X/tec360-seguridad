@@ -1,9 +1,18 @@
 import React from 'react';
-import {
-  View, Text, StyleSheet, ScrollView, TouchableOpacity,
-} from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import {
+  DOCK_CLEARANCE,
+  MONO_FONT,
+  NEU,
+  RADIUS,
+  SPACING,
+  TABULAR_NUMS,
+} from '@/constants/theme';
+import { useAppTheme } from '@/lib/theme-context';
+import { NeuFlatReadout, NeuIcon } from '@/components/neu';
 
 const PRIVACY_SECTIONS = [
   {
@@ -11,9 +20,9 @@ const PRIVACY_SECTIONS = [
     icon: 'document-text-outline' as const,
     items: [
       'Nombre completo y número de teléfono al registrarte',
-      'Dirección del servicio para enviar al técnico',
-      'Ubicación GPS solo durante servicios activos',
-      'Fotos de vehículos para identificación del servicio',
+      'Dirección del servicio para asignar al técnico certificado',
+      'Ubicación GPS únicamente durante servicios activos o rastreo autorizado',
+      'Fotos del vehículo para auditoría e identificación de la orden',
     ],
   },
   {
@@ -21,19 +30,19 @@ const PRIVACY_SECTIONS = [
     icon: 'shield-checkmark-outline' as const,
     items: [
       'Conectarte con técnicos certificados cercanos',
-      'Seguimiento en vivo de servicios activos',
-      'Mejorar la experiencia del usuario',
-      'Comunicaciones sobre tus servicios',
+      'Seguimiento en vivo de servicios y comandos GPS',
+      'Soporte operativo sobre órdenes activas y garantías',
+      'Notificaciones de estado y seguridad de tu cuenta',
     ],
   },
   {
     title: 'Protección de datos',
     icon: 'lock-closed-outline' as const,
     items: [
-      'Toda la comunicación es cifrada (HTTPS/TLS)',
-      'Sesiones almacenadas de forma segura en tu dispositivo',
-      'No compartimos datos con terceros',
-      'Los datos de ubicación se eliminan al completar el servicio',
+      'Toda la comunicación viaja cifrada por HTTPS/TLS',
+      'Sesiones almacenadas de forma protegida en tu dispositivo',
+      'No comercializamos tus datos personales con terceros',
+      'Los registros temporales de despacho se cierran al completar el servicio',
     ],
   },
   {
@@ -43,68 +52,188 @@ const PRIVACY_SECTIONS = [
       'Puedes solicitar la eliminación de tu cuenta',
       'Puedes actualizar tus datos desde "Editar Perfil"',
       'Puedes revocar permisos de ubicación en cualquier momento',
-      'Puedes contactarnos para consultas de privacidad',
+      'Puedes contactarnos para consultas de privacidad y habeas data',
     ],
   },
 ];
 
 export default function PrivacyScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const { palette, isDark } = useAppTheme();
+  const accentFg = isDark ? palette.text : palette.primary;
+  const raisedSmSurface = isDark ? NEU.raisedSm : NEU.raisedLight;
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={{ paddingBottom: 120 }}>
-      <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
-          <Ionicons name="arrow-back" size={22} color="#f0f0f5" />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>Privacidad</Text>
-        <View style={{ width: 40 }} />
+    <ScrollView
+      style={[styles.container, { backgroundColor: palette.bg }]}
+      contentContainerStyle={{ paddingBottom: DOCK_CLEARANCE }}
+    >
+      <View
+        style={[
+          styles.header,
+          { paddingTop: insets.top + SPACING.sm, borderBottomColor: palette.borderNeutral },
+        ]}
+      >
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Volver"
+          onPress={() => router.back()}
+          style={[raisedSmSurface, styles.backBtn, { borderColor: palette.borderNeutral }]}
+        >
+          <Ionicons name="arrow-back" size={20} color={palette.text} />
+        </Pressable>
+        <Text style={[styles.headerTitle, { color: palette.text }]}>Privacidad</Text>
+        <View style={styles.headerSpacer} />
       </View>
 
       {/* Hero */}
       <View style={styles.hero}>
-        <Ionicons name="shield-checkmark" size={48} color="#8b5cf6" />
-        <Text style={styles.heroTitle}>Tu privacidad importa</Text>
-        <Text style={styles.heroSub}>En Tec360 protegemos tu información personal</Text>
+        <NeuIcon name="shield-checkmark-outline" size={56} inset color={accentFg} />
+        <Text style={[styles.heroTitle, { color: palette.text }]}>Tu privacidad importa</Text>
+        <Text style={[styles.heroSub, { color: palette.textSecondary }]}>
+          En ORVA protegemos tu información personal y la telemetría de tus vehículos
+        </Text>
       </View>
 
       {/* Sections */}
       {PRIVACY_SECTIONS.map((section, i) => (
-        <View key={i} style={styles.sectionCard}>
+        <NeuFlatReadout key={section.title} style={styles.sectionCard}>
           <View style={styles.sectionHeader}>
-            <View style={styles.sectionIconBox}>
-              <Ionicons name={section.icon} size={18} color="#8b5cf6" />
+            <View
+              style={[
+                styles.sectionIconBox,
+                { backgroundColor: palette.bg, borderColor: palette.borderNeutral },
+              ]}
+            >
+              <Ionicons name={section.icon} size={18} color={accentFg} />
             </View>
-            <Text style={styles.sectionTitle}>{section.title}</Text>
+            <View style={styles.sectionTitleWrap}>
+              <Text style={[styles.sectionIndex, { color: palette.textSecondary }]}>
+                {String(i + 1).padStart(2, '0')}
+              </Text>
+              <Text style={[styles.sectionTitle, { color: palette.text }]}>{section.title}</Text>
+            </View>
           </View>
-          {section.items.map((item, j) => (
-            <View key={j} style={styles.bulletRow}>
-              <View style={styles.bullet} />
-              <Text style={styles.bulletText}>{item}</Text>
+          {section.items.map((item) => (
+            <View key={item} style={styles.bulletRow}>
+              <View style={[styles.bullet, { backgroundColor: accentFg }]} />
+              <Text style={[styles.bulletText, { color: palette.textSecondary }]}>{item}</Text>
             </View>
           ))}
-        </View>
+        </NeuFlatReadout>
       ))}
 
-      <Text style={styles.footer}>Última actualización: Marzo 2026</Text>
+      <Text style={[styles.footer, { color: palette.textSecondary }]}>
+        Última actualización: Noviembre 2026
+      </Text>
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#050810' },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 60, paddingHorizontal: 20, paddingBottom: 16 },
-  backBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(10,14,28,0.8)', justifyContent: 'center', alignItems: 'center' },
-  headerTitle: { color: '#f0f0f5', fontSize: 18, fontWeight: '700' },
-  hero: { alignItems: 'center', paddingVertical: 30, marginHorizontal: 20, marginBottom: 24 },
-  heroTitle: { color: '#f0f0f5', fontSize: 22, fontWeight: '800', marginTop: 16 },
-  heroSub: { color: '#8b8fa3', fontSize: 13, textAlign: 'center', marginTop: 6 },
-  sectionCard: { marginHorizontal: 20, marginBottom: 16, backgroundColor: 'rgba(10,14,28,0.85)', borderRadius: 18, padding: 18, borderWidth: 1, borderColor: 'rgba(80,60,160,0.15)' },
-  sectionHeader: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 14 },
-  sectionIconBox: { width: 34, height: 34, borderRadius: 12, backgroundColor: 'rgba(139,92,246,0.1)', justifyContent: 'center', alignItems: 'center' },
-  sectionTitle: { color: '#f0f0f5', fontSize: 15, fontWeight: '700', flex: 1 },
-  bulletRow: { flexDirection: 'row', gap: 10, marginBottom: 8, paddingLeft: 4 },
-  bullet: { width: 5, height: 5, borderRadius: 3, backgroundColor: '#8b5cf6', marginTop: 7 },
-  bulletText: { color: '#8b8fa3', fontSize: 13, lineHeight: 20, flex: 1 },
-  footer: { textAlign: 'center', color: '#334155', fontSize: 12, marginTop: 16, marginBottom: 32 },
+  container: {
+    flex: 1,
+  },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 20,
+    paddingBottom: 14,
+    borderBottomWidth: 1,
+  },
+  backBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: RADIUS.control,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  headerTitle: {
+    fontSize: 17,
+    fontWeight: '700',
+  },
+  headerSpacer: {
+    width: 44,
+  },
+  hero: {
+    alignItems: 'center',
+    paddingVertical: 26,
+    marginHorizontal: 20,
+    marginBottom: 8,
+  },
+  heroTitle: {
+    fontSize: 21,
+    fontWeight: '800',
+    marginTop: 14,
+    textAlign: 'center',
+  },
+  heroSub: {
+    fontSize: 13,
+    lineHeight: 19,
+    textAlign: 'center',
+    marginTop: 6,
+  },
+  sectionCard: {
+    marginHorizontal: 20,
+    marginBottom: 14,
+    padding: 18,
+  },
+  sectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    marginBottom: 14,
+  },
+  sectionIconBox: {
+    width: 36,
+    height: 36,
+    borderRadius: RADIUS.control,
+    borderWidth: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  sectionTitleWrap: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  sectionIndex: {
+    fontFamily: MONO_FONT,
+    ...TABULAR_NUMS,
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  sectionTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+    flex: 1,
+  },
+  bulletRow: {
+    flexDirection: 'row',
+    gap: 10,
+    marginBottom: 8,
+    paddingLeft: 4,
+  },
+  bullet: {
+    width: 5,
+    height: 5,
+    borderRadius: 2.5,
+    marginTop: 7,
+  },
+  bulletText: {
+    fontSize: 13,
+    lineHeight: 20,
+    flex: 1,
+  },
+  footer: {
+    fontFamily: MONO_FONT,
+    ...TABULAR_NUMS,
+    textAlign: 'center',
+    fontSize: 11,
+    marginTop: 12,
+    marginBottom: 24,
+  },
 });

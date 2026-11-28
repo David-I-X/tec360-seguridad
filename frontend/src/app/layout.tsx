@@ -13,6 +13,7 @@ import "./globals.css"
 
 const archivoFont = Archivo({
   subsets: ["latin"],
+  axes: ["wdth"],
   variable: "--font-archivo",
   display: "swap",
 })
@@ -32,7 +33,10 @@ const geistMono = Geist_Mono({
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: "#050810",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#D8DEE9" },
+    { media: "(prefers-color-scheme: dark)", color: "#0B0B0D" },
+  ],
 }
 
 export const metadata: Metadata = {
@@ -41,38 +45,39 @@ export const metadata: Metadata = {
     canonical: "https://tec-360.tech",
   },
   title: {
-    default: "Tec360 Seguridad - Instalación GPS, Equipo de Reacción y Mecánica Básica",
-    template: "%s | Tec360 Seguridad",
+    default: "ORVA — Control & Asistencia Vehicular | ORVA Live, Campo & 24/7",
+    template: "%s | ORVA",
   },
   description:
-    "Servicio profesional de instalación de GPS vehicular, cámaras de seguridad, alarmas, equipo de reacción 24/7 y mecánica básica a domicilio en Colombia con técnicos certificados.",
+    "ORVA (antes Tec360 Seguridad): telemetría Traccar 10s, instalación OEM oculta de GPS 4G, corte seguro a 0 km/h, reacción policial 24/7 y mecánica preventiva a domicilio con técnicos certificados.",
   keywords: [
+    "ORVA",
+    "ORVA Live",
+    "ORVA Campo",
+    "ORVA 24/7",
     "instalación de GPS",
     "GPS vehicular",
-    "instalador de cámaras de seguridad",
-    "técnicos en seguridad electrónica",
     "técnicos certificados",
     "mecánica básica a domicilio",
     "equipo de reacción vehicular",
     "rastreo satelital",
     "Medellín",
     "Colombia",
-    "servicios a domicilio",
   ],
-  authors: [{ name: "Tec360 Seguridad" }],
-  creator: "Tec360",
-  publisher: "Tec360 Seguridad",
+  authors: [{ name: "ORVA · Control & Asistencia Vehicular" }],
+  creator: "ORVA",
+  publisher: "ORVA",
   formatDetection: {
     email: false,
     address: false,
     telephone: true,
   },
   openGraph: {
-    title: "Tec360 Seguridad - Instalación GPS, Equipo de Reacción y Mecánica Básica",
+    title: "ORVA — Control & Asistencia Vehicular",
     description:
-      "Instalación de sistemas GPS y cámaras, equipo de reacción 24/7 y mecánica básica a domicilio con técnicos certificados en Medellín y toda Colombia.",
+      "Telemetría Traccar 10s, instalación OEM de GPS y cámaras, corte seguro 24/7 y mecánica preventiva en sitio con técnicos certificados en Colombia.",
     url: "https://tec-360.tech",
-    siteName: "Tec360 Seguridad",
+    siteName: "ORVA",
     locale: "es_CO",
     type: "website",
     images: [
@@ -80,15 +85,15 @@ export const metadata: Metadata = {
         url: "/icons/og-image.png",
         width: 1200,
         height: 630,
-        alt: "Tec360 Seguridad - Plataforma Telemática y Técnicos Certificados",
+        alt: "ORVA — Control & Asistencia Vehicular con Técnicos Certificados",
       },
     ],
   },
   twitter: {
     card: "summary_large_image",
-    title: "Tec360 Seguridad - Técnicos Certificados a Domicilio",
+    title: "ORVA — Control & Asistencia Vehicular",
     description:
-      "Instalación telemática, equipo de reacción 24/7 y mecánica básica vehicular por técnicos certificados.",
+      "ORVA Live GPS 4G, corte seguro 24/7 y asistencia mecánica en sitio con técnicos certificados.",
     creator: "@tec360",
     images: ["/icons/og-image.png"],
   },
@@ -105,7 +110,7 @@ export const metadata: Metadata = {
   },
   manifest: "/manifest.json",
   appleWebApp: {
-    title: "Tec360",
+    title: "ORVA",
     statusBarStyle: "black-translucent",
     capable: true,
   },
@@ -122,7 +127,8 @@ export const metadata: Metadata = {
 const jsonLd = {
   "@context": "https://schema.org",
   "@type": "SecurityService",
-  name: "Tec360 Seguridad",
+  name: "ORVA",
+  alternateName: "Tec360 Seguridad",
   image: "https://tec-360.tech/icons/og-image.png",
   logo: "https://tec-360.tech/icons/icon-512x512.png",
   url: "https://tec-360.tech",
@@ -137,8 +143,8 @@ const jsonLd = {
   },
   geo: {
     "@type": "GeoCoordinates",
-    latitude: 6.2442,
-    longitude: -75.5812,
+    latitude: 6.2088,
+    longitude: -75.5671,
   },
   openingHoursSpecification: [
     {
@@ -171,6 +177,7 @@ export default function RootLayout({
       className={`${archivoFont.variable} ${geistSans.variable} ${geistMono.variable}`}
     >
       <head>
+        <meta name="color-scheme" content="light dark" />
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}

@@ -18,8 +18,8 @@ import {
   Award,
   ArrowRight,
   Info,
-  Sparkles,
   Lock,
+  X,
 } from "lucide-react"
 
 interface BasicCoursesModalProps {
@@ -37,7 +37,7 @@ export function BasicCoursesModal({
   onDismissForever,
   mode = "intro",
   pendingCourseSlug = "fundamentos-instalacion-seguridad",
-  pendingCourseTitle = "Fundamentos de Instalación y Seguridad Tec360",
+  pendingCourseTitle = "Fundamentos de Instalación y Seguridad ORVA",
 }: BasicCoursesModalProps) {
   const router = useRouter()
   const isGate = mode === "gate"
@@ -59,136 +59,145 @@ export function BasicCoursesModal({
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && handleDismiss()}>
-      <DialogContent className="max-w-lg bg-card/95 backdrop-blur-xl border-border/80 shadow-2xl p-6 md:p-8">
-        <DialogHeader className="text-center sm:text-center items-center pb-2">
-          {/* Badge */}
-          <div
-            className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold mb-3 ${
-              isGate
-                ? "bg-amber-500/15 border border-amber-500/30 text-amber-400"
-                : "bg-violet-500/10 border border-violet-500/20 text-violet-400"
-            }`}
-          >
-            {isGate ? (
-              <>
-                <Lock className="h-3.5 w-3.5" />
-                <span>CURSO REQUERIDO PARA ACEPTAR O COTIZAR</span>
-              </>
-            ) : (
-              <>
-                <GraduationCap className="h-3.5 w-3.5" />
-                <span>ESCUELA TEC360 · INDUCCIÓN OFICIAL</span>
-              </>
-            )}
+      <DialogContent
+        showCloseButton={false}
+        className="sm:max-w-lg max-h-[90vh] flex flex-col p-0 gap-0 overflow-hidden"
+      >
+        <DialogHeader className="shrink-0 p-5 border-b border-[#64748B] bg-[#E8ECF4] dark:bg-[#121317] flex-row items-start justify-between gap-3 space-y-0 text-left">
+          <div className="space-y-2.5 min-w-0">
+            <Badge variant={isGate ? "amber" : "default"}>
+              {isGate ? (
+                <>
+                  <Lock className="h-3 w-3" aria-hidden="true" />
+                  <span>CURSO REQUERIDO PARA OPERAR</span>
+                </>
+              ) : (
+                <>
+                  <GraduationCap className="h-3 w-3" aria-hidden="true" />
+                  <span>ESCUELA ORVA · INDUCCIÓN OFICIAL</span>
+                </>
+              )}
+            </Badge>
+
+            <div className="flex items-start gap-3">
+              <div
+                className={`w-10 h-10 rounded-none border border-[#64748B] border-l-[3px] bg-[#FFFFFF] dark:bg-[#16181D] text-[#0B0B0D] dark:text-[#E2E8F0] flex items-center justify-center shrink-0 ${
+                  isGate
+                    ? "border-l-[#E9A100] dark:border-l-[#E9A100]"
+                    : "border-l-[#5A29E4] dark:border-l-[#5A29E4]"
+                }`}
+              >
+                <GraduationCap className="h-5 w-5" aria-hidden="true" />
+              </div>
+              <div className="min-w-0">
+                <DialogTitle className="font-display text-lg sm:text-xl font-bold text-[#0B0B0D] dark:text-[#E2E8F0]">
+                  {isGate
+                    ? "Debes completar el curso primero"
+                    : "Bienvenido al Equipo Técnico ORVA"}
+                </DialogTitle>
+                <DialogDescription className="text-xs sm:text-sm text-[#334155] dark:text-[#CBD5E1] mt-1">
+                  {isGate
+                    ? "Para aceptar o cotizar un trabajo disponible, completa el curso obligatorio de certificación en Escuela ORVA."
+                    : "Realiza el curso oficial de inducción o explora los trabajos disponibles antes de comenzar."}
+                </DialogDescription>
+              </div>
+            </div>
           </div>
 
-          <div
-            className={`mx-auto flex h-14 w-14 items-center justify-center rounded-2xl shadow-lg mb-3 text-white ${
-              isGate
-                ? "bg-gradient-to-tr from-amber-500 to-orange-600 shadow-amber-500/25"
-                : "bg-gradient-to-tr from-violet-600 to-cyan-500 shadow-violet-600/25"
-            }`}
+          <button
+            type="button"
+            onClick={handleDismiss}
+            aria-label="Cerrar modal de inducción"
+            className="h-8 w-8 rounded-none border border-[#64748B] bg-[#FFFFFF] dark:bg-[#16181D] text-[#0B0B0D] dark:text-[#E2E8F0] hover:bg-[#C8D0DF] dark:hover:bg-[#232429] inline-flex items-center justify-center shrink-0 cursor-pointer transition-colors motion-reduce:transition-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B0B0D] dark:focus-visible:outline-[#E2E8F0]"
           >
-            {isGate ? <GraduationCap className="h-7 w-7" /> : <Sparkles className="h-7 w-7" />}
-          </div>
-
-          <DialogTitle className="text-xl md:text-2xl font-black text-foreground">
-            {isGate
-              ? "¡Debes realizar el curso primero!"
-              : "¡Bienvenido al Equipo Técnico!"}
-          </DialogTitle>
-          <DialogDescription className="text-sm text-muted-foreground max-w-sm mx-auto mt-1">
-            {isGate
-              ? "Para poder aceptar o cotizar un trabajo disponible, primero debes completar el curso obligatorio de certificación en Escuela Tec360."
-              : "Para iniciar con pie derecho, realiza el curso oficial de inducción. Puedes omitirlo por ahora para explorar los trabajos disponibles."}
-          </DialogDescription>
+            <X className="h-4 w-4" aria-hidden="true" />
+          </button>
         </DialogHeader>
 
-        {/* Featured Course Card */}
-        <div className="my-2 rounded-xl border border-border/60 bg-muted/40 p-4 space-y-3">
-          <div className="flex items-center justify-between gap-2">
-            <Badge
-              variant="outline"
-              className="bg-blue-500/10 text-blue-400 border-blue-500/20 text-[10px] font-bold"
-            >
-              CURSO OBLIGATORIO PARA OPERAR
-            </Badge>
-            <span className="text-xs font-bold text-amber-400 flex items-center gap-1">
-              <Award className="h-3.5 w-3.5" /> +25 pts rango
-            </span>
+        <div className="flex-1 overflow-y-auto overscroll-contain p-5 space-y-4">
+          {/* Featured Course Card */}
+          <div className="rounded-none border border-[#64748B] border-l-[3px] border-l-[#5A29E4] dark:border-l-[3px] dark:border-l-[#5A29E4] bg-[#FFFFFF] dark:bg-[#16181D] p-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <Badge variant="secondary">CURSO OBLIGATORIO PARA OPERAR</Badge>
+              <Badge variant="amber" className="tabular-telemetry">
+                <Award className="h-3 w-3" aria-hidden="true" />
+                <span>+25 pts rango</span>
+              </Badge>
+            </div>
+
+            <div>
+              <h3 className="font-display text-sm md:text-base font-bold text-[#0B0B0D] dark:text-[#E2E8F0]">
+                {pendingCourseTitle}
+              </h3>
+              <p className="text-xs text-[#334155] dark:text-[#CBD5E1] mt-1 leading-relaxed">
+                Protocolos técnicos, manipulación segura de ramales automotrices, herramientas clave y evidencias de garantía.
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-4 pt-2 border-t border-[#64748B] text-xs font-mono text-[#334155] dark:text-[#CBD5E1]">
+              <div className="flex items-center gap-1.5 tabular-telemetry">
+                <Clock className="h-3.5 w-3.5 text-[#0B0B0D] dark:text-[#E2E8F0]" aria-hidden="true" />
+                <span>~2 horas (a tu ritmo)</span>
+              </div>
+              <div className="flex items-center gap-1.5 font-semibold text-[#0B0B0D] dark:text-[#E2E8F0]">
+                <ShieldCheck className="h-3.5 w-3.5 text-[#5A29E4] dark:text-[#E2E8F0]" aria-hidden="true" />
+                <span>Certificado Técnico ORVA</span>
+              </div>
+            </div>
           </div>
 
-          <div>
-            <h4 className="text-sm md:text-base font-bold text-foreground">
-              {pendingCourseTitle}
-            </h4>
-            <p className="text-xs text-muted-foreground mt-1">
-              Protocolos de oro, manipulación de ramales automotrices, herramientas clave y evidencias de garantía.
+          {/* Info Note */}
+          <div
+            className={`flex items-start gap-2.5 rounded-none border border-[#64748B] border-l-[3px] p-3 text-xs text-[#334155] dark:text-[#CBD5E1] bg-[#E8ECF4] dark:bg-[#121317] ${
+              isGate
+                ? "border-l-[#E9A100] dark:border-l-[#E9A100]"
+                : "border-l-[#5A29E4] dark:border-l-[#5A29E4]"
+            }`}
+          >
+            <Info
+              className="h-4 w-4 shrink-0 mt-0.5 text-[#0B0B0D] dark:text-[#E2E8F0]"
+              aria-hidden="true"
+            />
+            <p className="leading-relaxed">
+              {isGate ? (
+                <>
+                  <strong className="text-[#0B0B0D] dark:text-[#E2E8F0]">
+                    ¿Por qué aparece este aviso?
+                  </strong>{" "}
+                  Puedes consultar los trabajos disponibles en tu radar, pero por seguridad debes completar el curso antes de tomar o cotizar un servicio.
+                </>
+              ) : (
+                <>
+                  <strong className="text-[#0B0B0D] dark:text-[#E2E8F0]">
+                    Explora libremente el radar:
+                  </strong>{" "}
+                  Pulsa «Omitir por ahora» para revisar los trabajos disponibles; cuando vayas a aceptar o cotizar uno, te recordaremos completar el curso.
+                </>
+              )}
             </p>
           </div>
-
-          <div className="flex flex-wrap items-center gap-4 pt-2 border-t border-border/40 text-xs text-muted-foreground">
-            <div className="flex items-center gap-1">
-              <Clock className="h-3.5 w-3.5" />
-              <span>~2 horas (a tu ritmo)</span>
-            </div>
-            <div className="flex items-center gap-1 text-emerald-400 font-medium">
-              <ShieldCheck className="h-3.5 w-3.5" />
-              <span>Certificado Técnico Tec360</span>
-            </div>
-          </div>
         </div>
 
-        {/* Info note */}
-        <div
-          className={`flex items-start gap-2.5 rounded-lg p-3 text-xs text-muted-foreground ${
-            isGate
-              ? "bg-amber-500/10 border border-amber-500/25"
-              : "bg-blue-500/5 border border-blue-500/15"
-          }`}
-        >
-          <Info
-            className={`h-4 w-4 shrink-0 mt-0.5 ${
-              isGate ? "text-amber-400" : "text-blue-400"
-            }`}
-          />
-          <p>
-            {isGate ? (
-              <>
-                <strong className="text-foreground">¿Por qué aparece este aviso?</strong> Puedes ver todos los trabajos disponibles en tu radar, pero por seguridad de los clientes debes completar el curso antes de tomar o cotizar un servicio.
-              </>
-            ) : (
-              <>
-                <strong className="text-foreground">Explora libremente el radar:</strong> Puedes pulsar en <strong className="text-foreground">«Omitir por ahora»</strong> para ver los trabajos disponibles; cuando quieras aceptar o cotizar uno, te recordaremos completar el curso.
-              </>
-            )}
-          </p>
-        </div>
-
-        {/* Actions */}
-        <div className="mt-4 flex flex-col gap-2.5">
-          <Button
-            onClick={handleStartBasicCourse}
-            className="w-full gradient-brand text-white font-bold h-11 shadow-lg shadow-blue-500/25 hover:opacity-95"
-          >
-            {isGate ? "Ir a Realizar el Curso Ahora" : "Comenzar Curso de Inducción"}
-            <ArrowRight className="h-4 w-4 ml-2" />
+        {/* Footer Actions */}
+        <div className="shrink-0 p-5 border-t border-[#64748B] bg-[#E8ECF4] dark:bg-[#121317] flex flex-col gap-2.5">
+          <Button onClick={handleStartBasicCourse} className="w-full" size="lg">
+            <span>
+              {isGate ? "Ir a Realizar el Curso Ahora" : "Comenzar Curso de Inducción"}
+            </span>
+            <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </Button>
 
-          <Button
-            variant="outline"
-            onClick={handleDismiss}
-            className="w-full h-11 font-bold text-sm border-border/80 bg-muted/30 hover:bg-muted/60 text-foreground"
-          >
+          <Button variant="outline" onClick={handleDismiss} className="w-full">
             Omitir por ahora
           </Button>
 
           <Button
             variant="ghost"
+            size="sm"
             onClick={handleBrowseCatalog}
-            className="w-full text-xs text-blue-400 hover:text-blue-300"
+            className="w-full text-xs"
           >
-            Ver catálogo completo de Escuela Tec360
+            Ver catálogo completo de Escuela ORVA
           </Button>
         </div>
       </DialogContent>

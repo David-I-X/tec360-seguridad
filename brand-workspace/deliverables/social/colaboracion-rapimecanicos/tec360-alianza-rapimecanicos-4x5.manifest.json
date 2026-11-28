@@ -1,0 +1,59 @@
+{
+  "format": "4:5",
+  "serviceLine": "mecanica",
+  "archetype": "Route Map Minimalista",
+  "caption": "Rapimecánicos y Tec360 Seguridad unen mecánica en sitio y respaldo técnico. Técnicos certificados, diagnóstico real y asistencia en tu ubicación sin depender de un taller tradicional. Escríbenos por DM.",
+  "nodes": [
+    {
+      "id": "photo-bg",
+      "role": "photo",
+      "type": "image",
+      "text": "",
+      "x": 0,
+      "y": 0,
+      "width": 1080,
+      "height": 1350
+    },
+    {
+      "id": "u-frame",
+      "role": "geometry",
+      "type": "vector",
+      "text": "",
+      "x": 52,
+      "y": 54,
+      "width": 976,
+      "height": 1018
+    },
+    {
+      "id": "telemetry-tag",
+      "role": "telemetry",
+      "type": "text",
+      "text": "ALIANZA",
+      "x": 820,
+      "y": 80,
+      "width": 176,
+      "height": 32
+    },
+    {
+      "id": "headline-main",
+      "role": "headline",
+      "type": "text",
+      "text": "Junto a Rapimecánicos.",
+      "x": 84,
+      "y": 745,
+      "width": 860,
+      "height": 215
+    },
+    {
+      "id": "logo-watermark",
+      "role": "brand-watermark",
+      "type": "image",
+      "assetPath": "brand-workspace/assets-in/logo/tec360-logo-oficial.png",
+      "text": "Tec360 Seguridad",
+      "x": 84,
+      "y": 1004,
+      "width": 256,
+      "height": 42
+    }
+  ]
+}

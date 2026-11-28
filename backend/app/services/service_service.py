@@ -4,12 +4,14 @@ Lógica de negocio separada de los endpoints
 Refactorizado para usar SQLModel + GeoAlchemy2
 """
 from typing import List, Optional, Dict, Any
+from uuid import UUID
 from fastapi import HTTPException, status
 from sqlmodel import Session, select, func
 from app.models.service import Service, ServiceStatus
 from app.models.user import User
 from app.models.technician import Technician
 from app.models.payment import Payment
+from app.models.organization import OrganizationMember, OrgMemberStatus
 from app.schemas.service import (
     ServiceCreate,
     ServiceUpdate,
@@ -78,6 +80,12 @@ class ServiceService:
             if (not effective_description or not effective_description.strip()) and client_notes and client_notes.strip():
                 effective_description = client_notes.strip()
 
+            from app.services.service_expiration_service import normalize_scheduled_date_for_storage
+
+            effective_scheduled_date = normalize_scheduled_date_for_storage(
+                service_data.scheduled_date, merged_metadata
+            )
+
             # Crear instancia de Servicio
             db_service = Service(
                 client_id=client_id,
@@ -87,7 +95,7 @@ class ServiceService:
                 service_address=service_data.service_address,
                 # PostGIS Geometry: POINT(lon lat)
                 service_location=f"POINT({service_data.service_lon} {service_data.service_lat})",
-                scheduled_date=service_data.scheduled_date,
+                scheduled_date=effective_scheduled_date,
                 estimated_price=service_data.estimated_price,
                 status=ServiceStatus.pending,
                 service_metadata=merged_metadata or None,
@@ -136,6 +144,28 @@ class ServiceService:
                 detail=f"Error al crear servicio: {str(e)}"
             )
     
+    def _get_org_member_user_ids(self, session: Session, user_id: str) -> set[UUID]:
+        """Return active member user UUIDs for the organization of user_id."""
+        try:
+            u_uuid = UUID(str(user_id))
+        except (ValueError, TypeError):
+            return set()
+        own_member = session.exec(
+            select(OrganizationMember).where(
+                OrganizationMember.user_id == u_uuid,
+                OrganizationMember.status == OrgMemberStatus.active.value,
+            )
+        ).first()
+        if not own_member:
+            return set()
+        members = session.exec(
+            select(OrganizationMember).where(
+                OrganizationMember.organization_id == own_member.organization_id,
+                OrganizationMember.status == OrgMemberStatus.active.value,
+            )
+        ).all()
+        return {m.user_id for m in members}
+
     async def get_service_by_id(
         self, 
         session: Session,
@@ -144,22 +174,32 @@ class ServiceService:
         user_role: str
     ) -> ServiceResponse:
         try:
-            # Query con Joins para traer cliente y técnico
-            select(Service, User).outerjoin(User, Service.client_id == User.id).where(Service.id == service_id)
-            # Esto solo trae el Cliente. Para Technician necesitamos alias o otro join.
-            # Simplificación: SQLModel Relationship Loading es mejor.
-            # Pero el modelo no tiene links explícitos definidos con Relationship todavía.
-            
-            # Por ahora, fetch simple
-            service = session.exec(select(Service).where(Service.id == service_id)).first()
+            svc_uuid = UUID(str(service_id))
+            service = session.exec(select(Service).where(Service.id == svc_uuid)).first()
             
             if not service:
                 raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Servicio no encontrado")
             
-            # Validar permisos
-            if user_role == "client" and str(service.client_id) != user_id:
-                raise HTTPException(status.HTTP_403_FORBIDDEN, detail="No tienes permiso")
-            if user_role in ("technician", "reaction_team") and service.technician_id and str(service.technician_id) != user_id:
+            # Validar permisos (default-deny)
+            is_owner = str(service.client_id) == str(user_id)
+            if user_role == "admin":
+                pass
+            elif user_role == "client":
+                if not is_owner:
+                    raise HTTPException(status.HTTP_403_FORBIDDEN, detail="No tienes permiso")
+            elif user_role in ("technician", "reaction_team"):
+                if service.technician_id and str(service.technician_id) != str(user_id):
+                    raise HTTPException(status.HTTP_403_FORBIDDEN, detail="No tienes permiso")
+            elif user_role == "company_admin":
+                org_member_ids = self._get_org_member_user_ids(session, user_id)
+                is_org_service = (
+                    service.technician_id is None
+                    or service.technician_id in org_member_ids
+                    or is_owner
+                )
+                if not is_org_service:
+                    raise HTTPException(status.HTTP_403_FORBIDDEN, detail="No tienes permiso")
+            else:
                 raise HTTPException(status.HTTP_403_FORBIDDEN, detail="No tienes permiso")
                 
             # Traer info de usuarios
@@ -208,10 +248,25 @@ class ServiceService:
         try:
             query = select(Service)
             
-            if user_role == "client":
-                query = query.where(Service.client_id == user_id)
+            if user_role == "admin":
+                pass
+            elif user_role == "client":
+                query = query.where(Service.client_id == UUID(str(user_id)))
             elif user_role in ("technician", "reaction_team"):
-                query = query.where(Service.technician_id == user_id)
+                query = query.where(Service.technician_id == UUID(str(user_id)))
+            elif user_role == "company_admin":
+                org_member_ids = self._get_org_member_user_ids(session, user_id)
+                if not org_member_ids:
+                    return {
+                        "services": [],
+                        "total": 0,
+                        "page": page,
+                        "page_size": page_size,
+                        "total_pages": 0,
+                    }
+                query = query.where(Service.technician_id.in_(org_member_ids))
+            else:
+                raise HTTPException(status.HTTP_403_FORBIDDEN, detail="Rol no autorizado")
                 
             if status_filter:
                 query = query.where(Service.status == status_filter)
@@ -238,6 +293,8 @@ class ServiceService:
                 "total_pages": total_pages
             }
             
+        except HTTPException:
+            raise
         except Exception as e:
              raise HTTPException(status.HTTP_500_INTERNAL_SERVER_ERROR, detail=str(e))
 
@@ -364,6 +421,12 @@ class ServiceService:
         """Marketplace para técnicos / equipo de reacción"""
         try:
             from app.models.service import ServiceType
+            from app.services.service_expiration_service import service_expiration_service
+            await service_expiration_service.expire_overdue_services(
+                session,
+                statuses=(ServiceStatus.pending, ServiceStatus.quoted),
+            )
+
             query = select(Service).where(
                 # C2: Allow both pending and quoted services so all technicians can compete
                 Service.status.in_([ServiceStatus.pending, ServiceStatus.quoted]),
@@ -443,6 +506,13 @@ class ServiceService:
             ).first()
             if not service:
                 raise HTTPException(status.HTTP_404_NOT_FOUND, "Servicio no encontrado")
+
+            from app.services.service_expiration_service import service_expiration_service
+            if await service_expiration_service.ensure_not_expired(session, service):
+                raise HTTPException(
+                    status.HTTP_410_GONE,
+                    "Este servicio expiró automáticamente al superar su fecha y hora límite.",
+                )
                 
             # Allow pending or quoted (when no technician assigned yet)
             if service.status not in (ServiceStatus.pending, ServiceStatus.quoted) or service.technician_id is not None:
@@ -494,29 +564,24 @@ class ServiceService:
                     detail=f"Tu cuenta está suspendida hasta {tech.suspended_until.strftime('%d/%m/%Y %H:%M') if tech and tech.suspended_until else 'pronto'}. No puedes aceptar servicios durante la suspensión."
                 )
 
-            # R3: Check and deduct technician credits on direct acceptance
-            try:
-                from app.services.credit_service import credit_service
-                service_amount = service.estimated_price or 0
-                check = await credit_service.can_accept_service(
-                    session, str(tech_uuid), service_amount
+            # R3: Check and deduct technician credits on direct acceptance (FAIL-CLOSED)
+            from app.services.credit_service import credit_service
+            service_amount = credit_service.resolve_service_amount(service.estimated_price)
+            check = await credit_service.can_accept_service(
+                session, str(tech_uuid), service_amount
+            )
+            if not check["can_accept"]:
+                raise HTTPException(
+                    status.HTTP_402_PAYMENT_REQUIRED,
+                    f"Créditos insuficientes: {check['reason']}"
                 )
-                if not check["can_accept"]:
-                    raise HTTPException(
-                        status.HTTP_402_PAYMENT_REQUIRED,
-                        f"Créditos insuficientes: {check['reason']}"
-                    )
-                await credit_service.deduct_for_service(
-                    session=session,
-                    technician_id=str(tech_uuid),
-                    service_id=str(service.id),
-                    service_amount=service_amount,
-                )
-            except HTTPException:
-                raise
-            except Exception as credit_err:
-                import logging
-                logging.warning(f"Credit check bypassed due to internal error: {credit_err}")
+            await credit_service.deduct_for_service(
+                session=session,
+                technician_id=str(tech_uuid),
+                service_id=str(service.id),
+                service_amount=service_amount,
+                commit=False,
+            )
             
             # Obtener info del técnico para enviar al cliente
             technician = session.exec(select(User).where(User.id == tech_uuid)).first()
@@ -648,6 +713,15 @@ class ServiceService:
                             "Esperando que el cliente confirme la copia de la inspección de su vehículo. (Si el cliente no responde en 15 minutos, podrás iniciar automáticamente)."
                         )
 
+            # Validar que si es instalación GPS con equipo registrado, haya recibido al menos primera señal
+            if new_status == "completed":
+                raw_type = service.service_type.value if hasattr(service.service_type, "value") else str(service.service_type or "")
+                if raw_type == "gps_installation":
+                    from app.services.gps_install_service import can_complete_gps_service
+                    ok_gps, gps_reason = can_complete_gps_service(session, service.id)
+                    if not ok_gps:
+                        raise HTTPException(status.HTTP_400_BAD_REQUEST, gps_reason)
+
             # Actualizar estado
             service.status = ServiceStatus(new_status)
             service.updated_at = datetime.utcnow()
@@ -700,17 +774,45 @@ class ServiceService:
         self, session: Session, service_id: str, service_data: ServiceUpdate, user_id: str, user_role: str
     ) -> ServiceResponse:
         try:
-            service = session.exec(select(Service).where(Service.id == service_id)).first()
+            svc_uuid = UUID(str(service_id))
+            service = session.exec(select(Service).where(Service.id == svc_uuid)).first()
             if not service:
                 raise HTTPException(status.HTTP_404_NOT_FOUND, "Servicio no encontrado")
             
-            # Validar permisos básicos
-            if user_role == "client" and str(service.client_id) != user_id:
+            # Validar permisos básicos (default-deny: solo admin, cliente dueño o técnico asignado)
+            is_owner = str(service.client_id) == str(user_id)
+            is_assigned_tech = service.technician_id is not None and str(service.technician_id) == str(user_id)
+            if user_role == "admin":
+                allowed_fields = None
+            elif user_role == "client" and is_owner:
+                allowed_fields = {"scheduled_date", "client_notes"}
+            elif user_role in ("technician", "reaction_team") and is_assigned_tech:
+                allowed_fields = {"technician_notes"}
+            else:
                 raise HTTPException(status.HTTP_403_FORBIDDEN, "No autorizado")
-            if user_role == "technician" and str(service.technician_id) != user_id:
-                 raise HTTPException(status.HTTP_403_FORBIDDEN, "No autorizado")
 
             update_data = service_data.model_dump(exclude_none=True)
+            if allowed_fields is not None:
+                disallowed = set(update_data.keys()) - allowed_fields
+                if disallowed:
+                    raise HTTPException(
+                        status.HTTP_403_FORBIDDEN,
+                        "No autorizado para modificar estos campos directamente",
+                    )
+
+            if "scheduled_date" in update_data:
+                from app.services.service_expiration_service import normalize_scheduled_date_for_storage
+
+                base_metadata = (
+                    update_data["service_metadata"]
+                    if isinstance(update_data.get("service_metadata"), dict)
+                    else (service.service_metadata or {})
+                )
+                metadata = dict(base_metadata)
+                update_data["scheduled_date"] = normalize_scheduled_date_for_storage(
+                    update_data["scheduled_date"], metadata
+                )
+                update_data["service_metadata"] = metadata or None
             for key, value in update_data.items():
                 setattr(service, key, value)
                 
@@ -718,6 +820,8 @@ class ServiceService:
             session.commit()
             session.refresh(service)
             return self._to_response(service)
+        except HTTPException:
+            raise
         except Exception as e:
             raise HTTPException(status.HTTP_500_INTERNAL_SERVER_ERROR, detail=str(e))
 
@@ -728,7 +832,9 @@ class ServiceService:
         from uuid import UUID as UUIDType
         
         try:
-            service = session.exec(select(Service).where(Service.id == UUIDType(service_id))).first()
+            service = session.exec(
+                select(Service).where(Service.id == UUIDType(service_id)).with_for_update()
+            ).first()
             if not service:
                 raise HTTPException(status.HTTP_404_NOT_FOUND, "Servicio no encontrado")
             
@@ -805,7 +911,8 @@ class ServiceService:
                             session=session,
                             technician_id=str(service.technician_id),
                             service_id=str(service.id),
-                            reason="Cliente canceló el servicio"
+                            reason="Cliente canceló el servicio",
+                            commit=False,
                         )
                         refund_applied = True
                         
@@ -1384,9 +1491,19 @@ class ServiceService:
         Cada servicio requiere un bloque de 2 horas.
         """
         from uuid import UUID as UUIDType
-        
-        target_time = target_service.scheduled_date or target_service.requested_date or target_service.created_at
-        if not target_time:
+        from app.services.service_expiration_service import (
+            _to_naive_utc,
+            resolve_scheduled_date_utc,
+        )
+
+        def _resolve_reference_time_utc(svc: Service) -> Optional[datetime]:
+            if svc.scheduled_date is not None:
+                return resolve_scheduled_date_utc(svc)
+            fallback_time = svc.requested_date or svc.created_at
+            return _to_naive_utc(fallback_time) if fallback_time is not None else None
+
+        target_time_naive = _resolve_reference_time_utc(target_service)
+        if not target_time_naive:
             return
 
         active_statuses = [
@@ -1410,14 +1527,11 @@ class ServiceService:
             )
         ).all()
 
-        target_time_naive = target_time.replace(tzinfo=None)
-
         for existing in existing_services:
-            existing_time = existing.scheduled_date or existing.requested_date or existing.created_at
-            if not existing_time:
+            existing_time_naive = _resolve_reference_time_utc(existing)
+            if not existing_time_naive:
                 continue
 
-            existing_time_naive = existing_time.replace(tzinfo=None)
             time_diff = abs((target_time_naive - existing_time_naive).total_seconds())
 
             if time_diff < 7200:  # 2 horas en segundos (7200s)

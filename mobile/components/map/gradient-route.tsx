@@ -14,41 +14,37 @@ interface GradientRouteProps {
 
 /**
  * GradientRoute
- * Renders a smooth multi-tone gradient route with depth shadow.
- * Transition: Dark Charcoal/Espresso -> Vibrant Amber/Copper -> Royal Violet/Cobalt Blue
- * Exactly matching the user reference image.
+ * Renders a smooth multi-tone ORVA v4.5 dual-polarity route with depth shadow.
+ * Uses strictly calibrated v4.5 ink, slate, amber, and digital-violet tokens.
  */
 export function GradientRoute({
   coordinates,
   isDark = false,
   strokeWidth = 6,
 }: GradientRouteProps) {
-  if (!coordinates || coordinates.length < 2) {
-    return null;
-  }
-
-  // Color schemes for Light and Dark modes
+  // Color schemes for Light and Dark modes (unconditional hook per rules-of-hooks)
   const colors = useMemo(() => {
     if (isDark) {
       return {
-        shadow: 'rgba(0, 0, 0, 0.55)',
-        seg1: '#334155', // Slate dark
-        seg2: '#c2410c', // Burnt amber
-        seg3: '#f97316', // Orange
-        seg4: '#8b5cf6', // Electric Purple
-        seg5: '#3b82f6', // Vivid Blue
+        shadow: 'rgba(11, 11, 13, 0.55)',
+        seg1: '#334155',
+        seg2: '#64748B',
+        seg3: '#E9A100',
+        seg4: '#5A29E4',
       };
     }
-    // Light Mode (Matches reference screenshot)
     return {
-      shadow: 'rgba(0, 0, 0, 0.10)',
-      seg1: '#18181b', // Dark charcoal/espresso
-      seg2: '#9a3412', // Rich rustic copper
-      seg3: '#ea580c', // Radiant amber
-      seg4: '#6366f1', // Royal indigo
-      seg5: '#3b82f6', // Cobalt blue
+      shadow: 'rgba(11, 11, 13, 0.14)',
+      seg1: '#0B0B0D',
+      seg2: '#334155',
+      seg3: '#E9A100',
+      seg4: '#5A29E4',
     };
   }, [isDark]);
+
+  if (!coordinates || coordinates.length < 2) {
+    return null;
+  }
 
   // If few points, render single high-contrast polyline with underlay shadow
   if (coordinates.length <= 4) {
@@ -110,7 +106,7 @@ export function GradientRoute({
         zIndex={2}
       />
 
-      {/* Segment 2: Mid-way curve 1 (Rich Copper / Amber) */}
+      {/* Segment 2: Mid-way curve 1 */}
       <Polyline
         coordinates={segment2}
         strokeColor={colors.seg2}
@@ -120,7 +116,7 @@ export function GradientRoute({
         zIndex={3}
       />
 
-      {/* Segment 3: Mid-way curve 2 (Vibrant Amber / Indigo) */}
+      {/* Segment 3: Mid-way curve 2 */}
       <Polyline
         coordinates={segment3}
         strokeColor={colors.seg3}
@@ -130,10 +126,10 @@ export function GradientRoute({
         zIndex={4}
       />
 
-      {/* Segment 4: Destination arrival (Royal Violet / Cobalt Blue) */}
+      {/* Segment 4: Destination arrival */}
       <Polyline
         coordinates={segment4}
-        strokeColor={colors.seg5}
+        strokeColor={colors.seg4}
         strokeWidth={strokeWidth}
         lineCap="round"
         lineJoin="round"

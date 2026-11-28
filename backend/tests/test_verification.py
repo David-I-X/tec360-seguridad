@@ -111,13 +111,14 @@ def admin_user(session: Session):
 
 
 def make_fake_image(filename: str = "test.jpg") -> tuple:
-    """Create a minimal JPEG file for upload testing."""
-    # Minimal valid JPEG (2x2 pixel)
-    jpeg_bytes = bytes([
-        0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10, 0x4A, 0x46, 0x49, 0x46, 0x00, 0x01,
-        0x01, 0x00, 0x00, 0x01, 0x00, 0x01, 0x00, 0x00, 0xFF, 0xD9
-    ])
-    return (filename, io.BytesIO(jpeg_bytes), "image/jpeg")
+    """Create a minimal valid 2x2 JPEG image for upload testing."""
+    from PIL import Image
+
+    buf = io.BytesIO()
+    img = Image.new("RGB", (2, 2), color=(255, 0, 0))
+    img.save(buf, format="JPEG")
+    buf.seek(0)
+    return (filename, buf, "image/jpeg")
 
 
 # ============================================

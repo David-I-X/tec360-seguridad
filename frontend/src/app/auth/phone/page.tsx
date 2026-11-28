@@ -8,12 +8,12 @@ import { phoneSchema, formatPhoneNumber } from "@/lib/validations"
 import type { PhoneFormData } from "@/lib/validations"
 import { useAuth, PublicOnlyRoute } from "@/lib/auth-context"
 import { setupRecaptcha, sendFirebaseOTP, isFirebaseConfigured } from "@/lib/firebase"
-import { Button } from "@/components/ui/button"
+import { Button, StatusLed } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Loader2, ArrowLeft, Radio, Check, Smartphone, Zap } from "lucide-react"
 import Link from "next/link"
-import { Tec360Logo } from "@/components/brand/tec360-logo"
+import { OrvaLogo } from "@/components/brand/tec360-logo"
 
 type CountryKey = "CO" | "MX"
 
@@ -47,7 +47,10 @@ const COUNTRIES: Record<CountryKey, CountryConfig> = {
 
 function ColombiaFlag() {
   return (
-    <span className="flex flex-col w-4 h-3 rounded-[2px] overflow-hidden border border-white/20 shrink-0 shadow-xs" title="Colombia">
+    <span
+      className="flex flex-col w-4 h-3 rounded-[2px] overflow-hidden border border-[#64748B] shrink-0"
+      title="Colombia"
+    >
       <span className="h-1.5 bg-[#FCD116]" />
       <span className="h-[3px] bg-[#003893]" />
       <span className="h-[3px] bg-[#CE1126]" />
@@ -57,10 +60,13 @@ function ColombiaFlag() {
 
 function MexicoFlag() {
   return (
-    <span className="flex flex-row w-4 h-3 rounded-[2px] overflow-hidden border border-white/20 shrink-0 shadow-xs relative" title="México">
+    <span
+      className="flex flex-row w-4 h-3 rounded-[2px] overflow-hidden border border-[#64748B] shrink-0 relative"
+      title="México"
+    >
       <span className="w-1/3 h-full bg-[#006847]" />
       <span className="w-1/3 h-full bg-[#FFFFFF] flex items-center justify-center">
-        <span className="w-1 h-1 rounded-full bg-[#8B5A2B] opacity-90" />
+        <span className="w-1 h-1 bg-[#0B0B0D]" />
       </span>
       <span className="w-1/3 h-full bg-[#CE1126]" />
     </span>
@@ -108,7 +114,6 @@ function PhoneAuthContent() {
 
   const currentCountry = COUNTRIES[selectedCountry]
 
-  // Cambiar país manualmente
   const handleSelectCountry = (country: CountryKey) => {
     setSelectedCountry(country)
     setError("")
@@ -120,42 +125,33 @@ function PhoneAuthContent() {
     setValue("phone", formatted, { shouldValidate: rawDigits.length === 10 })
   }
 
-  // Manejar cambio en el input de teléfono con detección inteligente
   const handlePhoneChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     let value = e.target.value.trim()
 
-    // Remover todo excepto números y +
     value = value.replace(/[^\d+]/g, "")
 
-    // Si empieza con 52 sin +, normalizar
     if (value.startsWith("52") && !value.startsWith("+")) {
       value = `+${value}`
     }
-    // Si empieza con 57 sin +, normalizar
     if (value.startsWith("57") && !value.startsWith("+")) {
       value = `+${value}`
     }
 
-    // Detección si es México
     if (value.startsWith("+52")) {
       setSelectedCountry("MX")
-      // Tolerar prefijo móvil '1' histórico (+52 1...)
       if (value.startsWith("+521") && value.length > 4) {
         value = `+52${value.slice(4)}`
       }
-      value = value.slice(0, 13) // +52 + 10 dígitos
+      value = value.slice(0, 13)
     } else if (value.startsWith("+57")) {
       setSelectedCountry("CO")
-      value = value.slice(0, 13) // +57 + 10 dígitos
+      value = value.slice(0, 13)
     } else if (value.match(/^3\d*$/)) {
-      // Celular colombiano sin código internacional (+57)
       setSelectedCountry("CO")
       value = `+57${value}`.slice(0, 13)
     } else if (selectedCountry === "MX") {
-      // En modo México si escriben dígitos sin prefijo
       value = `+52${value}`.slice(0, 13)
     } else if (selectedCountry === "CO") {
-      // En modo Colombia si escriben dígitos sin prefijo
       value = `+57${value}`.slice(0, 13)
     }
 
@@ -163,16 +159,18 @@ function PhoneAuthContent() {
     setValue("phone", value, { shouldValidate: value.length === 13 })
   }
 
-  // Acceso rápido para desarrollo local (Bypass Firebase)
   const handleDevBypass = async () => {
     try {
       setIsLoading(true)
       setError("")
       const rawDigits = phoneInput.replace(/\D/g, "").replace(/^(57|52)/, "")
-      const basePhone = rawDigits.length === 10 
-        ? formatPhoneNumber(phoneInput, selectedCountry) 
-        : (selectedCountry === "MX" ? "+525512345678" : "+573001234567")
-      
+      const basePhone =
+        rawDigits.length === 10
+          ? formatPhoneNumber(phoneInput, selectedCountry)
+          : selectedCountry === "MX"
+            ? "+525512345678"
+            : "+573001234567"
+
       await requestOTP(basePhone)
       sessionStorage.setItem("auth_provider", "local")
       sessionStorage.setItem("pending_phone", basePhone)
@@ -198,20 +196,15 @@ function PhoneAuthContent() {
         return
       }
 
-      // En desarrollo local (localhost / red privada) desacoplamos Firebase Phone Auth
-      // para evitar bloqueos por reCAPTCHA / dominios no registrados en Google Console.
-      // En producción (tec-360.tech), se ejecuta Firebase Phone Auth con SMS reales.
       const shouldBypassFirebase = isLocalHost && process.env.NEXT_PUBLIC_FORCE_FIREBASE !== "true"
 
       if (!shouldBypassFirebase && isFirebaseConfigured) {
         try {
-          // Enviar OTP vía Google Firebase Phone Auth (10.000 SMS gratis)
           const verifier = await setupRecaptcha("recaptcha-container", recaptchaSize)
           const confirmation = await sendFirebaseOTP(formattedPhone, verifier)
           ;(window as any).confirmationResult = confirmation
           sessionStorage.setItem("auth_provider", "firebase")
         } catch (firebaseErr: any) {
-          // Si estamos en localhost y Firebase falla, fallback automático a OTP local sin bloquear al desarrollador
           if (isLocalHost) {
             console.warn("Firebase falló en local (auth/invalid-app-credential u otro), aplicando fallback a backend OTP:", firebaseErr)
             await requestOTP(formattedPhone)
@@ -221,15 +214,11 @@ function PhoneAuthContent() {
           }
         }
       } else {
-        // Fallback a OTP local/dev backend
         await requestOTP(formattedPhone)
         sessionStorage.setItem("auth_provider", "local")
       }
 
-      // Guardar teléfono en sessionStorage para la página de verificación
       sessionStorage.setItem("pending_phone", formattedPhone)
-
-      // Redirigir a página de verificación
       router.push("/auth/verify")
     } catch (err: any) {
       console.error("Error al enviar OTP:", err)
@@ -257,160 +246,170 @@ function PhoneAuthContent() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center relative overflow-hidden p-4 bg-[#050810]">
-      {/* Background glow effects */}
-      <div className="absolute inset-0 pointer-events-none">
-        <div className="absolute top-1/4 -left-32 w-96 h-96 bg-violet-600/15 rounded-full blur-[140px]" />
-        <div className="absolute bottom-1/4 -right-32 w-96 h-96 bg-cyan-500/12 rounded-full blur-[140px]" />
-      </div>
-
-      <div className="w-full max-w-md relative z-10">
-        {/* Botón volver */}
+    <div className="min-h-screen flex items-center justify-center px-4 pt-24 pb-12 bg-[#D8DEE9] dark:bg-[#0B0B0D] text-[#0B0B0D] dark:text-[#E2E8F0]">
+      <div className="w-full max-w-md">
         <Link
           href="/"
-          className="mb-6 inline-flex items-center gap-2 text-xs font-mono font-medium text-slate-400 hover:text-white transition-colors"
+          className="mb-5 inline-flex items-center gap-2 font-mono text-xs font-semibold uppercase tracking-[0.12em] text-[#334155] dark:text-[#CBD5E1] hover:text-[#0B0B0D] dark:hover:text-[#E2E8F0] transition-colors motion-reduce:transition-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B0B0D] dark:focus-visible:outline-[#E2E8F0]"
         >
-          <ArrowLeft className="h-3.5 w-3.5 text-violet-400" />
-          <span>TERMINAL // VOLVER AL INICIO</span>
+          <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+          <span>VOLVER AL INICIO</span>
         </Link>
 
-        {/* Card principal */}
-        <div className="p-6 sm:p-8 rounded-2xl border border-white/[0.08] bg-[#0B0F19]/90 backdrop-blur-2xl shadow-2xl relative overflow-hidden">
-          {/* Top hairline */}
-          <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-cyan-400/50 to-transparent" />
-
-          {/* Header */}
-          <div className="mb-8 text-center">
-            <div className="flex items-center justify-center mb-5">
-              <Tec360Logo size="md" />
+        <div className="p-6 sm:p-8 rounded-none border border-[#64748B] bg-[#FFFFFF] dark:bg-[#16181D]">
+          <div className="mb-7 text-center pb-5 border-b border-[#64748B]">
+            <div className="flex items-center justify-center mb-4">
+              <OrvaLogo size="md" tone="adaptive" />
             </div>
-            <h1 className="text-xl sm:text-2xl font-extrabold text-white font-display tracking-tight">
-              Ingresa tu número. <span className="text-[#a39eb8] font-normal">Acceso </span>
-              <span className="text-[#00f0ff] whitespace-nowrap">[SMS]</span>
+            <h1 className="text-xl sm:text-2xl font-extrabold uppercase text-[#0B0B0D] dark:text-[#E2E8F0] font-display tracking-[-0.02em]">
+              Ingresa tu número SMS
             </h1>
-            <p className="mt-1.5 text-xs text-slate-400">
-              Te enviaremos un código de verificación por SMS
+            <p className="mt-1.5 text-xs sm:text-sm text-[#334155] dark:text-[#CBD5E1]">
+              Recibirás un código de acceso de 6 dígitos por SMS.
             </p>
           </div>
 
-          {/* Mensaje de error */}
           {error && (
-            <div className="mb-6 p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-400 text-xs font-medium leading-relaxed">
+            <div
+              role="alert"
+              className="mb-6 p-3.5 flat-readout-light dark:flat-readout-dark border-l-[3px] border-l-[#D91E36] dark:border-l-[3px] dark:border-l-[#D91E36] text-[#0B0B0D] dark:text-[#E2E8F0] text-xs font-medium leading-relaxed"
+            >
               {error}
             </div>
           )}
 
-          {/* Formulario */}
           <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
-            {/* Selector Táctico de País (Colombia / México) */}
             <div className="space-y-2">
-              <div className="flex items-center justify-between">
-                <Label className="text-xs font-mono font-semibold uppercase tracking-wider text-slate-300">
+              <div className="flex items-center justify-between gap-2">
+                <span
+                  id="region-label"
+                  className="text-xs font-mono font-bold uppercase tracking-[0.1em] text-[#0B0B0D] dark:text-[#E2E8F0]"
+                >
                   Región Operativa
-                </Label>
-                <span className="text-[10px] font-mono text-cyan-400 bg-cyan-500/10 border border-cyan-500/20 rounded px-1.5 py-0.5">
+                </span>
+                <span className="text-[10px] font-mono font-bold uppercase tracking-[0.08em] text-[#0B0B0D] dark:text-[#E2E8F0] bg-[#E8ECF4] dark:bg-[#121317] border border-[#64748B] px-2 py-0.5 tabular-telemetry">
                   {currentCountry.dialCode} {currentCountry.name.toUpperCase()}
                 </span>
               </div>
 
-              <div className="grid grid-cols-2 gap-2 p-1 bg-[#111827]/90 rounded-xl border border-white/10">
+              <div
+                role="group"
+                aria-labelledby="region-label"
+                className="neu-inset-light dark:neu-inset-dark grid grid-cols-2 gap-1.5 p-1 rounded-[6px] border border-[#64748B]"
+              >
                 <button
                   type="button"
+                  aria-pressed={selectedCountry === "CO"}
                   onClick={() => handleSelectCountry("CO")}
-                  className={`flex items-center justify-center gap-2 py-2 px-3 rounded-lg text-xs font-mono font-bold transition-all cursor-pointer ${
+                  className={`flex items-center justify-center gap-2 py-2 px-3 rounded-[4px] text-xs font-mono font-bold uppercase tracking-[0.06em] transition-all motion-reduce:transition-none cursor-pointer focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#0B0B0D] dark:focus-visible:outline-[#E2E8F0] ${
                     selectedCountry === "CO"
-                      ? "bg-violet-600/30 text-white border border-violet-500/50 shadow-sm shadow-violet-500/20"
-                      : "text-slate-400 hover:text-slate-200 hover:bg-white/5 border border-transparent"
+                      ? "neu-raised-light dark:neu-raised-dark text-[#0B0B0D] dark:text-[#E2E8F0] border-l-[3px] border-l-[#5A29E4] dark:border-l-[3px] dark:border-l-[#5A29E4]"
+                      : "text-[#334155] dark:text-[#CBD5E1] hover:text-[#0B0B0D] dark:hover:text-[#E2E8F0]"
                   }`}
                 >
                   <ColombiaFlag />
-                  <span>COLOMBIA (+57)</span>
-                  {selectedCountry === "CO" && <Check className="w-3 h-3 text-cyan-400 ml-auto" />}
+                  <span>COL (+57)</span>
+                  {selectedCountry === "CO" && <Check className="w-3.5 h-3.5 ml-auto shrink-0" aria-hidden="true" />}
                 </button>
 
                 <button
                   type="button"
+                  aria-pressed={selectedCountry === "MX"}
                   onClick={() => handleSelectCountry("MX")}
-                  className={`flex items-center justify-center gap-2 py-2 px-3 rounded-lg text-xs font-mono font-bold transition-all cursor-pointer ${
+                  className={`flex items-center justify-center gap-2 py-2 px-3 rounded-[4px] text-xs font-mono font-bold uppercase tracking-[0.06em] transition-all motion-reduce:transition-none cursor-pointer focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#0B0B0D] dark:focus-visible:outline-[#E2E8F0] ${
                     selectedCountry === "MX"
-                      ? "bg-cyan-500/20 text-cyan-200 border border-cyan-400/50 shadow-sm shadow-cyan-500/20"
-                      : "text-slate-400 hover:text-slate-200 hover:bg-white/5 border border-transparent"
+                      ? "neu-raised-light dark:neu-raised-dark text-[#0B0B0D] dark:text-[#E2E8F0] border-l-[3px] border-l-[#5A29E4] dark:border-l-[3px] dark:border-l-[#5A29E4]"
+                      : "text-[#334155] dark:text-[#CBD5E1] hover:text-[#0B0B0D] dark:hover:text-[#E2E8F0]"
                   }`}
                 >
                   <MexicoFlag />
-                  <span>MÉXICO (+52)</span>
-                  {selectedCountry === "MX" && <Check className="w-3 h-3 text-cyan-400 ml-auto" />}
+                  <span>MÉX (+52)</span>
+                  {selectedCountry === "MX" && <Check className="w-3.5 h-3.5 ml-auto shrink-0" aria-hidden="true" />}
                 </button>
               </div>
             </div>
 
-            {/* Input de Línea Telefónica */}
             <div className="space-y-2">
-              <Label htmlFor="phone" className="text-xs font-mono font-semibold uppercase tracking-wider text-slate-300">
+              <Label
+                htmlFor="phone"
+                className="text-xs font-mono font-bold uppercase tracking-[0.1em] text-[#0B0B0D] dark:text-[#E2E8F0]"
+              >
                 Número Celular
               </Label>
               <div className="relative">
-                <div className="absolute left-3.5 top-1/2 -translate-y-1/2 flex items-center gap-2 select-none border-r border-white/10 pr-2.5">
+                <div className="absolute left-3.5 top-1/2 -translate-y-1/2 flex items-center gap-2 select-none border-r border-[#64748B] pr-2.5">
                   {selectedCountry === "CO" ? <ColombiaFlag /> : <MexicoFlag />}
                 </div>
                 <Input
                   id="phone"
                   type="tel"
+                  autoComplete="tel"
+                  aria-invalid={Boolean(errors.phone)}
+                  aria-describedby={errors.phone ? "phone-error phone-help" : "phone-help"}
                   placeholder={currentCountry.placeholder}
                   value={phoneInput}
                   onChange={handlePhoneChange}
-                  className="pl-14 bg-[#111827]/80 border-white/[0.12] text-white font-mono tracking-wider text-sm focus-visible:border-cyan-400 focus-visible:ring-cyan-400/20 rounded-xl py-5"
+                  className="pl-14 font-mono tracking-wider text-sm h-12 tabular-telemetry"
                   disabled={isLoading}
                   maxLength={13}
                   autoFocus
                 />
               </div>
               {errors.phone && (
-                <p className="text-xs text-rose-400 mt-1">{errors.phone.message}</p>
+                <p
+                  id="phone-error"
+                  role="alert"
+                  className="border-l-2 border-l-[#D91E36] pl-2 text-xs font-medium text-[#D91E36] dark:text-[#E2E8F0] mt-1"
+                >
+                  {errors.phone.message}
+                </p>
               )}
-              <p className="text-[11px] font-mono text-slate-500">
+              <p id="phone-help" className="text-[11px] font-mono text-[#334155] dark:text-[#CBD5E1]">
                 {currentCountry.helperText}
               </p>
             </div>
 
-            {/* Botón enviar */}
             <Button
               type="submit"
-              className="w-full py-5 rounded-xl bg-gradient-to-r from-violet-600 to-violet-500 hover:from-violet-500 hover:to-violet-400 text-white font-bold text-xs sm:text-sm shadow-lg shadow-violet-600/30 transition-all cursor-pointer"
+              size="lg"
+              className="w-full justify-between"
               disabled={isLoading || phoneInput.length < 13}
             >
-              {isLoading ? (
-                <>
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin text-cyan-300" />
-                  Enviando código...
-                </>
-              ) : (
-                <span className="flex items-center justify-center gap-2">
-                  <Smartphone className="h-4 w-4 text-cyan-300" />
-                  Enviar código de verificación
-                </span>
-              )}
+              <span className="flex items-center gap-2.5">
+                <StatusLed tone="violet" polarity="dark" />
+                {isLoading ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />
+                    <span>ENVIANDO CÓDIGO...</span>
+                  </>
+                ) : (
+                  <>
+                    <Smartphone className="h-4 w-4" aria-hidden="true" />
+                    <span>ENVIAR CÓDIGO DE VERIFICACIÓN</span>
+                  </>
+                )}
+              </span>
+              <span aria-hidden="true">→</span>
             </Button>
 
-            {/* Contenedor para reCAPTCHA de Firebase Phone Auth */}
             <div
               id="recaptcha-container"
               className={recaptchaSize === "normal" ? "my-3 flex justify-center min-h-[78px]" : ""}
             />
             {recaptchaSize === "normal" && (
-              <p className="text-xs text-center text-amber-400 font-medium">
-                Por favor marca la casilla &quot;No soy un robot&quot; arriba y haz clic de nuevo en enviar.
+              <p className="text-xs text-center font-medium text-[#0B0B0D] dark:text-[#E2E8F0] border border-[#64748B] border-l-[3px] border-l-[#E9A100] p-2.5">
+                Marca la casilla &quot;No soy un robot&quot; arriba y presiona de nuevo enviar.
               </p>
             )}
 
-            {/* Acceso Rápido Local para Pruebas (Solo visible en localhost / dev) */}
             {isLocalHost && (
-              <div className="pt-2 border-t border-white/[0.08] space-y-2">
+              <div className="pt-3 border-t border-[#64748B] space-y-2.5">
                 <div className="flex items-center justify-between text-[11px] font-mono">
-                  <span className="text-cyan-400 flex items-center gap-1 font-semibold">
-                    <Zap className="h-3 w-3 text-amber-400" /> ENTORNO LOCAL
+                  <span className="text-[#0B0B0D] dark:text-[#E2E8F0] flex items-center gap-1.5 font-bold uppercase">
+                    <Zap className="h-3.5 w-3.5 text-[#0B0B0D] dark:text-[#E9A100]" aria-hidden="true" />
+                    ENTORNO LOCAL
                   </span>
-                  <span className="text-amber-400 font-bold bg-amber-400/10 px-1.5 py-0.5 rounded border border-amber-400/20">
+                  <span className="font-bold bg-[#E9A100] text-[#0B0B0D] px-2 py-0.5 border border-[#0B0B0D] tabular-telemetry">
                     CÓDIGO: 123456
                   </span>
                 </div>
@@ -419,43 +418,51 @@ function PhoneAuthContent() {
                   variant="outline"
                   onClick={handleDevBypass}
                   disabled={isLoading}
-                  className="w-full py-4 text-xs font-mono font-bold bg-cyan-950/40 hover:bg-cyan-900/40 border-cyan-500/30 text-cyan-300 hover:text-cyan-200 cursor-pointer"
+                  className="w-full h-10 text-xs font-mono font-bold"
                 >
-                  <Zap className="h-3.5 w-3.5 mr-2 text-amber-400" />
-                  Acceso Rápido Local (Bypass Firebase)
+                  <Zap className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Acceso Rápido Local (Bypass Firebase)</span>
                 </Button>
               </div>
             )}
           </form>
 
-          {/* Info adicional */}
-          <div className="mt-6 space-y-3.5">
-            <div className="p-3.5 rounded-xl bg-violet-950/20 border border-violet-500/20 flex items-start gap-2.5">
-              <Radio className="h-4 w-4 text-cyan-400 shrink-0 mt-0.5 animate-pulse" />
-              <p className="text-xs text-slate-400 leading-relaxed">
+          <div className="mt-6 space-y-4">
+            <div className="p-3.5 flat-readout-light dark:flat-readout-dark border-l-[3px] border-l-[#5A29E4] dark:border-l-[3px] dark:border-l-[#5A29E4] flex items-start gap-2.5">
+              <Radio className="h-4 w-4 text-[#0B0B0D] dark:text-[#E2E8F0] shrink-0 mt-0.5" aria-hidden="true" />
+              <p className="text-xs text-[#334155] dark:text-[#CBD5E1] leading-relaxed">
                 Recibirás un SMS con una clave de un solo uso de 6 dígitos con vigencia de 5 minutos en tu operador móvil de {currentCountry.name}.
               </p>
             </div>
 
-            <div className="text-center text-[11px] text-slate-500">
-              Al continuar, confirmas la aceptación de nuestros{" "}
-              <Link href="/terminos" className="text-violet-400 hover:text-violet-300 underline underline-offset-2">
-                términos de servicio
+            <div className="text-center text-xs text-[#334155] dark:text-[#CBD5E1]">
+              Al continuar confirmas nuestros{" "}
+              <Link
+                href="/terminos"
+                className="font-semibold text-[#0B0B0D] dark:text-[#E2E8F0] underline underline-offset-4 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B0B0D] dark:focus-visible:outline-[#E2E8F0]"
+              >
+                Términos de Servicio
               </Link>{" "}
               y{" "}
-              <Link href="/privacidad" className="text-violet-400 hover:text-violet-300 underline underline-offset-2">
-                política de privacidad
-              </Link>.
+              <Link
+                href="/privacidad"
+                className="font-semibold text-[#0B0B0D] dark:text-[#E2E8F0] underline underline-offset-4 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B0B0D] dark:focus-visible:outline-[#E2E8F0]"
+              >
+                Política de Privacidad
+              </Link>
+              .
             </div>
           </div>
         </div>
 
-        {/* Footer info */}
         <div className="mt-5 text-center">
-          <p className="text-xs text-slate-400">
+          <p className="text-xs text-[#334155] dark:text-[#CBD5E1]">
             ¿Ya recibiste un código activo?{" "}
-            <Link href="/auth/verify" className="text-cyan-400 hover:text-cyan-300 font-semibold underline underline-offset-2">
-              Ingresar código ahora
+            <Link
+              href="/auth/verify"
+              className="font-mono font-bold uppercase tracking-[0.08em] text-[#0B0B0D] dark:text-[#E2E8F0] underline underline-offset-4 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B0B0D] dark:focus-visible:outline-[#E2E8F0]"
+            >
+              Ingresar código ahora →
             </Link>
           </p>
         </div>

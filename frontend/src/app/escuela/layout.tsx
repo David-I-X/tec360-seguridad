@@ -1,8 +1,9 @@
 import type { Metadata } from "next"
 
 export const metadata: Metadata = {
-  title: "Escuela Técnica y Certificaciones | Tec360",
-  description: "Cursos especializados, manuales técnicos y certificaciones en seguridad electrónica, instalación de GPS 4G y cámaras de seguridad.",
+  title: "ORVA Academia y Certificaciones",
+  description:
+    "Cursos técnicos, procedimientos de instalación y certificaciones en telemetría GPS 4G, dashcams HD y seguridad vehicular.",
 }
 
 export default function EscuelaLayout({ children }: { children: React.ReactNode }) {

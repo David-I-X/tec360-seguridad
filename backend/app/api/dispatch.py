@@ -104,7 +104,7 @@ async def get_service_dispatch_offers(
     if not service:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Servicio no encontrado")
 
-    if current_user["role"] == "client" and str(service.client_id) != str(current_user["id"]):
+    if current_user["role"] != "admin" and str(service.client_id) != str(current_user["id"]):
         raise HTTPException(status.HTTP_403_FORBIDDEN, "No autorizado")
 
     offers = session.exec(

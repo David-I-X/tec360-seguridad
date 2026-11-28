@@ -1,0 +1,105 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "version": "3.0.0",
+  "brandName": "<YOUR_BRAND_NAME>",
+  "philosophy": "Editorial dark-mode kinetic photography & geometric framing. Zero landing-page SaaS UI on social assets.",
+  "surfaces": {
+    "canvasPrimary": "#0B0B0D",
+    "canvasSecondary": "#16181D",
+    "inkPrimary": "#FFFFFF",
+    "inkSecondary": "#CBD5E1",
+    "overlayGradient": {
+      "topFadeOpacity": 0.4,
+      "bottomFadeOpacity": 0.8,
+      "minContrastWCAG": 4.5
+    }
+  },
+  "serviceAccents": {
+    "rule": "Use at most 1 service/category accent per social piece.",
+    "default": {
+      "primary": "#5A29E4",
+      "secondary": "#10B981",
+      "label": "Core"
+    }
+  },
+  "typography": {
+    "display": { "family": "Archivo", "weights": [700, 800], "letterSpacing": "-0.03em", "lineHeight": 0.94 },
+    "subheadline": { "family": "Geist", "weights": [400, 500] },
+    "telemetry": { "family": "Geist Mono", "weights": [600, 700], "letterSpacing": "0.14em" }
+  },
+  "geometry": {
+    "brandWatermark": {
+      "sourcePath": "<path/to/official-logo.png>",
+      "lockupText": "<YOUR_BRAND_NAME>",
+      "widthPxRange": [110, 180]
+    }
+  },
+  "formats": {
+    "feed_4_5": {
+      "width": 1080,
+      "height": 1350,
+      "aspect": "4:5",
+      "safeZone": { "xMin": 34, "xMax": 1046, "yMin": 40, "yMax": 1100, "centralColumnWidth": 1012, "lateralBleedPx": 34, "bottomDeadZonePx": 250 }
+    },
+    "grid_3_4": {
+      "width": 1080,
+      "height": 1440,
+      "aspect": "3:4",
+      "safeZone": { "xMin": 34, "xMax": 1046, "yMin": 45, "yMax": 1190, "centralColumnWidth": 1012, "lateralBleedPx": 34, "bottomDeadZonePx": 250 }
+    },
+    "story_9_16": {
+      "width": 1080,
+      "height": 1920,
+      "aspect": "9:16",
+      "safeZone": { "xMin": 64, "xMax": 1016, "yMin": 285, "yMax": 1248, "topClearPx": 285, "bottomClearPx": 672 },
+      "exclusions": [
+        { "name": "meta_top_chrome", "x": 0, "y": 0, "width": 1080, "height": 269 },
+        { "name": "meta_right_action_rail", "x": 853, "y": 1152, "width": 227, "height": 768 },
+        { "name": "meta_bottom_caption_cta", "x": 0, "y": 1248, "width": 1080, "height": 672 }
+      ]
+    },
+    "video_9_16": {
+      "width": 1080,
+      "height": 1920,
+      "aspect": "9:16",
+      "maxDurationSec": 59,
+      "targetLufs": -14,
+      "safeZone": { "xMin": 96, "xMax": 888, "yMin": 288, "yMax": 1248, "topClearPx": 288, "bottomClearPx": 672, "leftClearPx": 96, "rightClearPx": 192 },
+      "subtitles": { "maxLines": 2, "maxWordsPerLine": 5 }
+    }
+  },
+  "carousel": {
+    "maxSlides": 10,
+    "recommendedSlides": [5, 7],
+    "maxHeadlineWordsPerSlide": 8,
+    "maxPointsPerSlide": 1,
+    "slide2ActsAsSecondCover": true,
+    "gridPreviewColumns": 3,
+    "gridPreviewAspect": "3:4"
+  },
+  "copyLimits": {
+    "maxWordsOnCanvas": 10,
+    "maxBodyParagraphs": 0,
+    "captionPreFoldMaxChars": 120
+  },
+  "forbiddenTerms": [
+    "Ver más",
+    "Leer más",
+    "Haz clic aquí",
+    "Solicitar ahora",
+    "Cotizar ahora"
+  ],
+  "forbiddenNodeTypes": [
+    "button",
+    "cta-button",
+    "card",
+    "feature-grid",
+    "card-grid",
+    "phone-mockup",
+    "browser-mockup",
+    "device-frame",
+    "top-navbar",
+    "body-paragraph",
+    "fake-timeline"
+  ]
+}

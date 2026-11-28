@@ -2,8 +2,9 @@
 Endpoints de FastAPI para servicios de Google Maps
 Path: backend/app/api/maps.py
 """
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Depends, Query
 from typing import List
+from app.core.security import get_current_user
 from app.services.maps_service import maps_service
 from app.schemas.maps import (
     GeocodeRequest,
@@ -40,7 +41,8 @@ router = APIRouter(prefix="/maps", tags=["maps"])
     """
 )
 async def geocode_address(
-    request: GeocodeRequest
+    request: GeocodeRequest,
+    current_user: dict = Depends(get_current_user),
 ):
     """
     Geocodificar una dirección
@@ -66,12 +68,13 @@ async def geocode_address(
     - Para mostrar direcciones en un mapa
     - Para obtener la dirección de un técnico en tiempo real
     
-    **No requiere autenticación** - Endpoint público
+    **Requiere autenticación**
     """
 )
 async def reverse_geocode(
     latitude: float = Query(..., ge=-90, le=90, description="Latitud"),
-    longitude: float = Query(..., ge=-180, le=180, description="Longitud")
+    longitude: float = Query(..., ge=-180, le=180, description="Longitud"),
+    current_user: dict = Depends(get_current_user),
 ):
     """
     Obtener dirección desde coordenadas
@@ -101,7 +104,7 @@ async def reverse_geocode(
     - Para mostrar distancia entre cliente y técnico
     - Para filtrar técnicos por cercanía
     
-    **No requiere autenticación** - Endpoint público
+    **Requiere autenticación**
     """
 )
 async def calculate_distance(
@@ -109,7 +112,8 @@ async def calculate_distance(
     origin_lon: float = Query(..., description="Longitud origen"),
     dest_lat: float = Query(..., description="Latitud destino"),
     dest_lon: float = Query(..., description="Longitud destino"),
-    mode: str = Query("driving", description="Modo de transporte")
+    mode: str = Query("driving", description="Modo de transporte"),
+    current_user: dict = Depends(get_current_user),
 ):
     """
     Calcular distancia y tiempo entre dos puntos
@@ -141,13 +145,14 @@ async def calculate_distance(
     → Retorna: ["Calle 50 #45-30", "Calle 50 #60-20", ...]
     ```
     
-    **No requiere autenticación** - Endpoint público
+    **Requiere autenticación**
     """
 )
 async def autocomplete_address(
     input_text: str = Query(..., min_length=3, description="Texto a autocompletar"),
     city: str = Query(None, description="Ciudad para filtrar"),
-    country: str = Query("co", description="Código de país (ISO)")
+    country: str = Query("co", description="Código de país (ISO)"),
+    current_user: dict = Depends(get_current_user),
 ):
     """
     Autocompletar dirección
@@ -180,11 +185,12 @@ async def autocomplete_address(
     - Para corregir direcciones mal escritas
     - Para validar formularios
     
-    **No requiere autenticación** - Endpoint público
+    **Requiere autenticación**
     """
 )
 async def validate_address(
-    request: GeocodeRequest
+    request: GeocodeRequest,
+    current_user: dict = Depends(get_current_user),
 ):
     """
     Validar si una dirección existe
@@ -250,36 +256,22 @@ async def calculate_haversine_distance(
 )
 async def maps_health():
     """
-    Verificar configuración de Google Maps
+    Verificar configuración de Google Maps sin consumir cuota externa.
     """
     if not maps_service.gmaps:
         return MapsHealthResponse(
             status="unavailable",
             message="Google Maps API key no configurada",
             api_key_set=False,
-            test_geocode=None
+            test_geocode=None,
         )
-    
-    try:
-        # Hacer un geocode simple para verificar que funciona
-        test_result = await maps_service.geocode_address(
-            "Medellín, Colombia",
-            country="Colombia"
-        )
-        
-        return MapsHealthResponse(
-            status="healthy",
-            message="Google Maps API funcionando correctamente",
-            api_key_set=True,
-            test_geocode=test_result["formatted_address"]
-        )
-    except Exception as e:
-        return MapsHealthResponse(
-            status="error",
-            message=f"Error al conectar con Google Maps: {str(e)}",
-            api_key_set=True,
-            test_geocode=None
-        )
+
+    return MapsHealthResponse(
+        status="healthy",
+        message="Google Maps API configurada correctamente",
+        api_key_set=True,
+        test_geocode=None,
+    )
 
 
 # ============================================

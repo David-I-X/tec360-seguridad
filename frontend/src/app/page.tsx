@@ -3,19 +3,19 @@ import { Features } from "@/components/features"
 import { Metadata } from "next"
 
 export const metadata: Metadata = {
-  title: "Tec360 Seguridad | Telemetría Satelital, Reacción 24/7 & Mecánica a Domicilio",
+  title: "ORVA — Control & Asistencia Vehicular | Telemetría, Reacción 24/7 & Campo",
   description:
-    "Plataforma de seguridad y asistencia vehicular en Colombia: instalaciones de GPS 4G anti-jammer y dashcams HD, equipo de reacción 24/7 y mecánica básica a domicilio por técnicos certificados.",
+    "Ecosistema ORVA en Colombia: ORVA Live (instalación OEM oculta y telemetría GPS 10s), ORVA Campo (mecánica preventiva < 30 min en sitio), ORVA 24/7 (corte 0 km/h) y ORVA Flotas B2B con técnicos certificados.",
   openGraph: {
-    title: "Blindaje Vehicular 360°, Equipo de Reacción & Mecánica Básica | Tec360 Seguridad",
+    title: "ORVA — Control & Asistencia Vehicular",
     description:
-      "Instalaciones telemáticas, corte de motor remoto inmediato, equipo de reacción 24/7 y mecánica básica express con técnicos certificados en toda Colombia.",
+      "Instalaciones OEM ocultas, corte seguro a 0 km/h, reacción policial 24/7 y mecánica preventiva en sitio en toda Colombia.",
   },
 }
 
 export default function Home() {
   return (
-    <main className="min-h-screen bg-[#050810] text-[#F8FAFC] overflow-x-clip">
+    <main className="min-h-screen bg-[#0B0B0D] text-[#E2E8F0] overflow-x-clip">
       <Hero />
       <Features />
     </main>

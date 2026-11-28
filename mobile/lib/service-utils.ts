@@ -1,5 +1,5 @@
 /**
- * Utilidades compartidas de dominio para servicios Tec360 en app móvil.
+ * Utilidades compartidas de dominio para servicios ORVA en app móvil.
  */
 
 import { API_URL } from '@/lib/api';
@@ -13,7 +13,17 @@ export const QUICK_MECHANICS_TYPES = [
   'spark_bulbs_wipers',
 ] as const;
 
-export function isQuickMechanicsService(service: any): boolean {
+export interface ServiceLike {
+  service_type?: string | null;
+  description?: string | null;
+  client_notes?: string | null;
+  service_metadata?: {
+    service_category?: string | null;
+    client_notes?: string | null;
+  } | null;
+}
+
+export function isQuickMechanicsService(service?: ServiceLike | null): boolean {
   if (!service) return false;
   const type = String(service.service_type || '').toLowerCase();
   const category = String(service.service_metadata?.service_category || '').toLowerCase();
@@ -24,14 +34,14 @@ export function isQuickMechanicsService(service: any): boolean {
   );
 }
 
-export function requiresVehicleInspection(service: any): boolean {
+export function requiresVehicleInspection(service?: ServiceLike | null): boolean {
   if (!service) return false;
   const type = String(service.service_type || '').toLowerCase();
   if (type === 'vehicle_recovery') return false;
   return !isQuickMechanicsService(service);
 }
 
-export function getClientObservations(service: any): {
+export function getClientObservations(service?: ServiceLike | null): {
   primary: string | null;
   notes: string | null;
 } {

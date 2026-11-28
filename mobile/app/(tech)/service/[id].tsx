@@ -1,101 +1,228 @@
-import React, { useEffect, useState, useCallback, useRef } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  View, Text, StyleSheet, ScrollView, TouchableOpacity,
-  ActivityIndicator, Alert, Image, Dimensions, Linking, Platform, RefreshControl,
-  Modal, TextInput, KeyboardAvoidingView,
+  ActivityIndicator,
+  Alert,
+  Dimensions,
+  Image,
+  KeyboardAvoidingView,
+  Linking,
+  Modal,
+  Platform,
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
 } from 'react-native';
-import { useRouter, useLocalSearchParams } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { type Href, useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { LinearGradient } from 'expo-linear-gradient';
-
 import { Marker } from 'react-native-maps';
 import * as Location from 'expo-location';
 import * as ImagePicker from 'expo-image-picker';
 import * as ImageManipulator from 'expo-image-manipulator';
-import { getServiceById, fetchWithAuth, getAuthToken, API_URL } from '@/lib/api';
-import { requiresVehicleInspection, getClientObservations, getMobileImageUrl } from '@/lib/service-utils';
+import { API_URL, fetchWithAuth, getAuthToken, getServiceById } from '@/lib/api';
 import {
-  TecMapView,
-  TecMapViewRef,
-  OriginHaloMarker,
+  getClientObservations,
+  getMobileImageUrl,
+  requiresVehicleInspection,
+  type ServiceLike,
+} from '@/lib/service-utils';
+import { safeOpenHttpsUrl } from '@/lib/safe-url';
+import {
+  DESTINATION_ANCHOR,
   DestinationSquircleMarker,
   GradientRoute,
-  DESTINATION_ANCHOR,
   ORIGIN_ANCHOR,
+  OriginHaloMarker,
+  TecMapView,
+  type TecMapViewRef,
 } from '@/components/map';
 import { serviceWebSocket } from '@/lib/websocket';
 import VehicleInspectionSheet from '@/components/technician/VehicleInspectionSheet';
-import { COLORS, SPACING, RADIUS, FONTS } from '@/constants/theme';
+import {
+  DOCK_CLEARANCE,
+  FONTS,
+  MONO_FONT,
+  NEU,
+  RADIUS,
+  SPACING,
+  TABULAR_NUMS,
+} from '@/constants/theme';
+import { useAppTheme } from '@/lib/theme-context';
+import { type LedTone, NeuButton, NeuFlatReadout, NeuWell, StatusLed } from '@/components/neu';
 
-const SCREEN_WIDTH = Dimensions.get('window').width;
-
+type IconName = keyof typeof Ionicons.glyphMap;
 type StatusFlow = 'en_route' | 'arrived' | 'in_progress' | 'completed';
 
-const STATUS_ACTIONS: Record<string, { label: string; next: StatusFlow; emoji: string; colors: [string, string] }> = {
-  assigned: { label: 'En Camino', next: 'en_route', emoji: '🚗', colors: ['#8b5cf6', '#7c3aed'] },
-  en_route: { label: 'Ya Llegué', next: 'arrived', emoji: '📍', colors: ['#f97316', '#ea580c'] },
-  arrived: { label: 'Iniciar Trabajo', next: 'in_progress', emoji: '🔧', colors: ['#a855f7', '#9333ea'] },
-  in_progress: { label: 'Finalizar', next: 'completed', emoji: '✅', colors: ['#22c55e', '#16a34a'] },
+interface TechServiceClient {
+  full_name?: string;
+  phone?: string | null;
+  avatar_url?: string | null;
+}
+
+interface TechVehicleInspection {
+  client_confirmed?: boolean;
+  client_confirmed_at?: string;
+  [key: string]: unknown;
+}
+
+interface TechServiceDetail extends ServiceLike {
+  id: string;
+  title?: string;
+  status: string;
+  service_address?: string | null;
+  service_city?: string | null;
+  service_lat?: number | null;
+  service_lon?: number | null;
+  scheduled_date?: string | null;
+  requested_date?: string | null;
+  created_at?: string | null;
+  vehicle_type?: string | null;
+  vehicle_model?: string | null;
+  vehicle_plate?: string | null;
+  vehicle_photo_url?: string | null;
+  estimated_price?: number | null;
+  final_price?: number | null;
+  commission_amount?: number | null;
+  warranty_status?: string | null;
+  warranty_days_left?: number | null;
+  tech_pdf_url?: string | null;
+  tech_invoice_number?: string | null;
+  pdf_url?: string | null;
+  invoice_number?: string | null;
+  client?: TechServiceClient | null;
+  service_metadata?: {
+    service_category?: string | null;
+    client_notes?: string | null;
+    supplies_provider?: string | null;
+    supplies_notes?: string | null;
+    vehicle_inspection?: TechVehicleInspection | null;
+  } | null;
+}
+
+interface UploadPhotoPart {
+  uri: string;
+  name: string;
+  type: string;
+}
+
+const SCREEN_WIDTH = Dimensions.get('window').width;
+const WALLET_ROUTE: Href = '/(tech)/wallet';
+
+const STATUS_ACTIONS: Record<
+  string,
+  { label: string; next: StatusFlow; icon: IconName; ledTone: LedTone }
+> = {
+  assigned: { label: 'EN CAMINO →', next: 'en_route', icon: 'car-outline', ledTone: 'violet' },
+  en_route: { label: 'YA LLEGUÉ →', next: 'arrived', icon: 'location-outline', ledTone: 'amber' },
+  arrived: {
+    label: 'INICIAR TRABAJO →',
+    next: 'in_progress',
+    icon: 'construct-outline',
+    ledTone: 'violet',
+  },
+  in_progress: {
+    label: 'FINALIZAR SERVICIO →',
+    next: 'completed',
+    icon: 'checkmark-circle-outline',
+    ledTone: 'violet',
+  },
 };
 
 function decodePolyline(encoded: string) {
-    let points = [];
-    let index = 0, len = encoded.length;
-    let lat = 0, lng = 0;
-    while (index < len) {
-        let b, shift = 0, result = 0;
-        do {
-            b = encoded.charAt(index++).charCodeAt(0) - 63;
-            result |= (b & 0x1f) << shift;
-            shift += 5;
-        } while (b >= 0x20);
-        let dlat = ((result & 1) != 0 ? ~(result >> 1) : (result >> 1));
-        lat += dlat;
-        shift = 0;
-        result = 0;
-        do {
-            b = encoded.charAt(index++).charCodeAt(0) - 63;
-            result |= (b & 0x1f) << shift;
-            shift += 5;
-        } while (b >= 0x20);
-        let dlng = ((result & 1) != 0 ? ~(result >> 1) : (result >> 1));
-        lng += dlng;
-        points.push({ latitude: (lat / 1E5), longitude: (lng / 1E5) });
-    }
-    return points;
+  const points: { latitude: number; longitude: number }[] = [];
+  let index = 0;
+  const len = encoded.length;
+  let lat = 0;
+  let lng = 0;
+
+  while (index < len) {
+    let b = 0;
+    let shift = 0;
+    let result = 0;
+    do {
+      b = encoded.charAt(index++).charCodeAt(0) - 63;
+      result |= (b & 0x1f) << shift;
+      shift += 5;
+    } while (b >= 0x20);
+    const dlat = (result & 1) !== 0 ? ~(result >> 1) : result >> 1;
+    lat += dlat;
+
+    shift = 0;
+    result = 0;
+    do {
+      b = encoded.charAt(index++).charCodeAt(0) - 63;
+      result |= (b & 0x1f) << shift;
+      shift += 5;
+    } while (b >= 0x20);
+    const dlng = (result & 1) !== 0 ? ~(result >> 1) : result >> 1;
+    lng += dlng;
+
+    points.push({ latitude: lat / 1e5, longitude: lng / 1e5 });
+  }
+  return points;
 }
 
 // ─── Fetch real road route from Google Maps / OSRM ───
 async function fetchRouteCoordinates(
-  originLat: number, originLng: number,
-  destLat: number, destLng: number
-): Promise<{ coords: { latitude: number; longitude: number }[]; duration: string; distance: string }> {
-  try {
-    const apiKey = process.env.EXPO_PUBLIC_GOOGLE_MAPS_KEY || "AIzaSyCu1NMEsMIIiY1LoOKlzrSovS-r4jTWWFY";
-    const url = `https://maps.googleapis.com/maps/api/directions/json?origin=${originLat},${originLng}&destination=${destLat},${destLng}&key=${apiKey}`;
-    const res = await fetch(url);
-    const data = await res.json();
-    if (data.routes && data.routes.length > 0) {
-      const route = data.routes[0];
-      const coords = decodePolyline(route.overview_polyline.points);
-      const leg = route.legs[0];
-      return { coords, duration: leg.duration.text, distance: leg.distance.text };
+  originLat: number,
+  originLng: number,
+  destLat: number,
+  destLng: number
+): Promise<{
+  coords: { latitude: number; longitude: number }[];
+  duration: string;
+  distance: string;
+}> {
+  const apiKey = process.env.EXPO_PUBLIC_GOOGLE_MAPS_KEY;
+  if (apiKey) {
+    try {
+      const url = `https://maps.googleapis.com/maps/api/directions/json?origin=${originLat},${originLng}&destination=${destLat},${destLng}&key=${apiKey}`;
+      const res = await fetch(url);
+      if (res.ok) {
+        const data = (await res.json()) as {
+          routes?: {
+            overview_polyline: { points: string };
+            legs: { duration: { text: string }; distance: { text: string } }[];
+          }[];
+        };
+        if (data.routes && data.routes.length > 0) {
+          const route = data.routes[0];
+          const coords = decodePolyline(route.overview_polyline.points);
+          const leg = route.legs[0];
+          return { coords, duration: leg.duration.text, distance: leg.distance.text };
+        }
+      }
+    } catch (e) {
+      console.warn('[Route] Google Maps fetch failed:', e);
     }
-  } catch (e) {
-    console.warn('[Route] Google Maps fetch failed:', e);
   }
 
   // Fallback to OSRM
   try {
     const url = `https://router.project-osrm.org/route/v1/driving/${originLng},${originLat};${destLng},${destLat}?overview=full&geometries=geojson`;
     const res = await fetch(url);
-    const data = await res.json();
-    if (data.routes && data.routes.length > 0) {
-      const route = data.routes[0];
-      const coords = route.geometry.coordinates.map((c: number[]) => ({ latitude: c[1], longitude: c[0] }));
-      const mins = Math.round(route.duration / 60);
-      const km = (route.distance / 1000).toFixed(1);
-      return { coords, duration: `${mins} min`, distance: `${km} km` };
+    if (res.ok) {
+      const data = (await res.json()) as {
+        routes?: {
+          geometry: { coordinates: number[][] };
+          duration: number;
+          distance: number;
+        }[];
+      };
+      if (data.routes && data.routes.length > 0) {
+        const route = data.routes[0];
+        const coords = route.geometry.coordinates.map((c) => ({
+          latitude: c[1],
+          longitude: c[0],
+        }));
+        const mins = Math.round(route.duration / 60);
+        const km = (route.distance / 1000).toFixed(1);
+        return { coords, duration: `${mins} min`, distance: `${km} km` };
+      }
     }
   } catch (e) {
     console.warn('[Route] OSRM fetch failed:', e);
@@ -108,14 +235,21 @@ async function fetchRouteCoordinates(
       { latitude: destLat, longitude: destLng },
     ],
     duration: '',
-    distance: ''
+    distance: '',
   };
 }
 
 export default function TechServiceScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const [service, setService] = useState<any>(null);
+  const { palette, polarity, isDark } = useAppTheme();
+  const accentFg = isDark ? palette.text : palette.primary;
+  const amberFg = isDark ? palette.amber : accentFg;
+  const raisedSmSurface = isDark ? NEU.raisedSm : NEU.raisedLight;
+  const insetSurface = isDark ? NEU.inset : NEU.insetLight;
+
+  const [service, setService] = useState<TechServiceDetail | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isUpdating, setIsUpdating] = useState(false);
   const [myLocation, setMyLocation] = useState<{ lat: number; lng: number } | null>(null);
@@ -124,6 +258,8 @@ export default function TechServiceScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [paymentRegistered, setPaymentRegistered] = useState(false);
   const [isRegisteringPayment, setIsRegisteringPayment] = useState(false);
+  const [cashModalVisible, setCashModalVisible] = useState(false);
+  const [cashAmountInput, setCashAmountInput] = useState('');
   const [incidentModalVisible, setIncidentModalVisible] = useState(false);
   const [incidentData, setIncidentData] = useState({ type: 'other', desc: '' });
   const [isSubmittingIncident, setIsSubmittingIncident] = useState(false);
@@ -134,35 +270,59 @@ export default function TechServiceScreen() {
   const [zoomPhotoUrl, setZoomPhotoUrl] = useState<string | null>(null);
   const [isAccepting, setIsAccepting] = useState(false);
 
-  const handleAcceptFromDetail = async () => {
-    setIsAccepting(true);
-    try {
-      const res = await fetchWithAuth(`/services/${id}/accept`, { method: 'POST' });
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
-        throw new Error(data.detail || 'No se pudo aceptar el servicio');
-      }
-      await loadService();
-      Alert.alert('¡Servicio Aceptado!', 'El servicio ha sido asignado a tu cuenta.');
-    } catch (e: any) {
-      Alert.alert('Error', e.message || 'No se pudo aceptar el servicio');
-    } finally {
-      setIsAccepting(false);
-    }
-  };
   const locationSubscription = useRef<Location.LocationSubscription | null>(null);
   const mapRef = useRef<TecMapViewRef | null>(null);
   const lastRouteFetch = useRef<{ lat: number; lng: number } | null>(null);
 
   const loadService = useCallback(async () => {
+    if (!id) {
+      setIsLoading(false);
+      setRefreshing(false);
+      return;
+    }
     try {
-      const data = await getServiceById(id!);
-      setService(data.service || data);
-    } catch (e) { console.error(e); }
-    finally { setIsLoading(false); setRefreshing(false); }
+      const data = await getServiceById<TechServiceDetail | { service?: TechServiceDetail }>(id);
+      if ('service' in data && data.service) {
+        setService(data.service);
+      } else {
+        setService(data as TechServiceDetail);
+      }
+    } catch (e) {
+      console.error(e);
+    } finally {
+      setIsLoading(false);
+      setRefreshing(false);
+    }
   }, [id]);
 
-  useEffect(() => { loadService(); }, [loadService]);
+  useEffect(() => {
+    loadService();
+  }, [loadService]);
+
+  const handleAcceptFromDetail = async () => {
+    setIsAccepting(true);
+    try {
+      const res = await fetchWithAuth(`/services/${id}/accept`, { method: 'POST' });
+      if (!res.ok) {
+        const data = (await res.json().catch(() => ({}))) as { detail?: string };
+        throw new Error(data.detail || 'No se pudo aceptar el servicio');
+      }
+      await loadService();
+      Alert.alert('Servicio Aceptado', 'El servicio ha sido asignado a tu cuenta.');
+    } catch (e: unknown) {
+      const msg = e instanceof Error ? e.message : 'No se pudo aceptar el servicio';
+      if (/cr[eé]ditos insuficientes|saldo insuficiente|cupo individual insuficiente/i.test(msg)) {
+        Alert.alert('Créditos insuficientes', msg, [
+          { text: 'Cancelar', style: 'cancel' },
+          { text: 'Ir a Billetera', onPress: () => router.push(WALLET_ROUTE) },
+        ]);
+      } else {
+        Alert.alert('Error', msg);
+      }
+    } finally {
+      setIsAccepting(false);
+    }
+  };
 
   // WebSocket connection
   useEffect(() => {
@@ -174,30 +334,45 @@ export default function TechServiceScreen() {
       serviceWebSocket.connect(id, token);
       unsub = serviceWebSocket.onMessage((msg) => {
         if (msg.type === 'status_update') {
-          setService((prev: any) => prev ? { ...prev, status: msg.data.status } : prev);
+          const nextStatus = typeof msg.data?.status === 'string' ? msg.data.status : null;
+          if (nextStatus) {
+            setService((prev) => (prev ? { ...prev, status: nextStatus } : prev));
+          }
         } else if (msg.type === 'inspection_confirmed') {
-          setService((prev: any) => {
+          const confirmedAt =
+            typeof msg.data?.confirmed_at === 'string'
+              ? msg.data.confirmed_at
+              : new Date().toISOString();
+          setService((prev) => {
             if (!prev) return prev;
             const meta = { ...(prev.service_metadata || {}) };
             if (meta.vehicle_inspection) {
-              meta.vehicle_inspection.client_confirmed = true;
-              meta.vehicle_inspection.client_confirmed_at = msg.data?.confirmed_at || new Date().toISOString();
+              meta.vehicle_inspection = {
+                ...meta.vehicle_inspection,
+                client_confirmed: true,
+                client_confirmed_at: confirmedAt,
+              };
             }
             return { ...prev, service_metadata: meta };
           });
           Alert.alert(
-            '✅ Inspección confirmada',
+            'Inspección confirmada',
             'El cliente ha aprobado el estado previo del vehículo. Ya puedes iniciar el trabajo técnico.'
           );
         }
       });
     })();
-    return () => { serviceWebSocket.disconnect(); unsub?.(); };
+    return () => {
+      serviceWebSocket.disconnect();
+      unsub?.();
+    };
   }, [id]);
+
+  const serviceStatus = service?.status;
 
   // GPS Tracking
   useEffect(() => {
-    if (!service || !['en_route', 'in_progress'].includes(service.status)) return;
+    if (!serviceStatus || !['en_route', 'in_progress'].includes(serviceStatus)) return;
 
     (async () => {
       const { status } = await Location.requestForegroundPermissionsAsync();
@@ -212,24 +387,27 @@ export default function TechServiceScreen() {
       );
     })();
 
-    return () => { locationSubscription.current?.remove(); };
-  }, [service?.status]);
+    return () => {
+      locationSubscription.current?.remove();
+    };
+  }, [serviceStatus]);
 
   // Get initial location
   useEffect(() => {
     (async () => {
       const { status } = await Location.requestForegroundPermissionsAsync();
       if (status !== 'granted') return;
-      const loc = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+      const loc = await Location.getCurrentPositionAsync({
+        accuracy: Location.Accuracy.Balanced,
+      });
       setMyLocation({ lat: loc.coords.latitude, lng: loc.coords.longitude });
     })();
   }, []);
 
-  // ─── Fetch real road route when location changes significantly ───
+  // Fetch real road route when location changes significantly
   useEffect(() => {
     if (!myLocation || !service?.service_lat || !service?.service_lon) return;
 
-    // Only re-fetch if moved >200m
     if (lastRouteFetch.current) {
       const dlat = Math.abs(myLocation.lat - lastRouteFetch.current.lat);
       const dlng = Math.abs(myLocation.lng - lastRouteFetch.current.lng);
@@ -240,8 +418,10 @@ export default function TechServiceScreen() {
 
     (async () => {
       const result = await fetchRouteCoordinates(
-        myLocation.lat, myLocation.lng,
-        service.service_lat, service.service_lon
+        myLocation.lat,
+        myLocation.lng,
+        service.service_lat!,
+        service.service_lon!
       );
       if (result.coords.length > 0) {
         setRouteCoords(result.coords);
@@ -250,57 +430,30 @@ export default function TechServiceScreen() {
     })();
   }, [myLocation, service?.service_lat, service?.service_lon]);
 
-  const isRecovery = service?.service_type === 'vehicle_recovery';
+  // Check if payment already registered for this service
+  useEffect(() => {
+    if (!serviceStatus || !['completed', 'confirmed'].includes(serviceStatus) || !id) return;
+    (async () => {
+      try {
+        const res = await fetchWithAuth(`/payments/service/${id}`);
+        if (res.ok) {
+          const data = (await res.json()) as { id?: string };
+          if (data && data.id) setPaymentRegistered(true);
+        }
+      } catch {
+        // Silenciado si aún no existe registro de cobro
+      }
+    })();
+  }, [serviceStatus, id]);
+
   const requiresInspection = requiresVehicleInspection(service);
   const inspection = service?.service_metadata?.vehicle_inspection;
   const hasInspection = !!inspection;
-  const isInspectionConfirmed = requiresInspection ? (inspection?.client_confirmed || false) : true;
+  const isInspectionConfirmed = requiresInspection
+    ? inspection?.client_confirmed || false
+    : true;
 
-  const handleStatusChange = async () => {
-    const action = STATUS_ACTIONS[service?.status];
-    if (!action) return;
-
-    if (action.next === 'in_progress') {
-      if (requiresInspection && !isInspectionConfirmed) {
-        setInspectionVisible(true);
-        return;
-      }
-    }
-
-    if (action.next === 'in_progress' || action.next === 'completed') {
-      const stage = action.next === 'in_progress' ? 'before' : 'after';
-      const photo = await capturePhoto(stage);
-      if (!photo) {
-        Alert.alert('Foto requerida', `Necesitas tomar una foto ${stage === 'before' ? 'antes de iniciar' : 'del resultado final'}.`);
-        return;
-      }
-      await uploadEvidence(photo, stage);
-    }
-
-    setIsUpdating(true);
-    try {
-      const res = await fetchWithAuth(`/services/${id}/status?new_status=${action.next}`, {
-        method: 'PATCH',
-      });
-      if (!res.ok) {
-        const errData = await res.json().catch(() => ({}));
-        throw new Error(errData.detail || 'No se pudo actualizar el estado del servicio');
-      }
-      setService((prev: any) => prev ? { ...prev, status: action.next } : prev);
-
-      if (action.next === 'completed') {
-        Alert.alert('¡Servicio completado!', 'Esperando confirmación de conformidad del cliente.', [
-          { text: 'OK', onPress: () => router.replace('/(tech)/dashboard') },
-        ]);
-      }
-    } catch (err: any) {
-      Alert.alert('Error', err.message);
-    } finally {
-      setIsUpdating(false);
-    }
-  };
-
-  const capturePhoto = async (stage: string): Promise<string | null> => {
+  const capturePhoto = async (): Promise<string | null> => {
     const result = await ImagePicker.launchCameraAsync({ quality: 0.8, allowsEditing: false });
     if (result.canceled || !result.assets[0]) return null;
     const compressed = await ImageManipulator.manipulateAsync(
@@ -312,30 +465,75 @@ export default function TechServiceScreen() {
   };
 
   const uploadEvidence = async (uri: string, stage: string) => {
+    const filePart: UploadPhotoPart = {
+      uri,
+      name: `${stage}.jpg`,
+      type: 'image/jpeg',
+    };
     const formData = new FormData();
-    formData.append('file', { uri, name: `${stage}.jpg`, type: 'image/jpeg' } as any);
-    formData.append('service_id', id!);
+    formData.append('file', filePart as unknown as Blob);
+    formData.append('service_id', id ?? '');
     formData.append('image_type', stage);
-    const res = await fetchWithAuth('/uploads/service-photo', { method: 'POST', body: formData });
+    const res = await fetchWithAuth('/uploads/service-photo', {
+      method: 'POST',
+      body: formData,
+    });
     if (!res.ok) {
-      const errData = await res.json().catch(() => ({}));
+      const errData = (await res.json().catch(() => ({}))) as { detail?: string };
       throw new Error(errData.detail || 'Error al subir fotografía de evidencia');
     }
   };
 
-  // Check if payment already registered for this service
-  useEffect(() => {
-    if (!service || !['completed', 'confirmed'].includes(service.status)) return;
-    (async () => {
-      try {
-        const res = await fetchWithAuth(`/payments/service/${id}`);
-        if (res.ok) {
-          const data = await res.json();
-          if (data && data.id) setPaymentRegistered(true);
+  const handleStatusChange = async () => {
+    const action = service?.status ? STATUS_ACTIONS[service.status] : undefined;
+    if (!action) return;
+
+    if (action.next === 'in_progress') {
+      if (requiresInspection && !isInspectionConfirmed) {
+        setInspectionVisible(true);
+        return;
+      }
+    }
+
+    try {
+      if (action.next === 'in_progress' || action.next === 'completed') {
+        const stage = action.next === 'in_progress' ? 'before' : 'after';
+        const photo = await capturePhoto();
+        if (!photo) {
+          Alert.alert(
+            'Foto requerida',
+            `Necesitas tomar una foto ${stage === 'before' ? 'antes de iniciar' : 'del resultado final'}.`
+          );
+          return;
         }
-      } catch (_) {}
-    })();
-  }, [service?.status, id]);
+        setIsUpdating(true);
+        await uploadEvidence(photo, stage);
+      } else {
+        setIsUpdating(true);
+      }
+
+      const res = await fetchWithAuth(`/services/${id}/status?new_status=${action.next}`, {
+        method: 'PATCH',
+      });
+      if (!res.ok) {
+        const errData = (await res.json().catch(() => ({}))) as { detail?: string };
+        throw new Error(errData.detail || 'No se pudo actualizar el estado del servicio');
+      }
+      setService((prev) => (prev ? { ...prev, status: action.next } : prev));
+
+      if (action.next === 'completed') {
+        Alert.alert(
+          'Servicio completado',
+          'Ya puedes registrar el cobro al cliente mientras esperas su confirmación de conformidad.'
+        );
+      }
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'No se pudo actualizar el estado';
+      Alert.alert('Error', msg);
+    } finally {
+      setIsUpdating(false);
+    }
+  };
 
   const registerCashPayment = async (amountStr: string) => {
     const amount = parseFloat(amountStr);
@@ -351,13 +549,17 @@ export default function TechServiceScreen() {
         body: JSON.stringify({ service_id: id, amount }),
       });
       if (!res.ok) {
-        const err = await res.json().catch(() => ({}));
+        const err = (await res.json().catch(() => ({}))) as { detail?: string };
         throw new Error(err.detail || 'Error al registrar pago');
       }
       setPaymentRegistered(true);
-      Alert.alert('✅ Pago registrado', `$${amount.toLocaleString('es-CO')} COP registrado exitosamente.`);
-    } catch (err: any) {
-      Alert.alert('Error', err.message);
+      Alert.alert(
+        'Pago registrado',
+        `$${Math.round(amount).toLocaleString('es-CO')} COP registrado exitosamente.`
+      );
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Error al registrar pago';
+      Alert.alert('Error', msg);
     } finally {
       setIsRegisteringPayment(false);
     }
@@ -365,7 +567,7 @@ export default function TechServiceScreen() {
 
   const handleReportIncident = async () => {
     if (!incidentData.desc || incidentData.desc.length < 10) {
-      Alert.alert('Error', 'La descripción debe tener al menos 10 caracteres');
+      Alert.alert('Descripción requerida', 'La descripción debe tener al menos 10 caracteres.');
       return;
     }
     setIsSubmittingIncident(true);
@@ -375,16 +577,17 @@ export default function TechServiceScreen() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           incident_type: incidentData.type,
-          description: incidentData.desc
-        })
+          description: incidentData.desc,
+        }),
       });
       if (!res.ok) throw new Error('Error al reportar incidente');
       Alert.alert('Incidente reportado', 'El equipo de soporte ha sido notificado.');
       setIncidentModalVisible(false);
       setIncidentData({ type: 'other', desc: '' });
       loadService();
-    } catch (e: any) {
-      Alert.alert('Error', e.message);
+    } catch (e: unknown) {
+      const msg = e instanceof Error ? e.message : 'Error al reportar incidente';
+      Alert.alert('Error', msg);
     } finally {
       setIsSubmittingIncident(false);
     }
@@ -393,7 +596,7 @@ export default function TechServiceScreen() {
   const handlePriceAdjustment = async () => {
     const amount = Number(adjustmentData.amount);
     if (!amount || amount <= 0 || !adjustmentData.desc) {
-      Alert.alert('Error', 'Ingresa un monto válido y una descripción');
+      Alert.alert('Datos incompletos', 'Ingresa un monto válido y una descripción.');
       return;
     }
     setIsSubmittingAdjustment(true);
@@ -403,37 +606,42 @@ export default function TechServiceScreen() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           amount,
-          description: adjustmentData.desc
-        })
+          description: adjustmentData.desc,
+        }),
       });
       if (!res.ok) throw new Error('Error al solicitar ajuste');
       Alert.alert('Solicitud enviada', 'El cliente debe aprobar este ajuste.');
       setAdjustmentModalVisible(false);
       setAdjustmentData({ amount: '', desc: '' });
-    } catch (e: any) {
-      Alert.alert('Error', e.message);
+    } catch (e: unknown) {
+      const msg = e instanceof Error ? e.message : 'Error al solicitar ajuste';
+      Alert.alert('Error', msg);
     } finally {
       setIsSubmittingAdjustment(false);
     }
   };
 
   if (isLoading) {
-    return <View style={styles.centered}><ActivityIndicator size="large" color="#8b5cf6" /></View>;
+    return (
+      <View style={[styles.centered, { backgroundColor: palette.bg }]}>
+        <ActivityIndicator size="large" color={accentFg} />
+      </View>
+    );
   }
 
-  const action = STATUS_ACTIONS[service?.status];
+  const action = service?.status ? STATUS_ACTIONS[service.status] : undefined;
   const client = service?.client;
   const staticUrl = API_URL.replace(/\/api\/?$/, '');
   const serviceLat = service?.service_lat || 6.2518;
   const serviceLng = service?.service_lon || -75.5636;
-  const isTracking = ['en_route', 'in_progress'].includes(service?.status);
+  const isTracking = service?.status ? ['en_route', 'in_progress'].includes(service.status) : false;
 
   const openNavigation = () => {
     const url = Platform.select({
       ios: `maps:0,0?daddr=${serviceLat},${serviceLng}&dirflg=d`,
       android: `google.navigation:q=${serviceLat},${serviceLng}&mode=d`,
     });
-    if (url) Linking.openURL(url);
+    if (url) Linking.openURL(url).catch(() => {});
   };
 
   const getMapRegion = () => {
@@ -442,16 +650,32 @@ export default function TechServiceScreen() {
       const midLng = (myLocation.lng + serviceLng) / 2;
       const deltaLat = Math.abs(myLocation.lat - serviceLat) * 1.6 || 0.02;
       const deltaLng = Math.abs(myLocation.lng - serviceLng) * 1.6 || 0.02;
-      return { latitude: midLat, longitude: midLng, latitudeDelta: Math.max(deltaLat, 0.01), longitudeDelta: Math.max(deltaLng, 0.01) };
+      return {
+        latitude: midLat,
+        longitude: midLng,
+        latitudeDelta: Math.max(deltaLat, 0.01),
+        longitudeDelta: Math.max(deltaLng, 0.01),
+      };
     }
-    return { latitude: serviceLat, longitude: serviceLng, latitudeDelta: 0.015, longitudeDelta: 0.015 };
+    return {
+      latitude: serviceLat,
+      longitude: serviceLng,
+      latitudeDelta: 0.015,
+      longitudeDelta: 0.015,
+    };
   };
 
+  const dateVal = service?.scheduled_date || service?.requested_date || service?.created_at;
+  const obs = getClientObservations(service);
+  const clientPhoto = getMobileImageUrl(service?.vehicle_photo_url);
+  const topControlOffset = Math.max(insets.top, 16) + 8;
+
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { backgroundColor: palette.bg }]}>
       {/* Map (Google Maps Native) */}
       <TecMapView
         ref={mapRef}
+        theme={polarity}
         style={styles.map}
         initialRegion={getMapRegion()}
       >
@@ -460,7 +684,7 @@ export default function TechServiceScreen() {
           title="Ubicación del servicio"
           anchor={DESTINATION_ANCHOR}
         >
-          <DestinationSquircleMarker label={service?.service_city || 'Destino'} />
+          <DestinationSquircleMarker isDark={isDark} label={service?.service_city || 'Destino'} />
         </Marker>
         {myLocation && (
           <Marker
@@ -468,516 +692,824 @@ export default function TechServiceScreen() {
             title="Mi ubicación"
             anchor={ORIGIN_ANCHOR}
           >
-            <OriginHaloMarker label="Tú" heading={45} />
+            <OriginHaloMarker isDark={isDark} label="Tú" heading={45} />
           </Marker>
         )}
-        {/* Real road route with multi-tone gradient */}
-        {routeCoords.length > 1 && (
-          <GradientRoute coordinates={routeCoords} />
-        )}
+        {routeCoords.length > 1 && <GradientRoute coordinates={routeCoords} isDark={isDark} />}
       </TecMapView>
 
       {/* Back */}
-      <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
-        <Ionicons name="arrow-back" size={22} color="#f0f0f5" />
-      </TouchableOpacity>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Volver"
+        style={({ pressed }) => [
+          raisedSmSurface,
+          pressed && insetSurface,
+          styles.backBtn,
+          { top: topControlOffset, borderColor: palette.borderNeutral },
+        ]}
+        onPress={() => router.back()}
+      >
+        <Ionicons name="arrow-back" size={20} color={palette.text} />
+      </Pressable>
 
       {/* Navigate */}
-      <TouchableOpacity style={styles.navBtn} onPress={openNavigation} activeOpacity={0.8}>
-        <LinearGradient colors={['#3b82f6', '#2563eb']} style={styles.navBtnGradient}>
-          <Ionicons name="navigate" size={16} color="#fff" />
-          <Text style={styles.navBtnText}>Navegar</Text>
-        </LinearGradient>
-      </TouchableOpacity>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Abrir navegación GPS"
+        style={({ pressed }) => [
+          raisedSmSurface,
+          pressed && insetSurface,
+          styles.navBtn,
+          { top: topControlOffset, borderColor: palette.borderNeutral },
+        ]}
+        onPress={openNavigation}
+      >
+        <StatusLed tone="violet" />
+        <Ionicons name="navigate-outline" size={16} color={palette.text} />
+        <Text style={[styles.navBtnText, { color: palette.text }]}>Navegar</Text>
+      </Pressable>
 
       {/* ETA overlay */}
       {routeInfo && (
-        <View style={styles.etaOverlay}>
-          <Ionicons name="navigate" size={14} color="#3b82f6" />
-          <Text style={styles.etaText}>{routeInfo.duration}</Text>
-          <Text style={styles.etaDivider}>·</Text>
-          <Text style={styles.etaDistance}>{routeInfo.distance}</Text>
-        </View>
+        <NeuFlatReadout style={[styles.etaOverlay, { top: topControlOffset + 52 }]}>
+          <StatusLed tone="violet" />
+          <Ionicons name="navigate-outline" size={14} color={accentFg} />
+          <Text style={[styles.etaText, { color: palette.text }]}>{routeInfo.duration}</Text>
+          <Text style={[styles.etaDivider, { color: palette.textSecondary }]}>·</Text>
+          <Text style={[styles.etaDistance, { color: palette.textSecondary }]}>
+            {routeInfo.distance}
+          </Text>
+        </NeuFlatReadout>
       )}
 
       {/* Bottom Sheet */}
-      <ScrollView 
-        style={styles.sheet} 
-        contentContainerStyle={{ paddingBottom: 120 }}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); loadService(); }} tintColor="#8b5cf6" />}
+      <ScrollView
+        style={[
+          styles.sheet,
+          { backgroundColor: palette.bg, borderColor: palette.borderNeutral },
+        ]}
+        contentContainerStyle={styles.sheetContent}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={() => {
+              setRefreshing(true);
+              loadService();
+            }}
+            tintColor={palette.text}
+            colors={[accentFg]}
+            progressBackgroundColor={palette.surface}
+          />
+        }
       >
-        <Text style={styles.serviceTitle}>{service?.title}</Text>
+        <Text style={[styles.serviceTitle, { color: palette.text }]}>{service?.title}</Text>
 
         <View style={styles.infoGrid}>
-          <View style={styles.infoCard}>
-            <View style={[styles.infoIconBox, { backgroundColor: 'rgba(139,92,246,0.15)' }]}>
-              <Ionicons name="location" size={18} color="#8b5cf6" />
+          <NeuFlatReadout style={styles.infoCard}>
+            <View
+              style={[
+                styles.infoIconBox,
+                { backgroundColor: palette.bg, borderColor: palette.borderNeutral },
+              ]}
+            >
+              <Ionicons name="location-outline" size={18} color={accentFg} />
             </View>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.infoLabel}>Dirección</Text>
-              <Text style={styles.infoValue} numberOfLines={2}>{service?.service_address}</Text>
-              {service?.service_city && <Text style={styles.infoSub}>{service.service_city}</Text>}
+            <View style={styles.flexOne}>
+              <Text style={[styles.infoLabel, { color: palette.textSecondary }]}>DIRECCIÓN</Text>
+              <Text style={[styles.infoValue, { color: palette.text }]} numberOfLines={2}>
+                {service?.service_address}
+              </Text>
+              {service?.service_city ? (
+                <Text style={[styles.infoSub, { color: palette.textSecondary }]}>
+                  {service.service_city}
+                </Text>
+              ) : null}
             </View>
-          </View>
+          </NeuFlatReadout>
 
-          {(service?.scheduled_date || service?.requested_date || service?.created_at) && (
-            <View style={styles.infoCard}>
-              <View style={[styles.infoIconBox, { backgroundColor: 'rgba(234,179,8,0.15)' }]}>
-                <Ionicons name="time" size={18} color="#eab308" />
+          {dateVal && (
+            <NeuFlatReadout style={styles.infoCard}>
+              <View
+                style={[
+                  styles.infoIconBox,
+                  { backgroundColor: palette.bg, borderColor: palette.borderNeutral },
+                ]}
+              >
+                <Ionicons name="time-outline" size={18} color={amberFg} />
               </View>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.infoLabel}>Fecha y Hora (Ventana 2h)</Text>
-                <Text style={styles.infoValue}>
-                  {new Date(service.scheduled_date || service.requested_date || service.created_at).toLocaleDateString('es-CO', {
-                    weekday: 'short', day: 'numeric', month: 'short', year: 'numeric'
+              <View style={styles.flexOne}>
+                <Text style={[styles.infoLabel, { color: palette.textSecondary }]}>
+                  FECHA Y HORA (VENTANA 2H)
+                </Text>
+                <Text style={[styles.infoValue, styles.monoText, { color: palette.text }]}>
+                  {new Date(dateVal).toLocaleDateString('es-CO', {
+                    weekday: 'short',
+                    day: 'numeric',
+                    month: 'short',
+                    year: 'numeric',
                   })}
                 </Text>
-                <Text style={styles.infoSub}>
-                  🕒 {new Date(service.scheduled_date || service.requested_date || service.created_at).toLocaleTimeString('es-CO', {
-                    hour: '2-digit', minute: '2-digit', hour12: true
+                <Text style={[styles.infoSub, styles.monoText, { color: palette.textSecondary }]}>
+                  {new Date(dateVal).toLocaleTimeString('es-CO', {
+                    hour: '2-digit',
+                    minute: '2-digit',
+                    hour12: true,
                   })}
                 </Text>
               </View>
-            </View>
+            </NeuFlatReadout>
           )}
 
           {service?.vehicle_plate && (
-            <View style={styles.infoCard}>
-              <View style={[styles.infoIconBox, { backgroundColor: 'rgba(59,130,246,0.15)' }]}>
-                <Ionicons name="car" size={18} color="#3b82f6" />
+            <NeuFlatReadout style={styles.infoCard}>
+              <View
+                style={[
+                  styles.infoIconBox,
+                  { backgroundColor: palette.bg, borderColor: palette.borderNeutral },
+                ]}
+              >
+                <Ionicons name="car-outline" size={18} color={accentFg} />
               </View>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.infoLabel}>Vehículo</Text>
-                <Text style={styles.infoValue}>{service.vehicle_type} {service.vehicle_model} — {service.vehicle_plate}</Text>
+              <View style={styles.flexOne}>
+                <Text style={[styles.infoLabel, { color: palette.textSecondary }]}>VEHÍCULO</Text>
+                <Text style={[styles.infoValue, styles.monoText, { color: palette.text }]}>
+                  {service.vehicle_type} {service.vehicle_model} — {service.vehicle_plate}
+                </Text>
               </View>
-            </View>
+            </NeuFlatReadout>
           )}
 
           {service?.service_metadata?.supplies_provider && (
-            <View style={styles.infoCard}>
-              <View style={[styles.infoIconBox, { backgroundColor: 'rgba(245,158,11,0.15)' }]}>
-                <Ionicons name="construct" size={18} color="#f59e0b" />
+            <NeuFlatReadout style={styles.infoCard}>
+              <View
+                style={[
+                  styles.infoIconBox,
+                  { backgroundColor: palette.bg, borderColor: palette.borderNeutral },
+                ]}
+              >
+                <Ionicons name="construct-outline" size={18} color={amberFg} />
               </View>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.infoLabel}>Repuestos / Insumos (Mecánica Rápida)</Text>
-                <Text style={styles.infoValue}>
+              <View style={styles.flexOne}>
+                <Text style={[styles.infoLabel, { color: palette.textSecondary }]}>
+                  REPUESTOS / INSUMOS (MECÁNICA RÁPIDA)
+                </Text>
+                <Text style={[styles.infoValue, { color: palette.text }]}>
                   {service.service_metadata.supplies_provider === 'client'
-                    ? '🧰 Cliente ya tiene el repuesto (Solo mano de obra)'
-                    : '🚚 Técnico debe llevar y cotizar el repuesto'}
+                    ? 'Cliente ya tiene el repuesto (Solo mano de obra)'
+                    : 'Técnico debe llevar y cotizar el repuesto'}
                 </Text>
                 {service.service_metadata.supplies_notes ? (
-                  <Text style={styles.infoSub}>Ref: {service.service_metadata.supplies_notes}</Text>
+                  <Text style={[styles.infoSub, { color: palette.textSecondary }]}>
+                    Ref: {service.service_metadata.supplies_notes}
+                  </Text>
                 ) : null}
               </View>
-            </View>
+            </NeuFlatReadout>
           )}
         </View>
 
-        {(() => {
-          const obs = getClientObservations(service);
-          const clientPhoto = getMobileImageUrl(service?.vehicle_photo_url);
-          if (!obs.primary && !clientPhoto) return null;
-          return (
-            <View style={{ gap: 12, marginBottom: SPACING.md }}>
-              {obs.primary && (
-                <View style={styles.obsCard}>
-                  <View style={styles.obsHeader}>
-                    <Ionicons name="chatbubble-ellipses-outline" size={15} color="#fbbf24" />
-                    <Text style={styles.obsTitle}>OBSERVACIONES DEL CLIENTE</Text>
-                  </View>
-                  <Text style={styles.obsBody}>{obs.primary}</Text>
-                  {obs.notes && <Text style={styles.obsNote}>Nota adicional: {obs.notes}</Text>}
+        {(obs.primary || clientPhoto) && (
+          <View style={styles.obsWrap}>
+            {obs.primary && (
+              <NeuFlatReadout style={styles.obsCard}>
+                <View style={styles.obsHeader}>
+                  <StatusLed tone="amber" />
+                  <Text style={[styles.obsTitle, { color: palette.textSecondary }]}>
+                    OBSERVACIONES DEL CLIENTE
+                  </Text>
                 </View>
-              )}
-              {clientPhoto && (
-                <View style={styles.clientPhotoCard}>
-                  <View style={styles.obsHeader}>
-                    <Ionicons name="camera-outline" size={15} color="#60a5fa" />
-                    <Text style={[styles.obsTitle, { color: '#93c5fd' }]}>FOTO ENVIADA POR EL CLIENTE (TOCA PARA AMPLIAR)</Text>
-                  </View>
-                  <TouchableOpacity
-                    style={styles.clientPhotoTouchable}
-                    activeOpacity={0.85}
-                    onPress={() => setZoomPhotoUrl(clientPhoto)}
-                  >
-                    <Image source={{ uri: clientPhoto }} style={styles.clientPhotoImage} resizeMode="cover" />
-                  </TouchableOpacity>
+                <Text style={[styles.obsBody, { color: palette.text }]}>{obs.primary}</Text>
+                {obs.notes ? (
+                  <Text style={[styles.obsNote, { color: palette.textSecondary }]}>
+                    Nota adicional: {obs.notes}
+                  </Text>
+                ) : null}
+              </NeuFlatReadout>
+            )}
+            {clientPhoto && (
+              <NeuFlatReadout style={styles.clientPhotoCard}>
+                <View style={styles.obsHeader}>
+                  <Ionicons name="camera-outline" size={15} color={accentFg} />
+                  <Text style={[styles.obsTitle, { color: palette.textSecondary }]}>
+                    FOTO ENVIADA POR EL CLIENTE (TOCA PARA AMPLIAR)
+                  </Text>
                 </View>
-              )}
-            </View>
-          );
-        })()}
-
-        {isTracking && (
-          <View style={styles.trackingBanner}>
-            <View style={styles.trackingDot} />
-            <Text style={styles.trackingText}>GPS activo — enviando ubicación al cliente</Text>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Ampliar fotografía enviada por el cliente"
+                  style={[styles.clientPhotoTouchable, { backgroundColor: palette.sunken }]}
+                  onPress={() => setZoomPhotoUrl(clientPhoto)}
+                >
+                  <Image
+                    source={{ uri: clientPhoto }}
+                    style={styles.clientPhotoImage}
+                    resizeMode="cover"
+                  />
+                </Pressable>
+              </NeuFlatReadout>
+            )}
           </View>
         )}
 
+        {isTracking && (
+          <NeuFlatReadout style={styles.trackingBanner}>
+            <StatusLed tone="violet" />
+            <Text style={[styles.trackingText, { color: palette.text }]}>
+              GPS activo — enviando ubicación al cliente
+            </Text>
+          </NeuFlatReadout>
+        )}
+
         {client && (
-          <View style={styles.clientCard}>
-            <Text style={styles.clientLabel}>CLIENTE</Text>
+          <NeuFlatReadout style={styles.clientCard}>
+            <Text style={[styles.clientLabel, { color: palette.textSecondary }]}>CLIENTE</Text>
             <View style={styles.clientRow}>
               {client.avatar_url ? (
-                <Image source={{ uri: client.avatar_url.startsWith('http') ? client.avatar_url : `${staticUrl}${client.avatar_url}` }} style={styles.clientAvatar} />
+                <Image
+                  source={{
+                    uri: client.avatar_url.startsWith('http')
+                      ? client.avatar_url
+                      : `${staticUrl}${client.avatar_url}`,
+                  }}
+                  style={styles.clientAvatar}
+                />
               ) : (
-                <LinearGradient colors={['#8b5cf6', '#a855f7']} style={styles.clientAvatar}>
-                  <Text style={styles.clientInitial}>{client.full_name?.[0] || 'C'}</Text>
-                </LinearGradient>
+                <View
+                  style={[
+                    styles.clientAvatar,
+                    {
+                      backgroundColor: palette.bg,
+                      borderWidth: 1,
+                      borderColor: palette.borderNeutral,
+                    },
+                  ]}
+                >
+                  <Text style={[styles.clientInitial, { color: palette.text }]}>
+                    {client.full_name?.[0]?.toUpperCase() || 'C'}
+                  </Text>
+                </View>
               )}
-              <View style={{ flex: 1 }}>
-                <Text style={styles.clientName}>{client.full_name}</Text>
-                {client.phone && <Text style={styles.clientPhone}>{client.phone}</Text>}
+              <View style={styles.flexOne}>
+                <Text style={[styles.clientName, { color: palette.text }]}>{client.full_name}</Text>
+                {client.phone ? (
+                  <Text style={[styles.clientPhone, { color: palette.textSecondary }]}>
+                    {client.phone}
+                  </Text>
+                ) : null}
               </View>
-              <TouchableOpacity style={styles.phoneBtn} onPress={() => router.push(`/(tech)/chat/${id}` as any)}>
-                <Ionicons name="chatbubbles" size={18} color="#8b5cf6" />
-              </TouchableOpacity>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Abrir chat con cliente"
+                style={({ pressed }) => [
+                  raisedSmSurface,
+                  pressed && insetSurface,
+                  styles.phoneBtn,
+                ]}
+                onPress={() => router.push(`/(tech)/chat/${id}` as Href)}
+              >
+                <Ionicons name="chatbubbles-outline" size={18} color={accentFg} />
+              </Pressable>
               {client.phone && (
-                <TouchableOpacity style={styles.phoneBtn} onPress={() => Linking.openURL(`tel:${client.phone}`)}>
-                  <Ionicons name="call" size={18} color="#22c55e" />
-                </TouchableOpacity>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`Llamar al cliente ${client.full_name || ''}`}
+                  style={({ pressed }) => [
+                    raisedSmSurface,
+                    pressed && insetSurface,
+                    styles.phoneBtn,
+                  ]}
+                  onPress={() => Linking.openURL(`tel:${client.phone}`).catch(() => {})}
+                >
+                  <Ionicons name="call-outline" size={18} color={accentFg} />
+                </Pressable>
               )}
             </View>
-          </View>
+          </NeuFlatReadout>
         )}
 
         {/* Inspection buttons for arrived status */}
         {service?.status === 'arrived' && requiresInspection && !hasInspection && (
-          <TouchableOpacity
-            style={styles.actionBtn}
-            onPress={() => setInspectionVisible(true)}
-            activeOpacity={0.8}
-          >
-            <LinearGradient colors={['#3b82f6', '#2563eb']} style={styles.actionGradient}>
-              <Text style={styles.actionEmoji}>📋</Text>
-              <Text style={styles.actionText}>Inspección Previa Vehículo</Text>
-            </LinearGradient>
-          </TouchableOpacity>
-        )}
-
-        {service?.status === 'arrived' && requiresInspection && hasInspection && !isInspectionConfirmed && (
-          <TouchableOpacity
-            style={styles.actionBtn}
-            onPress={() => setInspectionVisible(true)}
-            activeOpacity={0.8}
-          >
-            <LinearGradient colors={['#f59e0b', '#d97706']} style={styles.actionGradient}>
-              <Text style={styles.actionEmoji}>⏳</Text>
-              <Text style={styles.actionText}>Esperando Confirmación Cliente</Text>
-            </LinearGradient>
-          </TouchableOpacity>
-        )}
-
-        {action && (service?.status !== 'arrived' || !requiresInspection || isInspectionConfirmed) && (
-          <TouchableOpacity
-            style={[styles.actionBtn, isUpdating && { opacity: 0.6 }]}
-            onPress={handleStatusChange}
-            disabled={isUpdating}
-            activeOpacity={0.8}
-          >
-            <LinearGradient colors={action.colors} style={styles.actionGradient}>
-              {isUpdating ? <ActivityIndicator color="#fff" /> : (
-                <>
-                  <Text style={styles.actionEmoji}>{action.emoji}</Text>
-                  <Text style={styles.actionText}>{action.label}</Text>
-                </>
-              )}
-            </LinearGradient>
-          </TouchableOpacity>
-        )}
-
-        {service?.status === 'pending' && (
-          <View style={{ gap: 10 }}>
-            <TouchableOpacity
-              style={[styles.actionBtn, isAccepting && { opacity: 0.6 }]}
-              onPress={handleAcceptFromDetail}
-              disabled={isAccepting}
-              activeOpacity={0.8}
-            >
-              <LinearGradient colors={['#3b82f6', '#2563eb']} style={styles.actionGradient}>
-                {isAccepting ? <ActivityIndicator color="#fff" /> : (
-                  <>
-                    <Text style={styles.actionEmoji}>✅</Text>
-                    <Text style={styles.actionText}>Aceptar Servicio</Text>
-                  </>
-                )}
-              </LinearGradient>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={styles.actionBtn}
-              onPress={() => router.push(`/(tech)/quotation/${id}/new` as any)}
-              activeOpacity={0.8}
-            >
-              <LinearGradient colors={['#a855f7', '#9333ea']} style={styles.actionGradient}>
-                <Text style={styles.actionEmoji}>💰</Text>
-                <Text style={styles.actionText}>Cotizar Servicio</Text>
-              </LinearGradient>
-            </TouchableOpacity>
+          <View style={styles.actionSpacing}>
+            <NeuButton
+              label="INSPECCIÓN PREVIA VEHÍCULO →"
+              icon="clipboard-outline"
+              ledTone="violet"
+              onPress={() => setInspectionVisible(true)}
+            />
           </View>
         )}
 
-        {['completed', 'confirmed'].includes(service?.status) && (() => {
-          const totalAmount = Number(service?.estimated_price || service?.final_price || 0);
-          const commissionAmount = Number(service?.commission_amount || Math.round(totalAmount * 0.10));
-          const netEarnings = Math.max(0, totalAmount - commissionAmount);
-          const hasActiveWarranty = service?.warranty_status === 'active' || (service?.warranty_days_left ?? 30) > 0;
-          const hasExpiredWarranty = service?.warranty_status === 'expired' || service?.warranty_days_left === 0;
+        {service?.status === 'arrived' &&
+          requiresInspection &&
+          hasInspection &&
+          !isInspectionConfirmed && (
+            <View style={styles.actionSpacing}>
+              <NeuButton
+                label="ESPERANDO CONFIRMACIÓN CLIENTE →"
+                icon="time-outline"
+                tone="surface"
+                ledTone="amber"
+                onPress={() => setInspectionVisible(true)}
+              />
+            </View>
+          )}
 
-          return (
-            <View style={styles.completedContainer}>
-              <View style={styles.completedBanner}>
-                <Text style={{ fontSize: 36, marginBottom: 8 }}>🎉</Text>
-                <Text style={{ color: '#22c55e', fontSize: 18, fontWeight: '700' }}>Servicio completado</Text>
-                {!paymentRegistered ? (
-                  <TouchableOpacity
-                    style={[styles.actionBtn, { marginTop: 16, width: '100%' }, isRegisteringPayment && { opacity: 0.6 }]}
-                    disabled={isRegisteringPayment}
-                    activeOpacity={0.8}
-                    onPress={() => {
-                      const defaultAmount = service?.estimated_price ? String(service.estimated_price) : '';
-                      Alert.prompt
-                        ? Alert.prompt('💰 Registrar Cobro', 'Ingresa el monto recibido en COP:', [
-                            { text: 'Cancelar', style: 'cancel' },
-                            { text: 'Confirmar', onPress: (val?: string) => registerCashPayment(val || defaultAmount) },
-                          ], 'plain-text', defaultAmount, 'number-pad')
-                        : Alert.alert('💰 Registrar Cobro', `¿Confirmar cobro de $${defaultAmount || '0'} COP?`, [
-                            { text: 'Cancelar', style: 'cancel' },
-                            { text: 'Confirmar', onPress: () => registerCashPayment(defaultAmount) },
-                          ]);
-                    }}
-                  >
-                    <LinearGradient colors={['#f59e0b', '#d97706']} style={styles.actionGradient}>
-                      {isRegisteringPayment ? <ActivityIndicator color="#fff" /> : (
-                        <>
-                          <Text style={styles.actionEmoji}>💰</Text>
-                          <Text style={styles.actionText}>Registrar Cobro</Text>
-                        </>
-                      )}
-                    </LinearGradient>
-                  </TouchableOpacity>
-                ) : (
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 12 }}>
-                    <Ionicons name="checkmark-circle" size={20} color="#22c55e" />
-                    <Text style={{ color: '#22c55e', fontSize: 14, fontWeight: '600' }}>Pago registrado</Text>
-                  </View>
-                )}
-              </View>
+        {action &&
+          (service?.status !== 'arrived' || !requiresInspection || isInspectionConfirmed) && (
+            <View style={styles.actionSpacing}>
+              <NeuButton
+                label={action.label}
+                icon={action.icon}
+                ledTone={action.ledTone}
+                loading={isUpdating}
+                onPress={handleStatusChange}
+              />
+            </View>
+          )}
 
-              {/* Warranty Banner */}
-              <View style={styles.warrantyBox}>
-                {hasActiveWarranty ? (
-                  <View style={styles.warrantyContentActive}>
-                    <Ionicons name="shield-checkmark" size={22} color="#22c55e" />
-                    <View style={{ flex: 1 }}>
-                      <Text style={styles.warrantyTitleActive}>Garantía de Servicio Activa</Text>
-                      <Text style={styles.warrantySubActive}>
-                        Respaldado durante 30 días ({service?.warranty_days_left ?? 30} días restantes)
+        {service?.status === 'pending' && (
+          <View style={styles.pendingActions}>
+            <NeuButton
+              label="ACEPTAR SERVICIO →"
+              icon="checkmark-circle-outline"
+              ledTone="violet"
+              loading={isAccepting}
+              onPress={handleAcceptFromDetail}
+            />
+            <NeuButton
+              label="COTIZAR SERVICIO →"
+              icon="pricetags-outline"
+              tone="surface"
+              ledTone="amber"
+              onPress={() => router.push(`/(tech)/quotation/${id}/new` as Href)}
+            />
+          </View>
+        )}
+
+        {service?.status &&
+          ['completed', 'confirmed'].includes(service.status) &&
+          (() => {
+            const totalAmount = Number(service.estimated_price || service.final_price || 0);
+            const commissionAmount = Number(
+              service.commission_amount || Math.round(totalAmount * 0.1)
+            );
+            const netEarnings = Math.max(0, totalAmount - commissionAmount);
+            const hasActiveWarranty =
+              service.warranty_status === 'active' || (service.warranty_days_left ?? 30) > 0;
+            const hasExpiredWarranty =
+              service.warranty_status === 'expired' || service.warranty_days_left === 0;
+
+            return (
+              <View style={styles.completedContainer}>
+                <NeuFlatReadout style={styles.completedBanner}>
+                  <Ionicons name="checkmark-done-circle-outline" size={34} color={accentFg} />
+                  <Text style={[styles.completedHeading, { color: palette.text }]}>
+                    Servicio completado
+                  </Text>
+                  {!paymentRegistered ? (
+                    <View style={styles.fullWidthBtn}>
+                      <NeuButton
+                        label="REGISTRAR COBRO →"
+                        icon="cash-outline"
+                        ledTone="amber"
+                        loading={isRegisteringPayment}
+                        onPress={() => {
+                          const fallbackAmount = service.estimated_price || service.final_price || '';
+                          setCashAmountInput(fallbackAmount ? String(fallbackAmount) : '');
+                          setCashModalVisible(true);
+                        }}
+                      />
+                    </View>
+                  ) : (
+                    <View style={styles.paymentDoneRow}>
+                      <StatusLed tone="violet" />
+                      <Text style={[styles.paymentDoneText, { color: accentFg }]}>
+                        Pago registrado
                       </Text>
                     </View>
-                  </View>
-                ) : hasExpiredWarranty ? (
-                  <View style={styles.warrantyContentExpired}>
-                    <Ionicons name="shield-outline" size={22} color="#6b7280" />
-                    <View style={{ flex: 1 }}>
-                      <Text style={styles.warrantyTitleExpired}>Garantía de 30 días Finalizada</Text>
-                      <Text style={styles.warrantySubExpired}>El tiempo de cobertura post-servicio ha concluido</Text>
+                  )}
+                </NeuFlatReadout>
+
+                {/* Warranty Banner */}
+                {hasActiveWarranty ? (
+                  <NeuFlatReadout style={styles.warrantyBox}>
+                    <StatusLed tone="violet" />
+                    <Ionicons name="shield-checkmark-outline" size={20} color={accentFg} />
+                    <View style={styles.flexOne}>
+                      <Text style={[styles.warrantyTitle, { color: palette.text }]}>
+                        Garantía de Servicio Activa
+                      </Text>
+                      <Text style={[styles.warrantySub, styles.monoText, { color: palette.textSecondary }]}>
+                        Respaldado durante 30 días ({service.warranty_days_left ?? 30} días
+                        restantes)
+                      </Text>
                     </View>
-                  </View>
+                  </NeuFlatReadout>
+                ) : hasExpiredWarranty ? (
+                  <NeuFlatReadout style={styles.warrantyBox}>
+                    <StatusLed tone="neutral" />
+                    <Ionicons name="shield-outline" size={20} color={palette.textSecondary} />
+                    <View style={styles.flexOne}>
+                      <Text style={[styles.warrantyTitle, { color: palette.textSecondary }]}>
+                        Garantía de 30 días Finalizada
+                      </Text>
+                      <Text style={[styles.warrantySub, { color: palette.textSecondary }]}>
+                        El tiempo de cobertura post-servicio ha concluido
+                      </Text>
+                    </View>
+                  </NeuFlatReadout>
                 ) : null}
-              </View>
 
-              {/* Financial Settlement Breakdown (10% Commission) */}
-              {totalAmount > 0 && (
-                <View style={styles.financialCard}>
-                  <Text style={styles.financialTitle}>LIQUIDACIÓN DEL SERVICIO</Text>
-                  <View style={styles.financialRow}>
-                    <Text style={styles.financialLabel}>Valor total del servicio:</Text>
-                    <Text style={styles.financialValue}>${totalAmount.toLocaleString('es-CO')} COP</Text>
-                  </View>
-                  <View style={styles.financialRow}>
-                    <Text style={styles.financialLabel}>Comisión Tec360 (10%):</Text>
-                    <Text style={[styles.financialValue, { color: '#f87171' }]}>
-                      -${commissionAmount.toLocaleString('es-CO')} COP
+                {/* Financial Settlement Breakdown (10% Commission) */}
+                {totalAmount > 0 && (
+                  <NeuFlatReadout style={styles.financialCard}>
+                    <Text style={[styles.financialTitle, { color: palette.textSecondary }]}>
+                      LIQUIDACIÓN DEL SERVICIO
                     </Text>
-                  </View>
-                  <View style={[styles.financialRow, styles.financialTotalRow]}>
-                    <Text style={styles.financialTotalLabel}>Tu ganancia neta (90%):</Text>
-                    <Text style={styles.financialTotalValue}>${netEarnings.toLocaleString('es-CO')} COP</Text>
-                  </View>
-                </View>
-              )}
-
-              {/* DIAN Electronic Invoices */}
-              {(service?.tech_pdf_url || service?.pdf_url) && (
-                <View style={styles.invoicesCard}>
-                  <Text style={styles.invoicesTitle}>FACTURACIÓN ELECTRÓNICA DIAN</Text>
-                  {service?.tech_pdf_url && (
-                    <TouchableOpacity
-                      style={styles.techInvoiceActionBtn}
-                      onPress={() => Linking.openURL(service.tech_pdf_url)}
-                      activeOpacity={0.7}
+                    <View style={styles.financialRow}>
+                      <Text style={[styles.financialLabel, { color: palette.textSecondary }]}>
+                        Valor total del servicio:
+                      </Text>
+                      <Text style={[styles.financialValue, { color: palette.text }]}>
+                        ${Math.round(totalAmount).toLocaleString('es-CO')} COP
+                      </Text>
+                    </View>
+                    <View style={styles.financialRow}>
+                      <Text style={[styles.financialLabel, { color: palette.textSecondary }]}>
+                        Comisión ORVA (10%):
+                      </Text>
+                      <Text style={[styles.financialValue, { color: palette.textSecondary }]}>
+                        -${Math.round(commissionAmount).toLocaleString('es-CO')} COP
+                      </Text>
+                    </View>
+                    <View
+                      style={[
+                        styles.financialRow,
+                        styles.financialTotalRow,
+                        { borderTopColor: palette.borderNeutral },
+                      ]}
                     >
-                      <Ionicons name="receipt" size={18} color="#a78bfa" />
-                      <View style={{ flex: 1 }}>
-                        <Text style={styles.techInvoiceActionText}>Factura de Comisión Tec360</Text>
-                        <Text style={styles.techInvoiceActionSub}>
-                          {service.tech_invoice_number ? `N° ${service.tech_invoice_number} · ` : ''}Descargar PDF DIAN
-                        </Text>
-                      </View>
-                      <Ionicons name="download-outline" size={18} color="#a78bfa" />
-                    </TouchableOpacity>
-                  )}
-                  {service?.pdf_url && (
-                    <TouchableOpacity
-                      style={styles.clientInvoiceActionBtn}
-                      onPress={() => Linking.openURL(service.pdf_url)}
-                      activeOpacity={0.7}
-                    >
-                      <Ionicons name="document-text" size={18} color="#4ade80" />
-                      <View style={{ flex: 1 }}>
-                        <Text style={styles.clientInvoiceActionText}>Factura de Servicio del Cliente</Text>
-                        <Text style={styles.clientInvoiceActionSub}>
-                          {service.invoice_number ? `N° ${service.invoice_number} · ` : ''}Descargar PDF DIAN
-                        </Text>
-                      </View>
-                      <Ionicons name="download-outline" size={18} color="#4ade80" />
-                    </TouchableOpacity>
-                  )}
-                </View>
-              )}
-            </View>
-          );
-        })()}
+                      <Text style={[styles.financialTotalLabel, { color: accentFg }]}>
+                        Tu ganancia neta (90%):
+                      </Text>
+                      <Text style={[styles.financialTotalValue, { color: palette.text }]}>
+                        ${Math.round(netEarnings).toLocaleString('es-CO')} COP
+                      </Text>
+                    </View>
+                  </NeuFlatReadout>
+                )}
 
-        {/* Secondary Actions (Report Incident / Price Adjustment) */}
-        {!['completed', 'confirmed', 'cancelled'].includes(service?.status) && (
+                {/* DIAN Electronic Invoices */}
+                {(service.tech_pdf_url || service.pdf_url) && (
+                  <NeuFlatReadout style={styles.invoicesCard}>
+                    <Text style={[styles.invoicesTitle, { color: palette.textSecondary }]}>
+                      FACTURACIÓN ELECTRÓNICA DIAN
+                    </Text>
+                    {service.tech_pdf_url && (
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel="Descargar factura de comisión ORVA"
+                        style={({ pressed }) => [
+                          raisedSmSurface,
+                          pressed && insetSurface,
+                          styles.invoiceActionBtn,
+                        ]}
+                        onPress={() => safeOpenHttpsUrl(service.tech_pdf_url!)}
+                      >
+                        <Ionicons name="receipt-outline" size={18} color={accentFg} />
+                        <View style={styles.flexOne}>
+                          <Text style={[styles.invoiceActionText, { color: palette.text }]}>
+                            Factura de Comisión ORVA
+                          </Text>
+                          <Text
+                            style={[
+                              styles.invoiceActionSub,
+                              styles.monoText,
+                              { color: palette.textSecondary },
+                            ]}
+                          >
+                            {service.tech_invoice_number
+                              ? `N° ${service.tech_invoice_number} · `
+                              : ''}
+                            Descargar PDF DIAN
+                          </Text>
+                        </View>
+                        <Ionicons name="download-outline" size={18} color={accentFg} />
+                      </Pressable>
+                    )}
+                    {service.pdf_url && (
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel="Descargar factura de servicio del cliente"
+                        style={({ pressed }) => [
+                          raisedSmSurface,
+                          pressed && insetSurface,
+                          styles.invoiceActionBtn,
+                        ]}
+                        onPress={() => safeOpenHttpsUrl(service.pdf_url!)}
+                      >
+                        <Ionicons name="document-text-outline" size={18} color={accentFg} />
+                        <View style={styles.flexOne}>
+                          <Text style={[styles.invoiceActionText, { color: palette.text }]}>
+                            Factura de Servicio del Cliente
+                          </Text>
+                          <Text
+                            style={[
+                              styles.invoiceActionSub,
+                              styles.monoText,
+                              { color: palette.textSecondary },
+                            ]}
+                          >
+                            {service.invoice_number ? `N° ${service.invoice_number} · ` : ''}
+                            Descargar PDF DIAN
+                          </Text>
+                        </View>
+                        <Ionicons name="download-outline" size={18} color={accentFg} />
+                      </Pressable>
+                    )}
+                  </NeuFlatReadout>
+                )}
+              </View>
+            );
+          })()}
+
+        {/* Secondary Actions */}
+        {service?.status && !['completed', 'confirmed', 'cancelled'].includes(service.status) && (
           <View style={styles.secondaryActionsContainer}>
-            <TouchableOpacity 
-              style={styles.secondaryBtn}
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Reportar incidente del servicio"
+              style={({ pressed }) => [
+                raisedSmSurface,
+                pressed && insetSurface,
+                styles.secondaryBtn,
+              ]}
               onPress={() => setIncidentModalVisible(true)}
             >
-              <Ionicons name="warning-outline" size={20} color="#f59e0b" />
-              <Text style={styles.secondaryBtnText}>Reportar Incidente</Text>
-            </TouchableOpacity>
+              <Ionicons name="warning-outline" size={18} color={amberFg} />
+              <Text style={[styles.secondaryBtnText, { color: palette.text }]}>
+                Reportar Incidente
+              </Text>
+            </Pressable>
 
-            <TouchableOpacity 
-              style={styles.secondaryBtn}
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Solicitar ajuste de monto"
+              style={({ pressed }) => [
+                raisedSmSurface,
+                pressed && insetSurface,
+                styles.secondaryBtn,
+              ]}
               onPress={() => setAdjustmentModalVisible(true)}
             >
-              <Ionicons name="pricetag-outline" size={20} color="#3b82f6" />
-              <Text style={styles.secondaryBtnText}>Ajuste de Monto</Text>
-            </TouchableOpacity>
+              <Ionicons name="pricetag-outline" size={18} color={accentFg} />
+              <Text style={[styles.secondaryBtnText, { color: palette.text }]}>
+                Ajuste de Monto
+              </Text>
+            </Pressable>
           </View>
         )}
 
         {/* Support Button */}
-        <TouchableOpacity
-          style={styles.supportBtn}
-          onPress={() => Linking.openURL('https://wa.me/573052156601?text=' + encodeURIComponent('Hola, soy técnico y necesito ayuda con el servicio #' + id))}
-          activeOpacity={0.7}
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Contactar soporte operativo por WhatsApp"
+          style={({ pressed }) => [
+            raisedSmSurface,
+            pressed && insetSurface,
+            styles.supportBtn,
+          ]}
+          onPress={() =>
+            Linking.openURL(
+              'https://wa.me/573052156601?text=' +
+                encodeURIComponent('Hola, soy técnico y necesito ayuda con el servicio #' + id)
+            ).catch(() => {})
+          }
         >
-          <View style={styles.supportBtnInner}>
-            <Ionicons name="logo-whatsapp" size={20} color="#22c55e" />
-            <View style={{ flex: 1 }}>
-              <Text style={styles.supportBtnTitle}>¿Necesitas ayuda?</Text>
-              <Text style={styles.supportBtnSub}>Contacta soporte por WhatsApp</Text>
-            </View>
-            <Ionicons name="chevron-forward" size={18} color="#555872" />
+          <Ionicons name="logo-whatsapp" size={20} color={accentFg} />
+          <View style={styles.flexOne}>
+            <Text style={[styles.supportBtnTitle, { color: palette.text }]}>
+              ¿Necesitas ayuda?
+            </Text>
+            <Text style={[styles.supportBtnSub, { color: palette.textSecondary }]}>
+              Contacta soporte por WhatsApp
+            </Text>
           </View>
-        </TouchableOpacity>
-
-        {/* Chat button is now inside the client card above */}
+          <Ionicons name="chevron-forward" size={18} color={palette.textSecondary} />
+        </Pressable>
       </ScrollView>
 
       {/* Incident Modal */}
-      <Modal visible={incidentModalVisible} transparent animationType="slide">
-        <View style={styles.modalOverlay}>
-          <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={styles.modalContent}>
+      <Modal
+        visible={incidentModalVisible}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setIncidentModalVisible(false)}
+      >
+        <View style={[styles.modalOverlay, { backgroundColor: palette.bgOverlay }]}>
+          <KeyboardAvoidingView
+            behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+            style={[
+              styles.modalContent,
+              { backgroundColor: palette.surface, borderColor: palette.borderNeutral },
+            ]}
+          >
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Reportar Incidente</Text>
-              <TouchableOpacity onPress={() => setIncidentModalVisible(false)}>
-                <Ionicons name="close" size={24} color="#f0f0f5" />
-              </TouchableOpacity>
+              <Text style={[styles.modalTitle, { color: palette.text }]}>Reportar Incidente</Text>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Cerrar modal de incidente"
+                style={({ pressed }) => [
+                  raisedSmSurface,
+                  pressed && insetSurface,
+                  styles.modalCloseBtn,
+                ]}
+                onPress={() => setIncidentModalVisible(false)}
+              >
+                <Ionicons name="close" size={20} color={palette.text} />
+              </Pressable>
             </View>
-            <View style={styles.incidentTypes}>
+            <View
+              style={styles.incidentTypes}
+              accessibilityRole="radiogroup"
+              accessibilityLabel="Tipo de incidente"
+            >
               {[
                 { id: 'client_absent', label: 'Cliente ausente' },
                 { id: 'vehicle_mismatch', label: 'Vehículo diferente' },
                 { id: 'device_incompatible', label: 'Incompatible' },
                 { id: 'security_issue', label: 'Seguridad' },
                 { id: 'other', label: 'Otro' },
-              ].map(type => (
-                <TouchableOpacity
-                  key={type.id}
-                  style={[styles.typeBtn, incidentData.type === type.id && styles.typeBtnActive]}
-                  onPress={() => setIncidentData({ ...incidentData, type: type.id })}
-                >
-                  <Text style={[styles.typeText, incidentData.type === type.id && styles.typeTextActive]}>
-                    {type.label}
-                  </Text>
-                </TouchableOpacity>
-              ))}
+              ].map((type) => {
+                const active = incidentData.type === type.id;
+                return (
+                  <Pressable
+                    key={type.id}
+                    accessibilityRole="radio"
+                    accessibilityLabel={type.label}
+                    accessibilityState={{ selected: active }}
+                    style={({ pressed }) => [
+                      styles.typeBtn,
+                      active ? insetSurface : raisedSmSurface,
+                      pressed && insetSurface,
+                      { borderColor: active ? accentFg : palette.borderNeutral },
+                    ]}
+                    onPress={() => setIncidentData({ ...incidentData, type: type.id })}
+                  >
+                    <StatusLed tone={active ? 'amber' : 'neutral'} />
+                    <Text style={[styles.typeText, { color: palette.text }]}>{type.label}</Text>
+                  </Pressable>
+                );
+              })}
             </View>
-            <TextInput
-              style={styles.textArea}
-              placeholder="Describe el incidente (mínimo 10 caracteres)..."
-              placeholderTextColor="#555872"
-              multiline
-              value={incidentData.desc}
-              onChangeText={text => setIncidentData({ ...incidentData, desc: text })}
-            />
-            <TouchableOpacity 
-              style={[styles.submitBtn, { backgroundColor: '#f59e0b' }]} 
-              onPress={handleReportIncident}
-              disabled={isSubmittingIncident}
-            >
-              {isSubmittingIncident ? <ActivityIndicator color="#fff" /> : <Text style={styles.submitBtnText}>Reportar Incidente</Text>}
-            </TouchableOpacity>
+            <NeuWell style={styles.textAreaWell}>
+              <TextInput
+                style={[styles.textArea, { color: palette.text }]}
+                placeholder="Describe el incidente (mínimo 10 caracteres)..."
+                placeholderTextColor={palette.textSecondary}
+                accessibilityLabel="Descripción del incidente"
+                multiline
+                value={incidentData.desc}
+                onChangeText={(text) => setIncidentData({ ...incidentData, desc: text })}
+              />
+            </NeuWell>
+            <View style={styles.modalBtnWrap}>
+              <NeuButton
+                label="REPORTAR INCIDENTE →"
+                ledTone="amber"
+                loading={isSubmittingIncident}
+                onPress={handleReportIncident}
+              />
+            </View>
           </KeyboardAvoidingView>
         </View>
       </Modal>
 
       {/* Adjustment Modal */}
-      <Modal visible={adjustmentModalVisible} transparent animationType="slide">
-        <View style={styles.modalOverlay}>
-          <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={styles.modalContent}>
+      <Modal
+        visible={adjustmentModalVisible}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setAdjustmentModalVisible(false)}
+      >
+        <View style={[styles.modalOverlay, { backgroundColor: palette.bgOverlay }]}>
+          <KeyboardAvoidingView
+            behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+            style={[
+              styles.modalContent,
+              { backgroundColor: palette.surface, borderColor: palette.borderNeutral },
+            ]}
+          >
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Ajuste de Monto</Text>
-              <TouchableOpacity onPress={() => setAdjustmentModalVisible(false)}>
-                <Ionicons name="close" size={24} color="#f0f0f5" />
-              </TouchableOpacity>
+              <Text style={[styles.modalTitle, { color: palette.text }]}>Ajuste de Monto</Text>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Cerrar modal de ajuste"
+                style={({ pressed }) => [
+                  raisedSmSurface,
+                  pressed && insetSurface,
+                  styles.modalCloseBtn,
+                ]}
+                onPress={() => setAdjustmentModalVisible(false)}
+              >
+                <Ionicons name="close" size={20} color={palette.text} />
+              </Pressable>
             </View>
-            <Text style={{ color: '#8b8fa3', fontSize: 13, marginBottom: 16 }}>
+            <Text style={[styles.modalHint, { color: palette.textSecondary }]}>
               Solicita un pago extra por viáticos, materiales adicionales o tiempo extra.
             </Text>
-            <View style={styles.inputWrap}>
-              <Text style={styles.currencySymbol}>$</Text>
+            <NeuWell style={styles.inputWrap}>
+              <Text style={[styles.currencySymbol, { color: accentFg }]}>$</Text>
               <TextInput
-                style={styles.amountInput}
+                style={[styles.amountInput, { color: palette.text }]}
                 placeholder="Monto adicional"
-                placeholderTextColor="#555872"
+                placeholderTextColor={palette.textSecondary}
+                accessibilityLabel="Monto adicional en pesos"
                 keyboardType="numeric"
                 value={adjustmentData.amount}
-                onChangeText={text => setAdjustmentData({ ...adjustmentData, amount: text })}
+                onChangeText={(text) => setAdjustmentData({ ...adjustmentData, amount: text })}
+              />
+            </NeuWell>
+            <NeuWell style={[styles.textAreaWell, styles.adjustmentAreaMargin]}>
+              <TextInput
+                style={[styles.textArea, styles.adjustmentTextArea, { color: palette.text }]}
+                placeholder="Razón del ajuste..."
+                placeholderTextColor={palette.textSecondary}
+                accessibilityLabel="Razón del ajuste"
+                multiline
+                value={adjustmentData.desc}
+                onChangeText={(text) => setAdjustmentData({ ...adjustmentData, desc: text })}
+              />
+            </NeuWell>
+            <View style={styles.modalBtnWrap}>
+              <NeuButton
+                label="SOLICITAR AJUSTE →"
+                ledTone="violet"
+                loading={isSubmittingAdjustment}
+                onPress={handlePriceAdjustment}
               />
             </View>
-            <TextInput
-              style={[styles.textArea, { height: 80, marginTop: 12 }]}
-              placeholder="Razón del ajuste..."
-              placeholderTextColor="#555872"
-              multiline
-              value={adjustmentData.desc}
-              onChangeText={text => setAdjustmentData({ ...adjustmentData, desc: text })}
-            />
-            <TouchableOpacity 
-              style={[styles.submitBtn, { backgroundColor: '#3b82f6' }]} 
-              onPress={handlePriceAdjustment}
-              disabled={isSubmittingAdjustment}
-            >
-              {isSubmittingAdjustment ? <ActivityIndicator color="#fff" /> : <Text style={styles.submitBtnText}>Solicitar Ajuste</Text>}
-            </TouchableOpacity>
+          </KeyboardAvoidingView>
+        </View>
+      </Modal>
+
+      {/* Cash Collection Modal (cross-platform) */}
+      <Modal
+        visible={cashModalVisible}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setCashModalVisible(false)}
+      >
+        <View style={[styles.modalOverlay, { backgroundColor: palette.bgOverlay }]}>
+          <KeyboardAvoidingView
+            behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+            style={[
+              styles.modalContent,
+              { backgroundColor: palette.surface, borderColor: palette.borderNeutral },
+            ]}
+          >
+            <View style={styles.modalHeader}>
+              <Text style={[styles.modalTitle, { color: palette.text }]}>Registrar Cobro</Text>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Cerrar modal de cobro"
+                style={({ pressed }) => [
+                  raisedSmSurface,
+                  pressed && insetSurface,
+                  styles.modalCloseBtn,
+                ]}
+                onPress={() => setCashModalVisible(false)}
+              >
+                <Ionicons name="close" size={20} color={palette.text} />
+              </Pressable>
+            </View>
+            <Text style={[styles.modalHint, { color: palette.textSecondary }]}>
+              Ingresa el monto exacto recibido en efectivo (COP) para cerrar la liquidación.
+            </Text>
+            <NeuWell style={styles.inputWrap}>
+              <Text style={[styles.currencySymbol, { color: accentFg }]}>$</Text>
+              <TextInput
+                style={[styles.amountInput, { color: palette.text }]}
+                placeholder="Monto recibido en COP"
+                placeholderTextColor={palette.textSecondary}
+                accessibilityLabel="Monto recibido en pesos colombianos"
+                keyboardType="numeric"
+                value={cashAmountInput}
+                onChangeText={(text) => setCashAmountInput(text.replace(/[^0-9]/g, ''))}
+              />
+            </NeuWell>
+            <View style={styles.modalBtnWrap}>
+              <NeuButton
+                label="CONFIRMAR COBRO →"
+                ledTone="amber"
+                loading={isRegisteringPayment}
+                onPress={async () => {
+                  setCashModalVisible(false);
+                  await registerCashPayment(cashAmountInput);
+                }}
+              />
+            </View>
           </KeyboardAvoidingView>
         </View>
       </Modal>
@@ -986,9 +1518,9 @@ export default function TechServiceScreen() {
       <VehicleInspectionSheet
         visible={inspectionVisible}
         onClose={() => setInspectionVisible(false)}
-        serviceId={id!}
-        vehicleModel={service?.vehicle_model}
-        vehiclePlate={service?.vehicle_plate}
+        serviceId={id ?? ''}
+        vehicleModel={service?.vehicle_model || undefined}
+        vehiclePlate={service?.vehicle_plate || undefined}
         existingInspection={service?.service_metadata?.vehicle_inspection}
         onInspectionConfirmed={() => {
           loadService();
@@ -1004,13 +1536,19 @@ export default function TechServiceScreen() {
         animationType="fade"
         onRequestClose={() => setZoomPhotoUrl(null)}
       >
-        <View style={styles.zoomBackdrop}>
-          <TouchableOpacity
-            style={styles.zoomCloseBtn}
+        <View style={[styles.zoomBackdrop, { backgroundColor: palette.bgOverlay }]}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Cerrar vista ampliada"
+            style={({ pressed }) => [
+              styles.zoomCloseBtn,
+              raisedSmSurface,
+              pressed && insetSurface,
+            ]}
             onPress={() => setZoomPhotoUrl(null)}
           >
-            <Ionicons name="close" size={24} color="#fff" />
-          </TouchableOpacity>
+            <Ionicons name="close" size={22} color={palette.text} />
+          </Pressable>
           {zoomPhotoUrl && (
             <Image
               source={{ uri: zoomPhotoUrl }}
@@ -1024,197 +1562,480 @@ export default function TechServiceScreen() {
   );
 }
 
-const darkMapStyle = [
-  { elementType: 'geometry', stylers: [{ color: '#242f3e' }] },
-  { elementType: 'labels.text.stroke', stylers: [{ color: '#242f3e' }] },
-  { elementType: 'labels.text.fill', stylers: [{ color: '#746855' }] },
-  { featureType: 'administrative.locality', elementType: 'labels.text.fill', stylers: [{ color: '#d59563' }] },
-  { featureType: 'poi', elementType: 'labels.text.fill', stylers: [{ color: '#d59563' }] },
-  { featureType: 'poi.park', elementType: 'geometry', stylers: [{ color: '#263c3f' }] },
-  { featureType: 'poi.park', elementType: 'labels.text.fill', stylers: [{ color: '#6b9a76' }] },
-  { featureType: 'road', elementType: 'geometry', stylers: [{ color: '#38414e' }] },
-  { featureType: 'road', elementType: 'geometry.stroke', stylers: [{ color: '#212a37' }] },
-  { featureType: 'road', elementType: 'labels.text.fill', stylers: [{ color: '#9ca5b3' }] },
-  { featureType: 'road.highway', elementType: 'geometry', stylers: [{ color: '#746855' }] },
-  { featureType: 'road.highway', elementType: 'geometry.stroke', stylers: [{ color: '#1f2835' }] },
-  { featureType: 'road.highway', elementType: 'labels.text.fill', stylers: [{ color: '#f3d19c' }] },
-  { featureType: 'transit', elementType: 'geometry', stylers: [{ color: '#2f3948' }] },
-  { featureType: 'transit.station', elementType: 'labels.text.fill', stylers: [{ color: '#d59563' }] },
-  { featureType: 'water', elementType: 'geometry', stylers: [{ color: '#17263c' }] },
-  { featureType: 'water', elementType: 'labels.text.fill', stylers: [{ color: '#515c6d' }] },
-  { featureType: 'water', elementType: 'labels.text.stroke', stylers: [{ color: '#17263c' }] },
-];
-
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: COLORS.bg },
-  centered: { flex: 1, backgroundColor: COLORS.bg, justifyContent: 'center', alignItems: 'center' },
-  map: { width: SCREEN_WIDTH, height: 300 },
-  backBtn: { position: 'absolute', top: 56, left: SPACING.md, width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(15,23,42,0.8)', justifyContent: 'center', alignItems: 'center', zIndex: 10 },
-  navBtn: { position: 'absolute', top: 56, right: SPACING.md, borderRadius: 20, overflow: 'hidden', zIndex: 10 },
-  navBtnGradient: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, paddingHorizontal: SPACING.md, paddingVertical: 10, borderRadius: 20 },
-  navBtnText: { color: '#fff', fontSize: 13, fontWeight: FONTS.weights.bold },
-  etaOverlay: { position: 'absolute', top: 100, left: SPACING.md, flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, backgroundColor: 'rgba(10,14,28,0.92)', paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm, borderRadius: RADIUS.md, borderWidth: 1, borderColor: COLORS.border, zIndex: 10 },
-  etaText: { color: COLORS.text, fontSize: 13, fontWeight: FONTS.weights.bold },
-  etaDivider: { color: COLORS.textMuted, fontSize: 13 },
-  etaDistance: { color: COLORS.textSecondary, fontSize: FONTS.sizes.xs },
-  sheet: { flex: 1, backgroundColor: COLORS.bg, borderTopLeftRadius: RADIUS.xl, borderTopRightRadius: RADIUS.xl, marginTop: -SPACING.lg, paddingHorizontal: SPACING.lg, paddingTop: SPACING.lg },
-  serviceTitle: { color: COLORS.text, fontSize: 22, fontWeight: '800', marginBottom: SPACING.md },
-  infoGrid: { gap: SPACING.md, marginBottom: SPACING.md },
-  infoCard: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, backgroundColor: 'rgba(10,14,28,0.8)', borderRadius: RADIUS.lg, padding: SPACING.lg, borderWidth: 1, borderColor: COLORS.borderLight },
-  infoIconBox: { width: 36, height: 36, borderRadius: RADIUS.md, justifyContent: 'center', alignItems: 'center' },
-  infoLabel: { color: COLORS.textMuted, fontSize: 11, fontWeight: FONTS.weights.semibold, marginBottom: 2 },
-  infoValue: { color: COLORS.text, fontSize: FONTS.sizes.sm, fontWeight: FONTS.weights.bold },
-  infoSub: { color: COLORS.textSecondary, fontSize: FONTS.sizes.xs, marginTop: 1 },
-  trackingBanner: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, backgroundColor: 'rgba(34,197,94,0.08)', borderWidth: 1, borderColor: 'rgba(34,197,94,0.2)', borderRadius: 14, padding: SPACING.md, marginBottom: SPACING.md },
-  trackingDot: { width: SPACING.sm, height: SPACING.sm, borderRadius: SPACING.xs, backgroundColor: COLORS.green },
-  trackingText: { color: COLORS.green, fontSize: FONTS.sizes.xs, fontWeight: FONTS.weights.semibold, flex: 1 },
-  clientCard: { backgroundColor: 'rgba(10,14,28,0.8)', borderRadius: 18, padding: SPACING.lg, marginBottom: SPACING.md, borderWidth: 1, borderColor: COLORS.border },
-  clientLabel: { color: COLORS.textMuted, fontSize: 11, fontWeight: FONTS.weights.bold, letterSpacing: 1, marginBottom: SPACING.md },
-  clientRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md },
-  clientAvatar: { width: 44, height: 44, borderRadius: 22, justifyContent: 'center', alignItems: 'center', overflow: 'hidden' },
-  clientInitial: { color: '#fff', fontSize: FONTS.sizes.md, fontWeight: '800' },
-  clientName: { color: COLORS.text, fontSize: FONTS.sizes.md, fontWeight: FONTS.weights.bold },
-  clientPhone: { color: COLORS.textSecondary, fontSize: FONTS.sizes.xs, marginTop: 2 },
-  phoneBtn: { width: 42, height: 42, borderRadius: 21, backgroundColor: COLORS.greenMuted, justifyContent: 'center', alignItems: 'center', borderWidth: 1, borderColor: COLORS.greenBorder },
-  actionBtn: { borderRadius: 18, overflow: 'hidden', marginTop: SPACING.sm, marginBottom: SPACING.md },
-  actionGradient: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: SPACING.md, paddingVertical: 18, borderRadius: 18 },
-  actionEmoji: { fontSize: 22 },
-  actionText: { color: '#fff', fontSize: FONTS.sizes.lg, fontWeight: '800' },
-  completedBanner: { alignItems: 'center', marginTop: SPACING.sm, padding: SPACING.lg, backgroundColor: 'rgba(34,197,94,0.1)', borderRadius: 18, borderWidth: 1, borderColor: 'rgba(34,197,94,0.2)' },
-  secondaryActionsContainer: { flexDirection: 'row', gap: SPACING.md, marginTop: SPACING.md },
-  secondaryBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: SPACING.sm, backgroundColor: 'rgba(10,14,28,0.8)', paddingVertical: SPACING.md, borderRadius: RADIUS.lg, borderWidth: 1, borderColor: COLORS.border },
-  secondaryBtnText: { color: COLORS.text, fontSize: 13, fontWeight: FONTS.weights.semibold },
-  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'flex-end' },
-  modalContent: { backgroundColor: '#18181b', borderTopLeftRadius: RADIUS.xl, borderTopRightRadius: RADIUS.xl, padding: SPACING.lg, paddingBottom: Platform.OS === 'ios' ? 40 : SPACING.lg },
-  modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 },
-  modalTitle: { color: COLORS.text, fontSize: FONTS.sizes.xl, fontWeight: '800' },
-  incidentTypes: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm, marginBottom: SPACING.md },
-  typeBtn: { paddingHorizontal: 14, paddingVertical: SPACING.sm, borderRadius: RADIUS.md, backgroundColor: 'rgba(10,14,28,0.8)', borderWidth: 1, borderColor: COLORS.border },
-  typeBtnActive: { backgroundColor: 'rgba(245,158,11,0.15)', borderColor: '#f59e0b' },
-  typeText: { color: COLORS.textSecondary, fontSize: 13, fontWeight: FONTS.weights.semibold },
-  typeTextActive: { color: '#f59e0b' },
-  textArea: { backgroundColor: 'rgba(10,14,28,0.8)', borderRadius: RADIUS.lg, padding: SPACING.md, color: COLORS.text, fontSize: FONTS.sizes.sm, height: 100, textAlignVertical: 'top', borderWidth: 1, borderColor: COLORS.border, marginBottom: 20 },
-  submitBtn: { paddingVertical: SPACING.md, borderRadius: RADIUS.lg, alignItems: 'center' },
-  submitBtnText: { color: '#fff', fontSize: FONTS.sizes.md, fontWeight: FONTS.weights.bold },
-  inputWrap: { flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(10,14,28,0.8)', borderRadius: RADIUS.lg, paddingHorizontal: SPACING.md, borderWidth: 1, borderColor: COLORS.border },
-  currencySymbol: { color: COLORS.textMuted, fontSize: FONTS.sizes.xl, fontWeight: FONTS.weights.bold, marginRight: SPACING.sm },
-  amountInput: { flex: 1, color: COLORS.text, fontSize: FONTS.sizes.xl, paddingVertical: SPACING.md, fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace' },
-  chatInlineBtn: { borderRadius: 18, overflow: 'hidden', marginTop: SPACING.lg, marginBottom: SPACING.md },
-  chatInlineGradient: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 12, paddingVertical: 16, borderRadius: 18 },
-  chatInlineText: { color: '#fff', fontSize: FONTS.sizes.md, fontWeight: '800' },
-  supportBtn: { marginTop: SPACING.lg, marginBottom: SPACING.md },
-  supportBtnInner: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, backgroundColor: 'rgba(34,197,94,0.08)', borderRadius: RADIUS.lg, padding: SPACING.lg, borderWidth: 1, borderColor: 'rgba(34,197,94,0.2)' },
-  supportBtnTitle: { color: COLORS.text, fontSize: 14, fontWeight: FONTS.weights.bold },
-  supportBtnSub: { color: COLORS.textSecondary, fontSize: FONTS.sizes.xs, marginTop: 1 },
-  completedContainer: { marginTop: SPACING.sm, gap: 12 },
-  warrantyBox: { marginTop: 4 },
-  warrantyContentActive: {
+  container: {
+    flex: 1,
+  },
+  centered: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  flexOne: {
+    flex: 1,
+  },
+  monoText: {
+    fontFamily: MONO_FONT,
+    ...TABULAR_NUMS,
+  },
+  map: {
+    width: SCREEN_WIDTH,
+    height: 300,
+  },
+  backBtn: {
+    position: 'absolute',
+    left: SPACING.md,
+    width: 44,
+    height: 44,
+    borderRadius: RADIUS.control,
+    justifyContent: 'center',
+    alignItems: 'center',
+    zIndex: 10,
+  },
+  navBtn: {
+    position: 'absolute',
+    right: SPACING.md,
+    minHeight: 44,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    backgroundColor: 'rgba(34,197,94,0.1)',
+    gap: 6,
+    paddingHorizontal: SPACING.md,
+    paddingVertical: 10,
+    borderRadius: RADIUS.control,
     borderWidth: 1,
-    borderColor: 'rgba(34,197,94,0.3)',
-    borderRadius: 16,
-    padding: 16,
+    zIndex: 10,
   },
-  warrantyTitleActive: { color: '#22c55e', fontSize: 14, fontWeight: '700' },
-  warrantySubActive: { color: '#86efac', fontSize: 12, marginTop: 2 },
-  warrantyContentExpired: {
+  navBtnText: {
+    fontSize: 13,
+    fontWeight: FONTS.weights.bold,
+  },
+  etaOverlay: {
+    position: 'absolute',
+    left: SPACING.md,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    backgroundColor: 'rgba(107,114,128,0.1)',
-    borderWidth: 1,
-    borderColor: 'rgba(107,114,128,0.25)',
-    borderRadius: 16,
-    padding: 16,
+    gap: SPACING.sm,
+    paddingHorizontal: SPACING.md,
+    paddingVertical: SPACING.sm,
+    zIndex: 10,
   },
-  warrantyTitleExpired: { color: '#9ca3af', fontSize: 14, fontWeight: '700' },
-  warrantySubExpired: { color: '#6b7280', fontSize: 12, marginTop: 2 },
-  financialCard: {
-    backgroundColor: 'rgba(10,14,28,0.85)',
-    borderWidth: 1,
-    borderColor: 'rgba(80,60,160,0.3)',
-    borderRadius: 18,
-    padding: 18,
-    gap: 10,
+  etaText: {
+    fontFamily: MONO_FONT,
+    ...TABULAR_NUMS,
+    fontSize: 13,
+    fontWeight: FONTS.weights.bold,
   },
-  financialTitle: { color: '#8b8fa3', fontSize: 11, fontWeight: '800', letterSpacing: 1 },
-  financialRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  financialLabel: { color: '#cbd5e1', fontSize: 13 },
-  financialValue: { color: '#f0f0f5', fontSize: 13, fontWeight: '700' },
-  financialTotalRow: {
+  etaDivider: {
+    fontSize: 13,
+  },
+  etaDistance: {
+    fontFamily: MONO_FONT,
+    ...TABULAR_NUMS,
+    fontSize: FONTS.sizes.xs,
+  },
+  sheet: {
+    flex: 1,
     borderTopWidth: 1,
-    borderTopColor: 'rgba(255,255,255,0.08)',
-    paddingTop: 10,
-    marginTop: 4,
+    borderTopLeftRadius: RADIUS.md,
+    borderTopRightRadius: RADIUS.md,
+    marginTop: -SPACING.lg,
+    paddingHorizontal: SPACING.lg,
+    paddingTop: SPACING.lg,
   },
-  financialTotalLabel: { color: '#22c55e', fontSize: 15, fontWeight: '800' },
-  financialTotalValue: { color: '#22c55e', fontSize: 16, fontWeight: '800' },
-  invoicesCard: {
-    backgroundColor: 'rgba(10,14,28,0.85)',
-    borderWidth: 1,
-    borderColor: 'rgba(80,60,160,0.3)',
-    borderRadius: 18,
-    padding: 18,
-    gap: 12,
+  sheetContent: {
+    paddingBottom: DOCK_CLEARANCE,
   },
-  invoicesTitle: { color: '#8b8fa3', fontSize: 11, fontWeight: '800', letterSpacing: 1 },
-  techInvoiceActionBtn: {
+  serviceTitle: {
+    fontSize: 21,
+    fontWeight: '800',
+    marginBottom: SPACING.md,
+  },
+  infoGrid: {
+    gap: 10,
+    marginBottom: SPACING.md,
+  },
+  infoCard: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    backgroundColor: 'rgba(139,92,246,0.12)',
-    borderWidth: 1,
-    borderColor: 'rgba(139,92,246,0.35)',
-    borderRadius: 14,
     padding: 14,
   },
-  techInvoiceActionText: { color: '#c4b5fd', fontSize: 13, fontWeight: '700' },
-  techInvoiceActionSub: { color: '#8b5cf6', fontSize: 11, marginTop: 2 },
-  clientInvoiceActionBtn: {
-    flexDirection: 'row',
+  infoIconBox: {
+    width: 38,
+    height: 38,
+    borderRadius: RADIUS.control,
+    borderWidth: 1,
+    justifyContent: 'center',
     alignItems: 'center',
-    gap: 12,
-    backgroundColor: 'rgba(34,197,94,0.12)',
-    borderWidth: 1,
-    borderColor: 'rgba(34,197,94,0.35)',
-    borderRadius: 14,
-    padding: 14,
   },
-  clientInvoiceActionText: { color: '#86efac', fontSize: 13, fontWeight: '700' },
-  clientInvoiceActionSub: { color: '#22c55e', fontSize: 11, marginTop: 2 },
+  infoLabel: {
+    fontFamily: MONO_FONT,
+    ...TABULAR_NUMS,
+    fontSize: 10,
+    fontWeight: FONTS.weights.bold,
+    letterSpacing: 0.9,
+    marginBottom: 2,
+  },
+  infoValue: {
+    fontSize: FONTS.sizes.sm,
+    fontWeight: FONTS.weights.bold,
+  },
+  infoSub: {
+    fontSize: FONTS.sizes.xs,
+    marginTop: 2,
+  },
+  obsWrap: {
+    gap: 12,
+    marginBottom: SPACING.md,
+  },
   obsCard: {
-    backgroundColor: 'rgba(245,158,11,0.14)',
-    borderWidth: 1,
-    borderColor: 'rgba(245,158,11,0.45)',
-    borderRadius: 16,
-    padding: 16,
+    padding: 14,
     gap: 6,
   },
-  obsHeader: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  obsTitle: { color: '#fbbf24', fontSize: 11, fontWeight: '800', letterSpacing: 0.6 },
-  obsBody: { color: '#f8fafc', fontSize: 14, fontWeight: '600', lineHeight: 20 },
-  obsNote: { color: '#fde68a', fontSize: 12, marginTop: 2 },
+  obsHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  obsTitle: {
+    fontFamily: MONO_FONT,
+    ...TABULAR_NUMS,
+    fontSize: 10,
+    fontWeight: '800',
+    letterSpacing: 0.8,
+  },
+  obsBody: {
+    fontSize: 14,
+    fontWeight: '600',
+    lineHeight: 20,
+  },
+  obsNote: {
+    fontSize: 12,
+    marginTop: 2,
+  },
   clientPhotoCard: {
-    backgroundColor: 'rgba(10,14,28,0.8)',
-    borderWidth: 1,
-    borderColor: COLORS.borderLight,
-    borderRadius: 16,
     padding: 14,
     gap: 10,
   },
   clientPhotoTouchable: {
-    borderRadius: 12,
+    borderRadius: RADIUS.control,
     overflow: 'hidden',
-    backgroundColor: '#020617',
     height: 170,
   },
-  clientPhotoImage: { width: '100%', height: '100%' },
+  clientPhotoImage: {
+    width: '100%',
+    height: '100%',
+  },
+  trackingBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.sm,
+    padding: SPACING.md,
+    marginBottom: SPACING.md,
+  },
+  trackingText: {
+    fontFamily: MONO_FONT,
+    ...TABULAR_NUMS,
+    fontSize: FONTS.sizes.xs,
+    fontWeight: FONTS.weights.semibold,
+    flex: 1,
+  },
+  clientCard: {
+    padding: 16,
+    marginBottom: SPACING.md,
+  },
+  clientLabel: {
+    fontFamily: MONO_FONT,
+    ...TABULAR_NUMS,
+    fontSize: 10,
+    fontWeight: FONTS.weights.bold,
+    letterSpacing: 1,
+    marginBottom: 10,
+  },
+  clientRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  clientAvatar: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    justifyContent: 'center',
+    alignItems: 'center',
+    overflow: 'hidden',
+  },
+  clientInitial: {
+    fontSize: FONTS.sizes.md,
+    fontWeight: '800',
+  },
+  clientName: {
+    fontSize: FONTS.sizes.md,
+    fontWeight: FONTS.weights.bold,
+  },
+  clientPhone: {
+    fontFamily: MONO_FONT,
+    ...TABULAR_NUMS,
+    fontSize: FONTS.sizes.xs,
+    marginTop: 2,
+  },
+  phoneBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: RADIUS.control,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  actionSpacing: {
+    marginTop: SPACING.xs,
+    marginBottom: SPACING.sm,
+  },
+  pendingActions: {
+    gap: 10,
+    marginTop: SPACING.xs,
+  },
+  completedContainer: {
+    marginTop: SPACING.sm,
+    gap: 12,
+  },
+  completedBanner: {
+    alignItems: 'center',
+    padding: SPACING.lg,
+    gap: 8,
+  },
+  completedHeading: {
+    fontSize: 18,
+    fontWeight: '800',
+  },
+  fullWidthBtn: {
+    marginTop: 8,
+    width: '100%',
+  },
+  paymentDoneRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 6,
+  },
+  paymentDoneText: {
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  warrantyBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    padding: 14,
+  },
+  warrantyTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  warrantySub: {
+    fontSize: 12,
+    marginTop: 2,
+  },
+  financialCard: {
+    padding: 16,
+    gap: 10,
+  },
+  financialTitle: {
+    fontFamily: MONO_FONT,
+    ...TABULAR_NUMS,
+    fontSize: 11,
+    fontWeight: '800',
+    letterSpacing: 1,
+  },
+  financialRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  financialLabel: {
+    fontSize: 13,
+  },
+  financialValue: {
+    fontFamily: MONO_FONT,
+    ...TABULAR_NUMS,
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  financialTotalRow: {
+    borderTopWidth: 1,
+    paddingTop: 10,
+    marginTop: 4,
+  },
+  financialTotalLabel: {
+    fontSize: 15,
+    fontWeight: '800',
+  },
+  financialTotalValue: {
+    fontFamily: MONO_FONT,
+    ...TABULAR_NUMS,
+    fontSize: 16,
+    fontWeight: '800',
+  },
+  invoicesCard: {
+    padding: 16,
+    gap: 12,
+  },
+  invoicesTitle: {
+    fontFamily: MONO_FONT,
+    ...TABULAR_NUMS,
+    fontSize: 11,
+    fontWeight: '800',
+    letterSpacing: 1,
+  },
+  invoiceActionBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    minHeight: 54,
+    borderRadius: RADIUS.control,
+    padding: 12,
+  },
+  invoiceActionText: {
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  invoiceActionSub: {
+    fontSize: 11,
+    marginTop: 2,
+  },
+  secondaryActionsContainer: {
+    flexDirection: 'row',
+    gap: 10,
+    marginTop: SPACING.md,
+  },
+  secondaryBtn: {
+    flex: 1,
+    minHeight: 48,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 12,
+    paddingHorizontal: 10,
+    borderRadius: RADIUS.control,
+  },
+  secondaryBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  supportBtn: {
+    marginTop: SPACING.md,
+    marginBottom: SPACING.sm,
+    minHeight: 60,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    borderRadius: RADIUS.md,
+    padding: 14,
+  },
+  supportBtnTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  supportBtnSub: {
+    fontSize: FONTS.sizes.xs,
+    marginTop: 2,
+  },
+  modalOverlay: {
+    flex: 1,
+    justifyContent: 'flex-end',
+  },
+  modalContent: {
+    borderTopWidth: 1,
+    borderTopLeftRadius: RADIUS.md,
+    borderTopRightRadius: RADIUS.md,
+    padding: SPACING.lg,
+    paddingBottom: Platform.OS === 'ios' ? 40 : SPACING.lg,
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 16,
+    gap: 8,
+  },
+  modalTitle: {
+    fontSize: FONTS.sizes.xl,
+    fontWeight: '800',
+    flex: 1,
+  },
+  modalCloseBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: RADIUS.control,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  modalHint: {
+    fontSize: 13,
+    marginBottom: 14,
+  },
+  incidentTypes: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: SPACING.sm,
+    marginBottom: SPACING.md,
+  },
+  typeBtn: {
+    minHeight: 44,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: RADIUS.control,
+    borderWidth: 1,
+  },
+  typeText: {
+    fontSize: 13,
+    fontWeight: FONTS.weights.bold,
+  },
+  textAreaWell: {
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+  },
+  textArea: {
+    fontSize: FONTS.sizes.sm,
+    minHeight: 96,
+    textAlignVertical: 'top',
+  },
+  adjustmentAreaMargin: {
+    marginTop: 12,
+  },
+  adjustmentTextArea: {
+    minHeight: 80,
+  },
+  inputWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 14,
+    minHeight: 48,
+  },
+  currencySymbol: {
+    fontFamily: MONO_FONT,
+    ...TABULAR_NUMS,
+    fontSize: FONTS.sizes.xl,
+    fontWeight: FONTS.weights.bold,
+    marginRight: SPACING.sm,
+  },
+  amountInput: {
+    fontFamily: MONO_FONT,
+    ...TABULAR_NUMS,
+    flex: 1,
+    minHeight: 44,
+    fontSize: FONTS.sizes.xl,
+    paddingVertical: 10,
+  },
+  modalBtnWrap: {
+    marginTop: 18,
+  },
   zoomBackdrop: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.92)',
     justifyContent: 'center',
     alignItems: 'center',
     padding: 16,
@@ -1224,14 +2045,15 @@ const styles = StyleSheet.create({
     top: 52,
     right: 20,
     zIndex: 10,
-    width: 42,
-    height: 42,
-    borderRadius: 21,
-    backgroundColor: 'rgba(30,41,59,0.9)',
+    width: 44,
+    height: 44,
+    borderRadius: RADIUS.control,
     justifyContent: 'center',
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.2)',
   },
-  zoomFullImage: { width: '100%', height: '75%' },
+  zoomFullImage: {
+    width: '100%',
+    height: '75%',
+  },
 });

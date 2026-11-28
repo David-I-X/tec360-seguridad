@@ -67,11 +67,18 @@ class QuotationService:
                     f"MANUAL_DISPATCH_MODE: Tu taller ({org.name}) tiene activada la asignación centralizada. El administrador del taller gestiona los trabajos.",
                 )
         
-        # 1. Verificar que el servicio existe y está pending
+        # 1. Verificar que el servicio existe y está pending (la mutación en paso 5 vuelve a bloquear con FOR UPDATE)
         service = session.get(Service, service_uuid)
         if not service:
             raise HTTPException(status.HTTP_404_NOT_FOUND, "Servicio no encontrado")
-        
+
+        from app.services.service_expiration_service import service_expiration_service
+        if await service_expiration_service.ensure_not_expired(session, service):
+            raise HTTPException(
+                status.HTTP_410_GONE,
+                "Este servicio expiró automáticamente al superar su fecha y hora límite.",
+            )
+
         if service.status not in [ServiceStatus.pending, ServiceStatus.quoted]:
             raise HTTPException(
                 status.HTTP_400_BAD_REQUEST, 
@@ -104,8 +111,35 @@ class QuotationService:
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="COURSE_REQUIRED: Debes realizar primero el curso obligatorio en Escuela Tec360 antes de aceptar o cotizar un trabajo."
             )
+
+        # 4.5 Validar que el técnico (o su Taller) tenga créditos suficientes para respaldar la cotización (FAIL-CLOSED)
+        quote_amount = credit_service.resolve_service_amount(quotation_data.amount)
+        credit_check = await credit_service.can_accept_service(
+            session, str(tech_uuid), quote_amount
+        )
+        if not credit_check["can_accept"]:
+            raise HTTPException(
+                status_code=status.HTTP_402_PAYMENT_REQUIRED,
+                detail=f"Créditos insuficientes para enviar esta cotización: {credit_check['reason']}"
+            )
         
-        # 5. Crear cotización
+        # 5. Re-verificar fila bloqueada antes de insertar (por si `can_accept_service` liberó locks previos)
+        service = session.exec(
+            select(Service).where(Service.id == service_uuid).with_for_update()
+        ).first()
+        if not service:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "Servicio no encontrado")
+        if await service_expiration_service.ensure_not_expired(session, service):
+            raise HTTPException(
+                status.HTTP_410_GONE,
+                "Este servicio expiró automáticamente al superar su fecha y hora límite.",
+            )
+        if service.status not in [ServiceStatus.pending, ServiceStatus.quoted] or service.technician_id is not None:
+            raise HTTPException(
+                status.HTTP_409_CONFLICT,
+                f"El servicio ya no está disponible para cotizar (estado: {service.status})",
+            )
+
         expires_at = None
         if quotation_data.expires_in_hours:
             expires_at = datetime.utcnow() + timedelta(hours=quotation_data.expires_in_hours)
@@ -256,6 +290,13 @@ class QuotationService:
         if service.client_id != client_uuid:
             raise HTTPException(status.HTTP_403_FORBIDDEN, "No tienes permiso para aprobar esta cotización")
 
+        from app.services.service_expiration_service import service_expiration_service
+        if await service_expiration_service.ensure_not_expired(session, service):
+            raise HTTPException(
+                status.HTTP_410_GONE,
+                "Este servicio expiró automáticamente al superar su fecha y hora límite.",
+            )
+
         # R4: Validar estado del servicio
         if service.status not in (ServiceStatus.pending, ServiceStatus.quoted) or service.technician_id is not None:
             raise HTTPException(status.HTTP_409_CONFLICT, f"El servicio ya no está disponible (estado actual: {service.status})")
@@ -268,36 +309,30 @@ class QuotationService:
         from app.services.service_service import service_service
         service_service._check_technician_schedule_conflict(session, str(quotation.technician_id), service)
         
-        # 3. Aprobar cotización
+        # 3. Verificar y descontar créditos del técnico ANTES de aprobar (FAIL-CLOSED)
+        from app.services.credit_service import credit_service
+        service_amount = credit_service.resolve_service_amount(quotation.amount)
+        check = await credit_service.can_accept_service(
+            session, str(quotation.technician_id), service_amount
+        )
+        if not check["can_accept"]:
+            raise HTTPException(
+                status.HTTP_402_PAYMENT_REQUIRED,
+                f"El técnico no tiene créditos suficientes: {check['reason']}"
+            )
+        await credit_service.deduct_for_service(
+            session=session,
+            technician_id=str(quotation.technician_id),
+            service_id=str(quotation.service_id),
+            service_amount=service_amount,
+            commit=False,
+        )
+
+        # 3.5 Aprobar cotización
         quotation.status = QuotationStatus.approved
         quotation.responded_at = datetime.utcnow()
         quotation.updated_at = datetime.utcnow()
         session.add(quotation)
-        
-        # 3.5 Verificar y descontar créditos del técnico
-        try:
-            from app.services.credit_service import credit_service
-            service_amount = quotation.amount or 0
-            check = await credit_service.can_accept_service(
-                session, str(quotation.technician_id), service_amount
-            )
-            if not check["can_accept"]:
-                raise HTTPException(
-                    status.HTTP_402_PAYMENT_REQUIRED,
-                    f"El técnico no tiene créditos suficientes: {check['reason']}"
-                )
-            # Descontar créditos
-            await credit_service.deduct_for_service(
-                session=session,
-                technician_id=str(quotation.technician_id),
-                service_id=str(quotation.service_id),
-                service_amount=service_amount,
-            )
-        except HTTPException:
-            raise
-        except Exception as e:
-            import logging
-            logging.warning(f"Credit check skipped (service will proceed): {e}")
         
         # 4. Asignar técnico al servicio
         service.technician_id = quotation.technician_id
@@ -356,7 +391,6 @@ class QuotationService:
                 )
             )
         except Exception as e:
-            import logging
             logging.warning(f"Failed to notify technician: {e}")
         
         # 7. Notificar a otros técnicos
@@ -611,6 +645,31 @@ class QuotationService:
         
         if not quotation.counter_amount:
             raise HTTPException(status.HTTP_400_BAD_REQUEST, "No hay monto de contraoferta")
+
+        service = session.exec(
+            select(Service).where(Service.id == quotation.service_id).with_for_update()
+        ).first()
+        if not service:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "Servicio no encontrado")
+
+        from app.services.service_expiration_service import service_expiration_service
+        if await service_expiration_service.ensure_not_expired(session, service):
+            raise HTTPException(
+                status.HTTP_410_GONE,
+                "Este servicio expiró automáticamente al superar su fecha y hora límite.",
+            )
+
+        # Validar que el técnico tenga créditos suficientes para cubrir el monto de la contraoferta (FAIL-CLOSED)
+        from app.services.credit_service import credit_service
+        counter_amount_val = credit_service.resolve_service_amount(quotation.counter_amount)
+        credit_check = await credit_service.can_accept_service(
+            session, str(tech_uuid), counter_amount_val
+        )
+        if not credit_check["can_accept"]:
+            raise HTTPException(
+                status_code=status.HTTP_402_PAYMENT_REQUIRED,
+                detail=f"Créditos insuficientes para aceptar esta contraoferta: {credit_check['reason']}"
+            )
         
         # Update amount to counter amount and reset to pending
         quotation.amount = quotation.counter_amount

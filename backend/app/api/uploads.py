@@ -58,11 +58,13 @@ def optimize_image(
             elif ext == ".png":
                 img.save(buf, "PNG", optimize=True)
             else:
-                return content
+                raise HTTPException(status_code=400, detail="Formato de imagen no soportado")
             return buf.getvalue()
+    except HTTPException:
+        raise
     except Exception as e:
-        logger.warning(f"PIL image optimization failed, using raw bytes: {e}")
-        return content
+        logger.warning(f"PIL image optimization failed, rejecting file: {e}")
+        raise HTTPException(status_code=400, detail="Archivo de imagen inválido o corrupto")
 
 
 def _validate_image(file: UploadFile):
@@ -126,30 +128,43 @@ async def upload_service_photo(
     if image_type not in valid_types:
         raise HTTPException(status_code=400, detail=f"image_type must be one of: {valid_types}")
     
-    # Verify service exists
-    service = session.get(Service, service_id)
+    # Verify service exists & requester is participant or admin
+    try:
+        service_uuid = uuid.UUID(str(service_id))
+        uploader_uuid = uuid.UUID(str(current_user["id"]))
+    except ValueError:
+        raise HTTPException(status_code=400, detail="ID de servicio inválido")
+
+    service = session.get(Service, service_uuid)
     if not service:
         raise HTTPException(status_code=404, detail="Service not found")
-    
+
+    if (
+        current_user.get("role") != "admin"
+        and str(service.client_id) != str(uploader_uuid)
+        and str(service.technician_id) != str(uploader_uuid)
+    ):
+        raise HTTPException(status_code=403, detail="No autorizado para subir fotos a este servicio")
+
     content = await file.read()
     if len(content) > MAX_FILE_SIZE:
         raise HTTPException(status_code=400, detail="File too large (max 10MB)")
-    
-    filename = f"{service_id}_{image_type}_{uuid.uuid4().hex[:8]}{ext}"
+
+    filename = f"{service_uuid}_{image_type}_{uuid.uuid4().hex[:8]}{ext}"
     optimized = optimize_image(content, ext, max_dimension=1920, quality=82)
-    
+
     image_url = await storage.upload(
         content=optimized,
         path=f"service-photos/{filename}",
         content_type=get_content_type(ext),
     )
-    
+
     # Create ServiceImage record
     service_image = ServiceImage(
-        service_id=service_id,
+        service_id=service_uuid,
         image_url=image_url,
         image_type=image_type,
-        uploaded_by=current_user["id"],
+        uploaded_by=uploader_uuid,
     )
     session.add(service_image)
     session.commit()
@@ -169,8 +184,25 @@ async def get_service_photos(
     current_user: dict = Depends(get_current_user),
     session: Session = Depends(get_session),
 ):
-    """Get all evidence photos for a service."""
-    statement = select(ServiceImage).where(ServiceImage.service_id == service_id)
+    """Get all evidence photos for a service (participant or admin only)."""
+    try:
+        service_uuid = uuid.UUID(str(service_id))
+    except ValueError:
+        raise HTTPException(status_code=400, detail="ID de servicio inválido")
+
+    service = session.get(Service, service_uuid)
+    if not service:
+        raise HTTPException(status_code=404, detail="Service not found")
+
+    uid = str(current_user["id"])
+    if (
+        current_user.get("role") != "admin"
+        and str(service.client_id) != uid
+        and str(service.technician_id) != uid
+    ):
+        raise HTTPException(status_code=403, detail="No autorizado para consultar fotos de este servicio")
+
+    statement = select(ServiceImage).where(ServiceImage.service_id == service_uuid)
     images = session.exec(statement).all()
     
     return {

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="192" height="64" viewBox="0 0 192 64">
+  <title>orva-v4-lockup-obsidian</title>
+  <g id="Layer_1" data-name="Layer 1">
+    <path id="corner-tl" d="M4 14 L4 4 L14 4" fill="none" stroke="#0B0B0D" stroke-width="2.2" stroke-linecap="square" stroke-miterlimit="10"/>
+    <path id="corner-tr" d="M50 4 L60 4 L60 14" fill="none" stroke="#0B0B0D" stroke-width="2.2" stroke-linecap="square" stroke-miterlimit="10"/>
+    <path id="corner-bl" d="M4 50 L4 60 L14 60" fill="none" stroke="#0B0B0D" stroke-width="2.2" stroke-linecap="square" stroke-miterlimit="10"/>
+    <path id="corner-br" d="M50 60 L60 60 L60 50" fill="none" stroke="#0B0B0D" stroke-width="2.2" stroke-linecap="square" stroke-miterlimit="10"/>
+    <path id="outer-orbital-arc" d="M52 32 C52.002 40.344 46.824 47.813 39.009 50.737 C31.194 53.662 22.385 51.427 16.909 45.131 C11.433 38.834 10.442 29.8 14.422 22.466 C18.402 15.132 26.517 11.04 34.78 12.2" fill="none" stroke="#0B0B0D" stroke-width="4" stroke-miterlimit="10"/>
+    <path id="inner-telemetry-arc" d="M19.5 32 C19.496 37.661 23.297 42.618 28.765 44.082 C34.233 45.547 40.003 43.155 42.83 38.25" fill="none" stroke="#0B0B0D" stroke-width="2.2" stroke-miterlimit="10"/>
+    <path id="center-reticle-ring" d="M26.8 32 C26.8 29.128 29.128 26.8 32 26.8 C34.872 26.8 37.2 29.128 37.2 32 C37.2 34.872 34.872 37.2 32 37.2 C29.128 37.2 26.8 34.872 26.8 32 Z" fill="none" stroke="#0B0B0D" stroke-width="2.2" stroke-miterlimit="10"/>
+    <path id="center-core-dot" d="M30 32 C30 30.895 30.895 30 32 30 C33.105 30 34 30.895 34 32 C34 33.105 33.105 34 32 34 C30.895 34 30 33.105 30 32 Z" fill="#0B0B0D"/>
+    <path id="radar-sweep-ray" d="M35.85 24.76 L40.45 16.11" fill="none" stroke="#0B0B0D" stroke-width="2.6" stroke-miterlimit="10"/>
+    <path id="radar-beacon-dot" d="M45.11 21.93 C45.11 20.273 46.453 18.93 48.11 18.93 C49.767 18.93 51.11 20.273 51.11 21.93 C51.11 23.587 49.767 24.93 48.11 24.93 C46.453 24.93 45.11 23.587 45.11 21.93 Z" fill="#0B0B0D"/>
+    <g id="wordmark-orva" fill="#0B0B0D">
+      <path d="M89.5 45.2 C82.9 45.2 78.2 40.8 78.2 32.0 C78.2 23.2 82.9 18.8 89.5 18.8 C96.1 18.8 100.8 23.2 100.8 32.0 C100.8 40.8 96.1 45.2 89.5 45.2 Z M89.5 40.2 C93.1 40.2 95.1 37.5 95.1 32.0 C95.1 26.5 93.1 23.8 89.5 23.8 C85.9 23.8 83.9 26.5 83.9 32.0 C83.9 37.5 85.9 40.2 89.5 40.2 Z"/>
+      <path d="M107.0 44.8 L107.0 19.2 L118.4 19.2 C123.6 19.2 126.8 21.9 126.8 26.7 C126.8 30.2 125.0 32.6 121.8 33.6 L127.6 44.8 L121.3 44.8 L116.2 34.5 L112.4 34.5 L112.4 44.8 Z M112.4 29.8 L117.6 29.8 C120.1 29.8 121.3 28.7 121.3 26.8 C121.3 24.9 120.1 23.9 117.6 23.9 L112.4 23.9 Z"/>
+      <path d="M140.4 44.8 L130.4 19.2 L136.4 19.2 L143.4 38.6 L150.4 19.2 L156.2 19.2 L146.2 44.8 Z"/>
+      <path d="M156.8 44.8 L166.7 19.2 L173.1 19.2 L183.0 44.8 L176.9 44.8 L174.9 39.2 L164.8 39.2 L162.8 44.8 Z M166.4 34.5 L173.3 34.5 L169.9 24.7 Z"/>
+    </g>
+  </g>
+</svg>

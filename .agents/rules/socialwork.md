@@ -1,0 +1,10 @@
+# Trigger "socialwork"
+
+- Cuando el usuario diga **"ejecútalo con socialwork"** (o `"ejecutalo con socialwork"` / `"socialwork"`), lee y ejecuta completa la skill `.agents/skills/socialwork/SKILL.md` (v3.0 — 4 Capas).
+- **Capa 0 — Aislamiento estricto (`social-brand-rules.md` + `social-tokens.json` v3.0):** Nunca apliques tokens funcionales de landing/dashboard (`card-tactical`, grillas `2x2`/`1x3`, botones CTA dibujados, top navbar, mockups de teléfono completos) a piezas de redes sociales. Usa paleta ORVA v4.5 (`#0B0B0D`, `#5A29E4`, `#E9A100`, `#D91E36`) con **1 sub-marca y 1 acento por pieza**.
+- **Artefactos obligatorios antes de exportar:**
+  1. Leer `.agents/product-marketing.md` y completar `brief-invertido` (lugar físico, hora, fricción humana, sistema de repurposing y `<= 10 palabras` en lienzo / `<= 8` por titular de carrusel).
+  2. Ejecutar Capa 2 (estáticos/carruseles: `canvas-design` + `StitchMCP`/`image-generator` con JSON nocturno + `ArtCraft` + previsualización `3×3` con `brand-workspace/tools/social-grid-preview.py`) o Capa 3 (video `9:16` `<= 59s`: `HyperFrames` para clips reales/HTML-GSAP, `Remotion` para texto cinético/datos, `FFmpeg` `-14 LUFS`, **prohibido usar cookies privadas de Instagram en breakdowns**).
+  3. Lockup oficial monocromático v4.5 intacto: `brand-workspace/deliverables/logo/orva-v4-lockup-platinum.png` (u `orva-v4-lockup-obsidian.png`), o respaldo plano v4 de transición `brand-workspace/deliverables/logo/tec360-v4-lockup-platinum.png` / `tec360-v4-lockup-obsidian.png` (prohibido `tec360-logo-oficial.png` v3 con gradiente, `"TELEMETRÍA & SEGURIDAD"`, isotipo suelto, SVG redibujado y mencionar `"SENA"`).
+  4. Pasar `impeccable distill`, Gate 1 `node brand-workspace/tools/social-safe-zone-check.mjs` (`0` violaciones) y Gate 2 `unslop/scripts/banned_phrase_scan.py` (`0` violaciones `hard`).
+  5. Inspeccionar visualmente el PNG exportado y la grilla `3×3` (`read_file`), y aprobar auditoría Goldfish aislada con `egm-social-editorial` (`R1–R7`: `0 Blockers`, `0 Majors`).

@@ -6,6 +6,7 @@ from fastapi import FastAPI, Request, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from slowapi.errors import RateLimitExceeded
+from slowapi.middleware import SlowAPIMiddleware
 from app.core.rate_limit import limiter
 from slowapi import _rate_limit_exceeded_handler
 from fastapi.exceptions import RequestValidationError
@@ -27,6 +28,9 @@ from app.api import admin_vertical as admin_vertical_router
 from app.api import courses as courses_router
 from app.api import dispatch as dispatch_router
 from app.api import organizations as organizations_router
+from app.api import gps as gps_router
+from app.api import gps_tech as gps_tech_router
+from app.api import gps_admin as gps_admin_router
 import os
 import logging
 import time
@@ -41,7 +45,7 @@ logger = logging.getLogger(__name__)
 # --- Determine docs availability ---
 docs_url = "/docs" if settings.ENVIRONMENT != "production" else None
 redoc_url = "/redoc" if settings.ENVIRONMENT != "production" else None
-
+openapi_url = "/openapi.json" if settings.ENVIRONMENT != "production" else None
 
 
 # Inicializar FastAPI
@@ -51,11 +55,13 @@ app = FastAPI(
     version=settings.VERSION,
     docs_url=docs_url,
     redoc_url=redoc_url,
+    openapi_url=openapi_url,
 )
 
 # Inicializar Rate Limiter
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
+app.add_middleware(SlowAPIMiddleware)
 
 @app.on_event("startup")
 async def on_startup():
@@ -88,6 +94,11 @@ async def on_startup():
             SQLModel.metadata.create_all(engine)
             with Session(engine) as session:
                 seed_courses(session)
+                try:
+                    from app.services.gps_seed import seed_gps_catalog
+                    seed_gps_catalog(session)
+                except Exception as gps_seed_err:
+                    logger.warning(f"Could not seed GPS catalog: {gps_seed_err}")
         except Exception as e:
             logger.warning(f"Could not seed Escuela Tec courses: {e}")
 
@@ -216,7 +227,8 @@ async def general_exception_handler(request: Request, exc: Exception):
 # --- Routers ---
 app.include_router(auth.router)
 app.include_router(auth.router, prefix="/api")
-app.include_router(example.router)
+if settings.ENVIRONMENT != "production":
+    app.include_router(example.router)
 app.include_router(services.router)
 app.include_router(technicians.router)
 app.include_router(ratings.router)
@@ -267,6 +279,14 @@ app.include_router(admin_vertical_router.router)
 # Escuela Tec (E-learning & Certificaciones)
 app.include_router(courses_router.router, prefix="/api")
 app.include_router(courses_router.router)
+
+# Tec360 GPS (Cliente, Técnicos/Subdistribuidores, Admin)
+app.include_router(gps_router.router, prefix="/api")
+app.include_router(gps_router.router)
+app.include_router(gps_tech_router.router, prefix="/api")
+app.include_router(gps_tech_router.router)
+app.include_router(gps_admin_router.router, prefix="/api")
+app.include_router(gps_admin_router.router)
 
 # Simulation (development only — excluded in production)
 if settings.ENVIRONMENT != "production":
@@ -336,7 +356,8 @@ async def health():
             conn.execute(text("SELECT 1"))
             db_status = "connected"
     except Exception as e:
-        db_status = f"error: {str(e)}"
+        logger.error(f"Healthcheck database ping failed: {e}")
+        db_status = "error"
 
     uptime_seconds = int(time.time() - _start_time)
 

@@ -1,125 +1,54 @@
 "use client"
 
 import { useEffect } from "react"
+import { WifiOff, RefreshCw } from "lucide-react"
+import { OrvaLogo } from "@/components/brand/tec360-logo"
+import { Button, StatusLed } from "@/components/ui/button"
 
 export default function OfflinePage() {
-    useEffect(() => {
-        // Check connectivity periodically
-        const interval = setInterval(() => {
-            if (navigator.onLine) {
-                window.location.href = "/"
-            }
-        }, 3000)
-        return () => clearInterval(interval)
-    }, [])
+  useEffect(() => {
+    const interval = setInterval(() => {
+      if (navigator.onLine) {
+        window.location.href = "/"
+      }
+    }, 3000)
+    return () => clearInterval(interval)
+  }, [])
 
-    return (
-        <div
-            style={{
-                minHeight: "100vh",
-                display: "flex",
-                flexDirection: "column",
-                alignItems: "center",
-                justifyContent: "center",
-                background: "linear-gradient(135deg, #0f172a 0%, #1e293b 100%)",
-                color: "#e2e8f0",
-                fontFamily: "system-ui, -apple-system, sans-serif",
-                padding: "2rem",
-                textAlign: "center",
-            }}
-        >
-            {/* Icon */}
-            <div
-                style={{
-                    width: 80,
-                    height: 80,
-                    borderRadius: "50%",
-                    background: "rgba(6, 182, 212, 0.15)",
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    marginBottom: "1.5rem",
-                }}
-            >
-                <svg
-                    width="40"
-                    height="40"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="#06b6d4"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                >
-                    <line x1="1" y1="1" x2="23" y2="23" />
-                    <path d="M16.72 11.06A10.94 10.94 0 0 1 19 12.55" />
-                    <path d="M5 12.55a10.94 10.94 0 0 1 5.17-2.39" />
-                    <path d="M10.71 5.05A16 16 0 0 1 22.56 9" />
-                    <path d="M1.42 9a15.91 15.91 0 0 1 4.7-2.88" />
-                    <path d="M8.53 16.11a6 6 0 0 1 6.95 0" />
-                    <line x1="12" y1="20" x2="12.01" y2="20" />
-                </svg>
-            </div>
-
-            <h1
-                style={{
-                    fontSize: "1.75rem",
-                    fontWeight: 700,
-                    marginBottom: "0.75rem",
-                    color: "#f1f5f9",
-                }}
-            >
-                Sin conexión
-            </h1>
-
-            <p
-                style={{
-                    fontSize: "1rem",
-                    color: "#94a3b8",
-                    maxWidth: 400,
-                    lineHeight: 1.6,
-                    marginBottom: "2rem",
-                }}
-            >
-                No tienes conexión a internet. Verifica tu Wi-Fi o datos móviles y
-                vuelve a intentar.
-            </p>
-
-            <button
-                onClick={() => window.location.reload()}
-                style={{
-                    padding: "0.75rem 2rem",
-                    background: "linear-gradient(135deg, #06b6d4, #3b82f6)",
-                    color: "#fff",
-                    border: "none",
-                    borderRadius: "0.75rem",
-                    fontSize: "1rem",
-                    fontWeight: 600,
-                    cursor: "pointer",
-                    transition: "transform 0.2s, box-shadow 0.2s",
-                    boxShadow: "0 4px 14px rgba(6, 182, 212, 0.3)",
-                }}
-                onMouseOver={(e) => {
-                    e.currentTarget.style.transform = "translateY(-2px)"
-                    e.currentTarget.style.boxShadow = "0 6px 20px rgba(6, 182, 212, 0.4)"
-                }}
-                onMouseOut={(e) => {
-                    e.currentTarget.style.transform = "translateY(0)"
-                    e.currentTarget.style.boxShadow = "0 4px 14px rgba(6, 182, 212, 0.3)"
-                }}
-            >
-                Reintentar conexión
-            </button>
-
-            <p
-                style={{
-                    marginTop: "3rem",
-                    fontSize: "0.8rem",
-                    color: "#64748b",
-                }}
-            >
-                Tec360 Seguridad — Reconectando automáticamente...
-            </p>
+  return (
+    <div className="min-h-screen pt-24 pb-12 px-4 flex items-center justify-center bg-[#D8DEE9] dark:bg-[#0B0B0D] text-[#0B0B0D] dark:text-[#E2E8F0]">
+      <div className="w-full max-w-md border border-[#64748B] bg-[#FFFFFF] dark:bg-[#16181D] rounded-none p-7 sm:p-8 text-center">
+        <div className="flex justify-center pb-5 mb-6 border-b border-[#64748B]">
+          <OrvaLogo size="sm" tone="adaptive" />
         </div>
-    )
+
+        <div className="mx-auto mb-5 w-14 h-14 flex items-center justify-center border border-[#64748B] border-l-[3px] border-l-[#E9A100] bg-[#E8ECF4] dark:bg-[#121317] text-[#0B0B0D] dark:text-[#E2E8F0]">
+          <WifiOff className="w-6 h-6" aria-hidden="true" />
+        </div>
+
+        <h1 className="font-display text-2xl font-extrabold uppercase tracking-[-0.02em] text-[#0B0B0D] dark:text-[#E2E8F0]">
+          Sin conexión
+        </h1>
+
+        <p className="mt-2 mb-6 text-sm text-[#334155] dark:text-[#CBD5E1] leading-relaxed">
+          No tienes conexión a internet. Verifica tu red Wi-Fi o datos móviles y vuelve a intentar.
+        </p>
+
+        <Button
+          type="button"
+          size="lg"
+          onClick={() => window.location.reload()}
+          className="w-full"
+        >
+          <StatusLed tone="amber" polarity="dark" />
+          <RefreshCw className="w-4 h-4" aria-hidden="true" />
+          <span>Reintentar conexión</span>
+        </Button>
+
+        <p className="mt-6 font-mono text-[11px] uppercase tracking-[0.08em] text-[#334155] dark:text-[#CBD5E1]">
+          ORVA — Reconectando automáticamente...
+        </p>
+      </div>
+    </div>
+  )
 }

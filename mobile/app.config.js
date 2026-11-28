@@ -2,7 +2,7 @@ const GOOGLE_MAPS_API_KEY = process.env.GOOGLE_MAPS_API_KEY || process.env.EXPO_
 
 export default {
   expo: {
-    name: "Tec360 Seguridad",
+    name: "ORVA",
     slug: "tec360-seguridad",
     version: "1.0.0",
     orientation: "portrait",
@@ -21,7 +21,7 @@ export default {
       package: "com.tec360.seguridad",
       googleServicesFile: process.env.GOOGLE_SERVICES_JSON || "./google-services.json",
       adaptiveIcon: {
-        backgroundColor: "#050810",
+        backgroundColor: "#0B0B0D",
         foregroundImage: "./assets/images/android-icon-foreground.png",
         backgroundImage: "./assets/images/android-icon-background.png",
         monochromeImage: "./assets/images/android-icon-monochrome.png",
@@ -52,9 +52,10 @@ export default {
           image: "./assets/images/splash-icon.png",
           imageWidth: 200,
           resizeMode: "contain",
-          backgroundColor: "#050810",
+          backgroundColor: "#D8DEE9",
           dark: {
-            backgroundColor: "#050810",
+            image: "./assets/images/splash-icon-dark.png",
+            backgroundColor: "#0B0B0D",
           },
         },
       ],
@@ -63,16 +64,16 @@ export default {
         "expo-location",
         {
           locationAlwaysAndWhenInUsePermission:
-            "Tec360 necesita acceso a tu ubicación para mostrar técnicos cercanos y realizar tracking.",
+            "ORVA necesita acceso a tu ubicación para mostrar técnicos certificados cercanos y realizar tracking en vivo.",
         },
       ],
       [
         "expo-image-picker",
         {
           photosPermission:
-            "Tec360 necesita acceso a tus fotos para subir evidencias de servicio.",
+            "ORVA necesita acceso a tus fotos para subir evidencias de servicio.",
           cameraPermission:
-            "Tec360 necesita acceso a tu cámara para tomar fotos de evidencia.",
+            "ORVA necesita acceso a tu cámara para tomar fotos de evidencia.",
         },
       ],
       "expo-font",

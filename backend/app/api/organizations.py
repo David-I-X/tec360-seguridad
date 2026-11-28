@@ -277,22 +277,24 @@ def _serialize_member(session: Session, member: OrganizationMember) -> dict:
         else None
     )
 
+    is_pending_invite = member.status != OrgMemberStatus.active.value
+
     return {
         "id": str(member.id),
         "organization_id": str(member.organization_id),
         "user_id": str(member.user_id),
-        "full_name": user.full_name if user else "Sin nombre",
-        "phone": user.phone if user else member.invited_phone,
-        "email": user.email if user else None,
-        "avatar_url": user.avatar_url if user else None,
+        "full_name": "Invitación pendiente" if is_pending_invite else (user.full_name if user else "Sin nombre"),
+        "phone": (member.invited_phone or (user.phone if user else None)) if is_pending_invite else (user.phone if user else member.invited_phone),
+        "email": None if is_pending_invite else (user.email if user else None),
+        "avatar_url": None if is_pending_invite else (user.avatar_url if user else None),
         "org_role": member.org_role,
         "status": member.status,
         "credit_quota": member.credit_quota,
         "quota_used": member.quota_used,
         "quota_remaining": quota_remaining,
-        "specializations": tech.specializations if tech and tech.specializations else [],
-        "is_available": bool(tech.is_available) if tech else False,
-        "is_verified": bool(tech.is_verified) if tech else False,
+        "specializations": [] if is_pending_invite else (tech.specializations if tech and tech.specializations else []),
+        "is_available": False if is_pending_invite else (bool(tech.is_available) if tech else False),
+        "is_verified": bool(tech.is_verified) if (not is_pending_invite and tech) else False,
         "average_rating": float(tech.average_rating) if tech and tech.average_rating is not None else 5.0,
         "courses_validated": bool(course_gate.get("can_operate", False)),
         "is_admin_validated": bool(course_gate.get("is_admin_validated", False)),
@@ -514,14 +516,14 @@ async def add_organization_member(
     user = session.exec(select(User).where(User.phone == normalized_phone)).first()
 
     if user:
-        existing_member = session.exec(
+        existing_active = session.exec(
             select(OrganizationMember).where(
                 OrganizationMember.user_id == user.id,
                 OrganizationMember.status == OrgMemberStatus.active.value,
             )
         ).first()
-        if existing_member:
-            if existing_member.organization_id == org.id:
+        if existing_active:
+            if existing_active.organization_id == org.id:
                 raise HTTPException(
                     status.HTTP_409_CONFLICT,
                     "Este usuario ya es miembro activo de tu taller",
@@ -530,27 +532,54 @@ async def add_organization_member(
                 status.HTTP_409_CONFLICT,
                 "Este número telefónico ya pertenece a otro taller registrado",
             )
-        user.full_name = payload.full_name.strip()
-        if payload.org_role == OrgRole.technician:
-            user.role = "technician"
-        user.is_active = True
-        session.add(user)
-    else:
-        email = (
-            payload.email.strip()
-            if payload.email
-            else f"tech_{normalized_phone.replace('+', '')}_{uuid4().hex[:6]}@taller.tec360.co"
+
+        existing_invite = session.exec(
+            select(OrganizationMember).where(
+                OrganizationMember.organization_id == org.id,
+                OrganizationMember.user_id == user.id,
+                OrganizationMember.status == OrgMemberStatus.invited.value,
+            )
+        ).first()
+        if existing_invite:
+            raise HTTPException(
+                status.HTTP_409_CONFLICT,
+                "Este usuario ya tiene una invitación pendiente en tu taller",
+            )
+
+        # Invitar usuario existente SIN sobrescribir su perfil, rol, créditos ni cursos hasta que acepte
+        member = OrganizationMember(
+            organization_id=org.id,
+            user_id=user.id,
+            org_role=payload.org_role.value,
+            status=OrgMemberStatus.invited.value,
+            credit_quota=payload.credit_quota,
+            quota_used=0.0,
+            invited_phone=normalized_phone,
         )
-        user = User(
-            email=email,
-            phone=normalized_phone,
-            full_name=payload.full_name.strip(),
-            hashed_password="firebase_phone_auth_only",
-            role="technician" if payload.org_role == OrgRole.technician else "company_admin",
-            is_active=True,
-        )
-        session.add(user)
-        session.flush()
+        session.add(member)
+        session.commit()
+        session.refresh(member)
+
+        return {
+            "message": f"Invitación enviada al número {normalized_phone} para unirse al taller {org.name}",
+            "member": _serialize_member(session, member),
+        }
+
+    email = (
+        payload.email.strip()
+        if payload.email
+        else f"tech_{normalized_phone.replace('+', '')}_{uuid4().hex[:6]}@taller.tec360.co"
+    )
+    user = User(
+        email=email,
+        phone=normalized_phone,
+        full_name=payload.full_name.strip(),
+        hashed_password="firebase_phone_auth_only",
+        role="technician" if payload.org_role == OrgRole.technician else "company_admin",
+        is_active=True,
+    )
+    session.add(user)
+    session.flush()
 
     # 1. Crear membresía ANTES de inicializar créditos para que no reciba bono individual de $200.000
     member = OrganizationMember(
@@ -565,50 +594,30 @@ async def add_organization_member(
     session.add(member)
     session.flush()
 
-    # 2. Si es técnico, crear/actualizar perfil Technician y registro TechnicianCredit con balance 0
+    # 2. Si es técnico, crear perfil Technician (sin otorgar verificación KYC global de plataforma) y crédito en 0
     if payload.org_role == OrgRole.technician:
-        tech = session.exec(
-            select(Technician).where(Technician.user_id == user.id)
-        ).first()
         if not user.city and org.city:
             user.city = org.city
             session.add(user)
-        if not tech:
-            tech = Technician(
-                user_id=user.id,
-                specializations=payload.specializations or ["gps_installation"],
-                experience_years=1,
-                bio=f"Técnico miembro del taller {org.name}",
-                is_available=True,
-                is_verified=payload.validate_courses_immediately,
-                verification_status="approved" if payload.validate_courses_immediately else "unverified",
-            )
-            session.add(tech)
-        else:
-            if payload.specializations:
-                tech.specializations = payload.specializations
-            if payload.validate_courses_immediately:
-                tech.is_verified = True
-                tech.verification_status = "approved"
-            session.add(tech)
+        tech = Technician(
+            user_id=user.id,
+            specializations=payload.specializations or ["gps_installation"],
+            experience_years=1,
+            bio=f"Técnico miembro del taller {org.name}",
+            is_available=True,
+            is_verified=False,
+            verification_status="unverified",
+        )
+        session.add(tech)
 
         # Asegurar registro TechnicianCredit en 0 (sin bono individual duplicado)
-        tech_credit = session.exec(
-            select(TechnicianCredit).where(TechnicianCredit.technician_id == user.id)
-        ).first()
-        if not tech_credit:
-            tech_credit = TechnicianCredit(
-                technician_id=user.id,
-                balance=0.0,
-                total_recharged=0.0,
-                total_consumed=0.0,
-            )
-            session.add(tech_credit)
-        elif tech_credit.total_consumed == 0 and tech_credit.balance == WELCOME_BONUS_AMOUNT:
-            # Si tenía un bono individual sin usar antes de ser vinculado al taller, neutralizarlo
-            tech_credit.balance = 0.0
-            tech_credit.total_recharged = 0.0
-            session.add(tech_credit)
+        tech_credit = TechnicianCredit(
+            technician_id=user.id,
+            balance=0.0,
+            total_recharged=0.0,
+            total_consumed=0.0,
+        )
+        session.add(tech_credit)
 
         if payload.validate_courses_immediately:
             grant_all_required_courses(session, user.id)
@@ -745,17 +754,19 @@ async def validate_member_courses_by_workshop(
     if not member or member.organization_id != org.id:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Miembro no encontrado en tu taller")
 
+    if member.status != OrgMemberStatus.active.value:
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST,
+            "El miembro debe aceptar la invitación antes de validar cursos",
+        )
+
     if member.org_role != OrgRole.technician.value:
         raise HTTPException(
             status.HTTP_400_BAD_REQUEST,
             "Solo se pueden validar cursos operativos a miembros con rol de técnico",
         )
 
-    tech = ensure_technician_profile(session, member.user_id)
-    tech.is_verified = True
-    tech.verification_status = "approved"
-    tech.updated_at = datetime.utcnow()
-    session.add(tech)
+    ensure_technician_profile(session, member.user_id)
 
     courses_granted = grant_all_required_courses(session, member.user_id)
     session.commit()
@@ -829,6 +840,13 @@ async def get_organization_services(
         )
     ).all()
     tech_user_ids = [m.user_id for m in tech_members]
+
+    # Expirar servicios vencidos antes de listar disponibles para el taller
+    from app.services.service_expiration_service import service_expiration_service
+    await service_expiration_service.expire_overdue_services(
+        session,
+        statuses=(ServiceStatus.pending, ServiceStatus.quoted),
+    )
 
     # Servicios disponibles (pending / quoted sin técnico asignado)
     available_stmt = (

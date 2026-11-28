@@ -1,103 +1,239 @@
 /**
- * Tec360 — Design System (Mobile)
- * Dark Neumorphism: charcoal surfaces carved by paired light/dark shadows,
- * one violet accent for action and state. Elevation is declared ONCE per
- * element: relief shadow OR border, never both.
+ * ORVA — Design System v4.5 ("Swiss Architectural Security — Polaridad Dual")
  *
- * Relief shadows use the RN `boxShadow` style (New Architecture, RN ≥ 0.76).
- * Raised surfaces are also a hair lighter than the page so they stay legible
- * even if a shadow fails to render.
+ * Regla: "Plano para leer (0px, 1px), Relieve para actuar (6px, +-6px)"
+ * - Polaridad Oscura: chassis #16181D, control #232429, dock pill #2B2E38, well #121317, texto #E2E8F0 / #CBD5E1
+ * - Polaridad Clara: chassis #D8DEE9, control #FFFFFF, plano #E8ECF4, well #C8D0DF, sombra #8C98AD, texto #0B0B0D / #334155
+ * - Perímetro neutro universal: 1px solid #64748B (#64748B reservado exclusivamente a bordes y divisores)
+ * - Colores semánticos únicamente como micro-LED 5×20px, rieles 3px o distintivos sólidos de alto contraste (#5A29E4, #E9A100, #D91E36)
  */
 
-export const COLORS = {
-  // ─── Surfaces (charcoal, cool tint) ────
-  bg:           '#1A1C23',      // Page ground
-  surface:      '#1F2129',      // Raised card / control
-  surfaceHigh:  '#272A34',      // Active chip, selected row
-  sunken:       '#15171D',      // Inset wells: inputs, tracks, search
-  bgCard:       '#1F2129',      // (legacy key) = surface
-  bgCardLight:  '#272A34',      // (legacy key) = surfaceHigh
-  bgOverlay:    'rgba(14,15,20,0.92)',
+import { Platform } from 'react-native';
 
-  // ─── Primary (Tec360 violet) ───────────
-  primary:      '#8b5cf6',
-  primaryLight: '#a78bfa',
-  primaryDark:  '#7c3aed',      // Fill for buttons with white labels (5.7:1)
-  primaryMuted: 'rgba(139,92,246,0.14)',
-  primaryBorder:'rgba(139,92,246,0.28)',
+export type ThemePolarity = 'dark' | 'light';
 
-  // ─── Status ────────────────────────────
-  green:        '#34d399',
-  greenMuted:   'rgba(52,211,153,0.14)',
-  greenBorder:  'rgba(52,211,153,0.28)',
-  yellow:       '#fbbf24',
-  orange:       '#fb923c',
-  red:          '#f87171',
-  redMuted:     'rgba(248,113,113,0.12)',
-  blue:         '#60a5fa',
+export const MONO_FONT = Platform.select({
+  ios: 'Menlo',
+  android: 'monospace',
+  default: 'monospace',
+});
 
-  // ─── Text (all ≥ 4.5:1 on bg) ──────────
-  text:         '#ECEDF3',
-  textSecondary:'#ABAEC2',
-  textMuted:    '#8487A0',
-  onPrimary:    '#FFFFFF',
+export const TABULAR_NUMS = {
+  fontVariant: ['tabular-nums'] as 'tabular-nums'[],
+};
 
-  // ─── Hairlines (only where no relief) ──
-  border:       'rgba(255,255,255,0.06)',
-  borderLight:  'rgba(255,255,255,0.04)',
-} as const;
+export interface ThemePalette {
+  obsidian: string;
+  bg: string;
+  surface: string;
+  surfaceHigh: string;
+  sunken: string;
+  bgCard: string;
+  bgCardLight: string;
+  bgFlat: string;
+  bgOverlay: string;
+  shadowDark: string;
+  primary: string;
+  primaryLight: string;
+  primaryDark: string;
+  primaryMuted: string;
+  primaryBorder: string;
+  amber: string;
+  yellow: string;
+  orange: string;
+  red: string;
+  redMuted: string;
+  green: string;
+  greenMuted: string;
+  greenBorder: string;
+  blue: string;
+  text: string;
+  textSecondary: string;
+  textMuted: string;
+  onPrimary: string;
+  onAmber: string;
+  borderNeutral: string;
+  border: string;
+  borderLight: string;
+}
+
+export const COLORS: ThemePalette = {
+  // ─── Surfaces (v4.5 Gunmetal + Obsidian + Neutral Perimeter) ────
+  obsidian:      '#0B0B0D',
+  bg:            '#16181D',
+  surface:       '#232429',
+  surfaceHigh:   '#2B2E38',
+  sunken:        '#121317',
+  bgCard:        '#232429',
+  bgCardLight:   '#2B2E38',
+  bgFlat:        '#121317',
+  bgOverlay:     'rgba(11,11,13,0.92)',
+  shadowDark:    '#07080A',
+
+  // ─── Brand Accent Micro-LEDs (10% Rule) ────────────────────────
+  primary:       '#5A29E4',
+  primaryLight:  '#E2E8F0',
+  primaryDark:   '#5A29E4',
+  primaryMuted:  'rgba(90,41,228,0.16)',
+  primaryBorder: '#E2E8F0',
+
+  // ─── Semantic Status ───────────────────────────────────────────
+  amber:         '#E9A100',
+  yellow:        '#E9A100',
+  orange:        '#E9A100',
+  red:           '#D91E36',
+  redMuted:      'rgba(217,30,54,0.14)',
+  green:         '#5A29E4',
+  greenMuted:    'rgba(90,41,228,0.16)',
+  greenBorder:   '#64748B',
+  blue:          '#64748B',
+
+  // ─── Typography & Neutral Perimeter (WCAG AA/AAA) ─────────────
+  text:          '#E2E8F0',
+  textSecondary: '#CBD5E1',
+  textMuted:     '#CBD5E1',
+  onPrimary:     '#FFFFFF',
+  onAmber:       '#0B0B0D',
+
+  // ─── Borders ───────────────────────────────────────────────────
+  borderNeutral: '#64748B',
+  border:        '#64748B',
+  borderLight:   '#64748B',
+};
+
+export const LIGHT_COLORS: ThemePalette = {
+  // ─── Surfaces (v4.5 Cool Polar Steel + Alabaster + Slate Ink) ──
+  obsidian:      '#0B0B0D',
+  bg:            '#D8DEE9',
+  surface:       '#FFFFFF',
+  surfaceHigh:   '#FFFFFF',
+  sunken:        '#C8D0DF',
+  bgCard:        '#FFFFFF',
+  bgCardLight:   '#FFFFFF',
+  bgFlat:        '#E8ECF4',
+  bgOverlay:     'rgba(11,11,13,0.72)',
+  shadowDark:    '#8C98AD',
+
+  // ─── Brand Accent Micro-LEDs (10% Rule) ────────────────────────
+  primary:       '#5A29E4',
+  primaryLight:  '#0B0B0D',
+  primaryDark:   '#5A29E4',
+  primaryMuted:  'rgba(90,41,228,0.12)',
+  primaryBorder: '#0B0B0D',
+
+  // ─── Semantic Status ───────────────────────────────────────────
+  amber:         '#E9A100',
+  yellow:        '#E9A100',
+  orange:        '#E9A100',
+  red:           '#D91E36',
+  redMuted:      'rgba(217,30,54,0.12)',
+  green:         '#5A29E4',
+  greenMuted:    'rgba(90,41,228,0.12)',
+  greenBorder:   '#64748B',
+  blue:          '#64748B',
+
+  // ─── Typography & Neutral Perimeter (WCAG AA/AAA) ─────────────
+  text:          '#0B0B0D',
+  textSecondary: '#334155',
+  textMuted:     '#334155',
+  onPrimary:     '#FFFFFF',
+  onAmber:       '#0B0B0D',
+
+  // ─── Borders ───────────────────────────────────────────────────
+  borderNeutral: '#64748B',
+  border:        '#64748B',
+  borderLight:   '#64748B',
+};
+
+export function getPalette(polarity: ThemePolarity = 'dark'): ThemePalette {
+  return polarity === 'light' ? LIGHT_COLORS : COLORS;
+}
 
 /**
- * Relief recipes. Light comes from the top-left.
- * Spread these into a style: `{ ...NEU.raised }`.
+ * Tactile relief recipes (paired +/-6px light/dark shadow + 1px neutral #64748B perimeter).
  */
 export const NEU = {
-  /** Cards, list rows, panels */
   raised: {
     backgroundColor: COLORS.surface,
-    boxShadow: '-5px -5px 12px rgba(255,255,255,0.035), 6px 6px 14px rgba(0,0,0,0.55)',
+    borderWidth: 1,
+    borderColor: COLORS.borderNeutral,
+    boxShadow: '-6px -6px 12px rgba(255,255,255,0.07), 6px 6px 12px rgba(0,0,0,0.85)',
   },
-  /** Small controls: chips, icon buttons, toggles */
   raisedSm: {
     backgroundColor: COLORS.surface,
-    boxShadow: '-3px -3px 7px rgba(255,255,255,0.03), 4px 4px 9px rgba(0,0,0,0.5)',
+    borderWidth: 1,
+    borderColor: COLORS.borderNeutral,
+    boxShadow: '-3px -3px 7px rgba(255,255,255,0.06), 4px 4px 9px rgba(0,0,0,0.75)',
   },
-  /** Carved wells: inputs, search, progress tracks, pressed state */
+  raisedLight: {
+    backgroundColor: LIGHT_COLORS.surface,
+    borderWidth: 1,
+    borderColor: LIGHT_COLORS.borderNeutral,
+    boxShadow: '-6px -6px 12px #FFFFFF, 6px 6px 12px #8C98AD',
+  },
   inset: {
     backgroundColor: COLORS.sunken,
-    boxShadow: 'inset 3px 3px 7px rgba(0,0,0,0.6), inset -2px -2px 6px rgba(255,255,255,0.035)',
+    borderWidth: 1,
+    borderColor: COLORS.borderNeutral,
+    boxShadow: 'inset 4px 4px 8px rgba(0,0,0,0.85), inset -4px -4px 8px rgba(255,255,255,0.06)',
   },
-  /** The single violet action: FAB and primary buttons */
+  insetLight: {
+    backgroundColor: LIGHT_COLORS.sunken,
+    borderWidth: 1,
+    borderColor: LIGHT_COLORS.borderNeutral,
+    boxShadow: 'inset 4px 4px 8px #8C98AD, inset -4px -4px 8px #FFFFFF',
+  },
+  flatReadout: {
+    backgroundColor: COLORS.bgFlat,
+    borderRadius: 0,
+    borderWidth: 1,
+    borderColor: COLORS.borderNeutral,
+  },
+  flatReadoutLight: {
+    backgroundColor: LIGHT_COLORS.bgFlat,
+    borderRadius: 0,
+    borderWidth: 1,
+    borderColor: LIGHT_COLORS.borderNeutral,
+  },
   accent: {
-    backgroundColor: COLORS.primaryDark,
-    boxShadow: '0px 10px 22px rgba(124,58,237,0.42), -3px -3px 8px rgba(255,255,255,0.04)',
+    backgroundColor: COLORS.primary,
+    borderWidth: 1.5,
+    borderColor: '#E2E8F0',
+    boxShadow: '-4px -4px 10px rgba(255,255,255,0.08), 6px 6px 14px rgba(0,0,0,0.8)',
   },
-  /** Floating tab bar pill */
   dock: {
-    backgroundColor: COLORS.surface,
-    boxShadow: '-6px -6px 16px rgba(255,255,255,0.03), 10px 12px 26px rgba(0,0,0,0.6)',
+    backgroundColor: COLORS.sunken,
+    borderWidth: 1,
+    borderColor: COLORS.borderNeutral,
+    boxShadow: '-6px -6px 14px rgba(255,255,255,0.06), 8px 8px 18px rgba(0,0,0,0.85)',
+  },
+  dockLight: {
+    backgroundColor: LIGHT_COLORS.sunken,
+    borderWidth: 1,
+    borderColor: LIGHT_COLORS.borderNeutral,
+    boxShadow: '-6px -6px 14px #FFFFFF, 8px 8px 18px #8C98AD',
   },
 } as const;
 
 export const GRADIENTS = {
-  primary:  ['#8b5cf6', '#6d28d9'] as [string, string],
-  accent:   ['#7c3aed', '#8b5cf6'] as [string, string],
-  success:  ['#10b981', '#34d399'] as [string, string],
-  surface:  ['#22252E', '#1C1E26'] as [string, string],
+  primary: ['#5A29E4', '#5A29E4'] as [string, string],
+  accent:  ['#2B2E38', '#232429'] as [string, string],
+  success: ['#5A29E4', '#5A29E4'] as [string, string],
+  surface: ['#232429', '#16181D'] as [string, string],
 } as const;
 
 export const SHADOWS = {
   primary: {
-    shadowColor: '#7c3aed',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.4,
-    shadowRadius: 14,
+    shadowColor: '#000',
+    shadowOffset: { width: 4, height: 6 },
+    shadowOpacity: 0.7,
+    shadowRadius: 12,
     elevation: 10,
   },
   card: {
     shadowColor: '#000',
     shadowOffset: { width: 6, height: 6 },
-    shadowOpacity: 0.5,
+    shadowOpacity: 0.6,
     shadowRadius: 12,
     elevation: 6,
   },
@@ -113,10 +249,14 @@ export const SPACING = {
 } as const;
 
 export const RADIUS = {
-  sm: 10,
-  md: 14,
-  lg: 18,
-  xl: 24,
+  none: 0,
+  sharp: 2,
+  control: 6,
+  sm: 6,
+  md: 8,
+  lg: 12,
+  xl: 16,
+  capsule: 28,
   round: 9999,
 } as const;
 
@@ -135,7 +275,7 @@ export const FONTS = {
     medium: '500',
     semibold: '600',
     bold: '700',
-  }
+  },
 } as const;
 
 /** Bottom space screens must reserve so content clears the floating dock. */

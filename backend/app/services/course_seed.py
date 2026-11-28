@@ -492,20 +492,118 @@ INITIAL_COURSES = [
                 "sort_order": 4
             }
         ]
+    },
+    {
+        "title": "Certificación Obligatoria: Instalación y Programación GPS Multimarca Tec360",
+        "slug": "certificacion-instalacion-gps-tec360",
+        "category": CourseCategory.gps_alarmas.value,
+        "difficulty": CourseDifficulty.intermediate.value,
+        "estimated_hours": 2,
+        "is_published": True,
+        "is_paid": False,
+        "price": 0.0,
+        "is_required_for_technicians": True,
+        "rank_points_reward": 40,
+        "badge_name": "Instalador Certificado GPS Tec360",
+        "badge_icon": "radio",
+        "sort_order": 5,
+        "rating": 5.0,
+        "description": "Curso obligatorio para habilitar el asistente de instalación GPS en Tec360. Cubre relé de corte, regla UTC 0, APN por operador, compatibilidad Sinotrack/Coban/GT06 y validación de primera señal en servidor Perla.",
+        "thumbnail_url": "/images/courses/gps-4g.svg",
+        "lessons": [
+            {
+                "title": "Cableado, relé de corte seguro y ocultamiento profesional",
+                "slug": "cableado-rele-corte-seguro",
+                "video_url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+                "video_duration_seconds": 540,
+                "sort_order": 1,
+                "is_free_preview": True,
+                "content_markdown": "### Instalación Segura de Rastreadores GPS\n\n1. **Líneas principales:** BATT+ con fusible de 3A-5A, IGN real (nunca ACC) y masa directa a chasis metálico.\n2. **Relé de corte de motor:** Instalar en la línea de alimentación de la bomba de combustible (NC - Normalmente Cerrado, terminales 30 y 87a) para que el vehículo nunca se apague si el relé pierde energía.\n3. **Ubicación:** Cara superior de la antena orientada hacia el cielo y lejos de láminas metálicas gruesas."
+            },
+            {
+                "title": "Regla de oro UTC 0, APN por operador y formatos de ID",
+                "slug": "regla-utc0-apn-formatos-id",
+                "video_url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+                "video_duration_seconds": 600,
+                "sort_order": 2,
+                "is_free_preview": False,
+                "content_markdown": "### Compatibilidad Multimarca en Traccar\n\n- **UTC 0 obligatorio:** Todo equipo debe programarse en zona horaria `0` (`GMT,E,0,0#`, `time zone123456 0`, `8960000E00`). Tec360 convierte automáticamente al horario de Colombia.\n- **IMEI vs uniqueId:** Equipos Jimi/GT06 y Teltonika reportan los 15 dígitos del IMEI. Equipos Sinotrack H02 reportan los **10 dígitos centrales**. El asistente de Tec360 calcula esto automáticamente.\n- **DNS vs IP:** Equipos Coban y Sinotrack 2G requieren la IP pública numérica (`157.137.224.103`), mientras equipos 4G modernos aceptan `gps.tec-360.tech`."
+            },
+            {
+                "title": "Asistente de 4 pasos, titularidad de SIM y prueba de primera señal",
+                "slug": "asistente-4-pasos-titularidad-sim",
+                "video_url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+                "video_duration_seconds": 480,
+                "sort_order": 3,
+                "is_free_preview": False,
+                "content_markdown": "### Flujo de Activación en Campo\n\n1. **Titularidad legal:** La SIM debe registrarse con nombre completo y cédula del cliente final.\n2. **Mes 1:** Activa la recarga inicial de datos en la SIM para garantizar conexión inmediata en el taller y cóbrala sin comisión adicional dentro del servicio.\n3. **Semáforo de señal:** Primero verás `Conectado a red celular` (GPRS OK, falta salir a cielo abierto) y luego `Señal GPS fija` (satélites OK). Solo entonces podrás cerrar la orden."
+            }
+        ],
+        "quizzes": [
+            {
+                "question_text": "¿En qué zona horaria debe configurarse el dispositivo GPS mediante SMS antes de conectarse a Traccar?",
+                "options": [
+                    "GMT-5 (hora local de Colombia).",
+                    "UTC 0 (GMT 0), para evitar desfases de 5 horas en recorridos y alertas.",
+                    "GMT+8 (hora de fábrica).",
+                    "No es necesario configurar zona horaria."
+                ],
+                "correct_option_index": 1,
+                "explanation": "Traccar exige que los rastreadores reporten en UTC 0 para evitar doble desplazamiento horario.",
+                "sort_order": 1
+            },
+            {
+                "question_text": "¿Cómo debe quedar cableado el relé de corte de motor (terminales 30 y 87a)?",
+                "options": [
+                    "Normalmente Abierto (NA), para que consuma batería todo el tiempo.",
+                    "Normalmente Cerrado (NC), de modo que el vehículo opere normalmente si el relé pierde energía.",
+                    "Conectado directamente al pito del vehículo.",
+                    "En serie con el cable negativo de la batería principal."
+                ],
+                "correct_option_index": 1,
+                "explanation": "El contacto NC (30 y 87a) garantiza seguridad vial: ante una falla del relé el vehículo no queda inmovilizado inesperadamente.",
+                "sort_order": 2
+            },
+            {
+                "question_text": "Si en el taller el asistente muestra 'Conectado a red celular (falta cielo abierto)', ¿qué significa?",
+                "options": [
+                    "La SIM no tiene datos y el equipo está dañado.",
+                    "El APN, servidor y datos móviles ya funcionan bien; solo falta sacar el vehículo al exterior para fijar satélites.",
+                    "El IMEI fue bloqueado por el operador.",
+                    "Hay que cambiar la contraseña del GPS."
+                ],
+                "correct_option_index": 1,
+                "explanation": "Bajo techo la señal GPRS logra conectar al servidor aunque los satélites GPS aún no tengan línea de vista.",
+                "sort_order": 3
+            },
+            {
+                "question_text": "¿A nombre de quién debe registrarse la titularidad de la tarjeta SIM instalada en el GPS?",
+                "options": [
+                    "A nombre del técnico instalador.",
+                    "A nombre de un usuario anónimo.",
+                    "A nombre del cliente final (nombre y número de cédula).",
+                    "No requiere titularidad."
+                ],
+                "correct_option_index": 2,
+                "explanation": "Registrar la SIM a nombre del cliente final garantiza respaldo legal sobre su línea y vehículo.",
+                "sort_order": 4
+            }
+        ]
     }
 ]
 
 
 def seed_courses(session: Session) -> None:
-    """Inserta cursos, lecciones y quizzes iniciales si no existen."""
+    """Inserta cursos, lecciones y quizzes iniciales de forma idempotente por slug."""
     try:
-        existing = session.exec(select(Course)).first()
-        if existing:
-            logger.info("Cursos de la Escuela Tec ya existen en la base de datos.")
-            return
-
-        logger.info("Iniciando carga de cursos iniciales de Escuela Tec...")
+        created_count = 0
         for c_data in INITIAL_COURSES:
+            existing = session.exec(
+                select(Course).where(Course.slug == c_data["slug"])
+            ).first()
+            if existing:
+                continue
+
             course = Course(
                 title=c_data["title"],
                 slug=c_data["slug"],
@@ -556,8 +654,12 @@ def seed_courses(session: Session) -> None:
                 session.add(quiz)
 
             session.commit()
+            created_count += 1
 
-        logger.info(f"Se cargaron {len(INITIAL_COURSES)} cursos con éxito en Escuela Tec.")
+        if created_count > 0:
+            logger.info(f"Se cargaron {created_count} cursos nuevos con éxito en Escuela Tec.")
+        else:
+            logger.info("Cursos de la Escuela Tec ya están al día en la base de datos.")
     except Exception as e:
         logger.error(f"Error al sembrar cursos de Escuela Tec: {e}", exc_info=True)
         session.rollback()

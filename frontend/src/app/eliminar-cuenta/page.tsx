@@ -1,7 +1,13 @@
 "use client"
 
 import { useState } from "react"
-import { Trash2, AlertCircle, CheckCircle2, ShieldAlert } from "lucide-react"
+import Link from "next/link"
+import { Trash2, AlertCircle, CheckCircle2, ShieldAlert, ArrowLeft } from "lucide-react"
+import { OrvaLogo } from "@/components/brand/tec360-logo"
+import { Button, StatusLed } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { Textarea } from "@/components/ui/textarea"
 
 export default function EliminarCuentaPage() {
   const [phone, setPhone] = useState("")
@@ -14,7 +20,6 @@ export default function EliminarCuentaPage() {
     if (!phone.trim()) return
 
     setLoading(true)
-    // Simular recepción o envío de solicitud de eliminación
     setTimeout(() => {
       setLoading(false)
       setSubmitted(true)
@@ -22,78 +27,112 @@ export default function EliminarCuentaPage() {
   }
 
   return (
-    <main className="min-h-screen bg-slate-950 text-slate-100 pt-24 pb-20 px-4 sm:px-6 lg:px-8">
-      <div className="max-w-2xl mx-auto">
-        {/* Header */}
-        <div className="text-center mb-10">
-          <div className="inline-flex items-center justify-center p-3 bg-red-500/10 border border-red-500/20 rounded-2xl mb-4 text-red-400">
-            <Trash2 className="w-8 h-8" />
+    <main className="min-h-screen bg-[#D8DEE9] dark:bg-[#0B0B0D] text-[#0B0B0D] dark:text-[#E2E8F0] pt-24 pb-20 px-4 sm:px-6 lg:px-8">
+      <div className="max-w-2xl mx-auto space-y-8">
+        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#64748B] pb-4">
+          <Link
+            href="/"
+            className="inline-flex items-center gap-2 font-mono text-xs font-semibold uppercase tracking-[0.12em] text-[#334155] dark:text-[#CBD5E1] hover:text-[#0B0B0D] dark:hover:text-[#E2E8F0] transition-colors motion-reduce:transition-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B0B0D] dark:focus-visible:outline-[#E2E8F0]"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Volver al portal</span>
+          </Link>
+          <OrvaLogo size="sm" tone="adaptive" />
+        </div>
+
+        <div className="text-center space-y-3">
+          <div className="mx-auto inline-flex items-center justify-center p-3 bg-[#FFFFFF] dark:bg-[#16181D] border border-[#64748B] border-l-[3px] border-l-[#D91E36] text-[#0B0B0D] dark:text-[#E2E8F0]">
+            <Trash2 className="w-7 h-7" aria-hidden="true" />
           </div>
-          <h1 className="text-3xl font-extrabold tracking-tight text-white">
+          <h1 className="font-display text-2xl sm:text-3xl font-extrabold uppercase tracking-[-0.02em] text-[#0B0B0D] dark:text-[#E2E8F0]">
             Solicitud de Eliminación de Cuenta y Datos Personales
           </h1>
-          <p className="text-slate-400 mt-2 text-sm">
-            Portal oficial de Habeas Data y Supresión de Datos • <strong>TrackTec S.A.S.</strong> (Plataforma Tec360)
+          <p className="text-[#334155] dark:text-[#CBD5E1] text-sm">
+            Portal oficial de Habeas Data y Supresión de Datos · <strong>TrackTec S.A.S.</strong> (Plataforma{" "}
+            <strong>ORVA</strong>, antes Tec360)
           </p>
         </div>
 
         {submitted ? (
-          <div className="bg-emerald-950/40 border border-emerald-800/80 rounded-2xl p-8 text-center">
-            <CheckCircle2 className="w-12 h-12 text-emerald-400 mx-auto mb-4" />
-            <h2 className="text-xl font-bold text-white mb-2">Solicitud Registrada</h2>
-            <p className="text-slate-300 text-sm leading-relaxed">
-              Hemos recibido tu solicitud de supresión para el número <strong>{phone}</strong>. TrackTec S.A.S. procederá con la anonimización y eliminación de tus datos personales, fotografías y registros en un plazo máximo de 48 a 72 horas hábiles, conforme a la Ley 1581 de 2012 y las políticas de Google Play Store.
+          <div
+            role="status"
+            className="bg-[#FFFFFF] dark:bg-[#16181D] border border-[#64748B] border-l-[4px] border-l-[#5A29E4] rounded-none p-8 text-center space-y-4"
+          >
+            <CheckCircle2 className="w-10 h-10 text-[#5A29E4] dark:text-[#E2E8F0] mx-auto" aria-hidden="true" />
+            <h2 className="font-display text-xl font-bold uppercase text-[#0B0B0D] dark:text-[#E2E8F0]">
+              Solicitud Registrada
+            </h2>
+            <p className="text-[#334155] dark:text-[#CBD5E1] text-sm leading-relaxed">
+              Hemos recibido tu solicitud de supresión para el número{" "}
+              <strong className="text-[#0B0B0D] dark:text-[#E2E8F0] font-mono tabular-telemetry">{phone}</strong>. TrackTec
+              S.A.S. procederá con la anonimización y eliminación de tus datos personales, fotografías y registros en un
+              plazo máximo de 48 a 72 horas hábiles, conforme a la Ley 1581 de 2012 y las políticas de Google Play Store.
             </p>
           </div>
         ) : (
-          <div className="bg-slate-900/60 border border-slate-800 rounded-2xl p-6 sm:p-8">
-            <div className="bg-amber-500/10 border border-amber-500/20 rounded-xl p-4 mb-6 flex gap-3 text-amber-300 text-xs sm:text-sm">
-              <AlertCircle className="w-5 h-5 flex-shrink-0 mt-0.5" />
-              <p>
-                Esta acción es irreversible. Al eliminar tu cuenta perderás tu historial de servicios, calificaciones, puntos acumulados y acceso a la plataforma.
+          <div className="bg-[#FFFFFF] dark:bg-[#16181D] border border-[#64748B] rounded-none p-6 sm:p-8 space-y-6">
+            <div className="flat-readout-light dark:flat-readout-dark border-l-[3px] border-l-[#E9A100] dark:border-l-[3px] dark:border-l-[#E9A100] p-4 flex gap-3 text-xs sm:text-sm text-[#0B0B0D] dark:text-[#E2E8F0]">
+              <AlertCircle className="w-5 h-5 shrink-0 mt-0.5" aria-hidden="true" />
+              <p className="leading-relaxed">
+                Esta acción es irreversible. Al eliminar tu cuenta perderás tu historial de servicios, calificaciones,
+                puntos acumulados y acceso a la plataforma.
               </p>
             </div>
 
             <form onSubmit={handleSubmit} className="space-y-5">
-              <div>
-                <label className="block text-sm font-semibold text-slate-200 mb-2">
+              <div className="space-y-2">
+                <Label
+                  htmlFor="delete-phone"
+                  className="font-mono text-xs font-bold uppercase tracking-[0.1em] text-[#0B0B0D] dark:text-[#E2E8F0]"
+                >
                   Número de Teléfono Registrado *
-                </label>
-                <input
+                </Label>
+                <Input
+                  id="delete-phone"
                   type="tel"
+                  autoComplete="tel"
                   required
                   placeholder="Ej: +57 300 123 4567"
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
-                  className="w-full bg-slate-950 border border-slate-700 rounded-xl px-4 py-3 text-white placeholder-slate-500 text-sm focus:outline-none focus:ring-2 focus:ring-violet-500"
+                  className="h-11 font-mono tabular-telemetry"
                 />
               </div>
 
-              <div>
-                <label className="block text-sm font-semibold text-slate-200 mb-2">
+              <div className="space-y-2">
+                <Label
+                  htmlFor="delete-reason"
+                  className="font-mono text-xs font-bold uppercase tracking-[0.1em] text-[#0B0B0D] dark:text-[#E2E8F0]"
+                >
                   Motivo de la solicitud (Opcional)
-                </label>
-                <textarea
+                </Label>
+                <Textarea
+                  id="delete-reason"
                   rows={3}
                   placeholder="Cuéntanos por qué deseas eliminar tu cuenta..."
                   value={reason}
                   onChange={(e) => setReason(e.target.value)}
-                  className="w-full bg-slate-950 border border-slate-700 rounded-xl px-4 py-3 text-white placeholder-slate-500 text-sm focus:outline-none focus:ring-2 focus:ring-violet-500"
                 />
               </div>
 
-              <button
+              <Button
                 type="submit"
+                variant="destructive"
+                size="lg"
                 disabled={loading}
-                className="w-full bg-red-600 hover:bg-red-700 disabled:opacity-50 text-white font-bold py-3.5 px-6 rounded-xl transition-colors text-sm flex items-center justify-center gap-2 shadow-lg shadow-red-600/20"
+                className="w-full"
               >
-                {loading ? "Procesando solicitud..." : "Solicitar Eliminación Definitiva"}
-              </button>
+                <StatusLed tone="red" polarity="dark" />
+                <span>{loading ? "PROCESANDO SOLICITUD..." : "SOLICITAR ELIMINACIÓN DEFINITIVA"}</span>
+              </Button>
             </form>
 
-            <div className="mt-8 pt-6 border-t border-slate-800 text-xs text-slate-400 flex items-center gap-2">
-              <ShieldAlert className="w-4 h-4 text-slate-500" />
-              <span>También puedes solicitarlo directamente escribiendo a <strong>tracktec.soporte@gmail.com</strong></span>
+            <div className="pt-5 border-t border-[#64748B] text-xs text-[#334155] dark:text-[#CBD5E1] flex items-center gap-2.5">
+              <ShieldAlert className="w-4 h-4 text-[#0B0B0D] dark:text-[#E2E8F0] shrink-0" aria-hidden="true" />
+              <span>
+                También puedes solicitarlo directamente escribiendo a{" "}
+                <strong className="text-[#0B0B0D] dark:text-[#E2E8F0]">tracktec.soporte@gmail.com</strong>
+              </span>
             </div>
           </div>
         )}

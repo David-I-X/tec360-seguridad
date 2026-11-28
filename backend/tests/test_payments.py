@@ -6,9 +6,16 @@ from uuid import uuid4
 
 import pytest
 from app.core.auth_utils import create_access_token
+from app.core.config import settings
 from app.models.service import Service
 from app.models.user import User
 from tests.conftest import auth_header
+
+
+@pytest.fixture(autouse=True)
+def _enable_payments_feature(monkeypatch):
+    """Enable payment endpoints inside payment feature test suite."""
+    monkeypatch.setattr(settings, "PAYMENTS_ENABLED", True)
 
 
 @pytest.fixture()
@@ -63,6 +70,11 @@ def create_service(client, token: str) -> str:
 
 class TestDigitalPaymentSandbox:
     """Pruebas del flujo de pasarela de pagos digital simulada (Sandbox)"""
+
+    @pytest.fixture(autouse=True)
+    def _enable_simulation_sandbox(self, monkeypatch):
+        """Enable sandbox simulation flag for digital payment sandbox flow tests."""
+        monkeypatch.setattr(settings, "SIMULATION_ENABLED", True)
 
     def test_create_digital_intent_success(self, client, test_client_user):
         """Cliente crea un intent de pago digital (PSE/Nequi/Tarjeta)"""

@@ -6,7 +6,8 @@ from app.core.database import get_session
 from app.core.security import get_current_user
 from app.models.user import User
 from app.models.technician import Technician, ensure_technician_profile
-from app.models.push_token import PushToken, PushTokenCreate
+from app.models.push_token import PlatformEnum, PushToken, PushTokenCreate
+from app.services.push_service import validate_web_push_subscription
 from pydantic import BaseModel
 
 router = APIRouter(prefix="/users", tags=["users"])
@@ -130,6 +131,19 @@ async def register_push_token(
     current_user: dict = Depends(get_current_user),
     session: Session = Depends(get_session)
 ):
+    if token_data.platform in (
+        PlatformEnum.web_push,
+        PlatformEnum.pwa_ios,
+        PlatformEnum.pwa_android,
+        "web_push",
+        "pwa_ios",
+        "pwa_android",
+    ):
+        try:
+            validate_web_push_subscription(token_data.token)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc))
+
     user_id = UUID(str(current_user["id"]))
     existing = session.exec(select(PushToken).where(PushToken.token == token_data.token)).first()
     

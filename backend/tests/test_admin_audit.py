@@ -7,7 +7,6 @@ Verifica:
 2. Que list_global_services construya predicados de búsqueda por nombre/teléfono/email de usuario,
    placa, dirección e ID de servicio.
 """
-import asyncio
 import os
 import sys
 from datetime import datetime
@@ -21,6 +20,18 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")
 from app.api.admin import list_global_services, platform_stats
 from app.models.service import Service, ServiceStatus, ServiceType
 from app.models.user import User
+
+
+def _run_async(coro):
+    """Execute a coroutine synchronously without creating an OS event-loop socketpair."""
+    try:
+        while True:
+            coro.send(None)
+    except StopIteration as exc:
+        return exc.value
+    except Exception:
+        coro.close()
+        raise
 
 
 class _ScalarResult:
@@ -52,6 +63,8 @@ def test_platform_stats_includes_confirmed_and_all_pillars():
         _ScalarResult(10),  # clients
         _ScalarResult(4),   # technicians
         _ScalarResult(2),   # reaction_team
+        _ScalarResult(2),   # company_admins
+        _ScalarResult(2),   # organizations
         _ScalarResult(3),   # pending_verifications
         _ScalarResult(1),   # unverified_techs
         _ScalarResult(20),  # total_services
@@ -73,7 +86,7 @@ def test_platform_stats_includes_confirmed_and_all_pillars():
     fake_session.exec.side_effect = exec_sequence
 
     with patch("app.api.admin.get_accounting_dashboard", new=AsyncMock(return_value={})):
-        res = asyncio.run(
+        res = _run_async(
             platform_stats(
                 current_user={"id": str(uuid4()), "role": "admin"},
                 session=fake_session,
@@ -83,7 +96,9 @@ def test_platform_stats_includes_confirmed_and_all_pillars():
     assert res["users"]["clients"] == 10
     assert res["users"]["technicians"] == 4
     assert res["users"]["reaction_team"] == 2
-    assert res["users"]["total"] == 16
+    assert res["users"]["company_admins"] == 2
+    assert res["users"]["organizations"] == 2
+    assert res["users"]["total"] == 18
     assert res["users"]["pending_verifications"] == 3
     assert res["users"]["unverified_technicians"] == 1
 
@@ -139,10 +154,11 @@ def test_list_global_services_searches_client_plate_and_id():
     fake_session.exec.side_effect = [
         _ScalarResult(1),
         _ScalarResult([fake_service]),
+        _ScalarResult([fake_client]),
     ]
     fake_session.get.side_effect = lambda model, pk: fake_client if pk == client_id else None
 
-    result = asyncio.run(
+    result = _run_async(
         list_global_services(
             skip=0,
             limit=50,

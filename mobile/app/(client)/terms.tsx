@@ -1,9 +1,18 @@
 import React from 'react';
-import {
-  View, Text, StyleSheet, ScrollView, TouchableOpacity, Linking,
-} from 'react-native';
+import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import {
+  DOCK_CLEARANCE,
+  MONO_FONT,
+  NEU,
+  RADIUS,
+  SPACING,
+  TABULAR_NUMS,
+} from '@/constants/theme';
+import { useAppTheme } from '@/lib/theme-context';
+import { NeuButton, NeuFlatReadout, NeuIcon } from '@/components/neu';
 
 const TERMS_SECTIONS = [
   {
@@ -19,7 +28,7 @@ const TERMS_SECTIONS = [
     title: 'Portal de Contacto',
     icon: 'globe-outline' as const,
     items: [
-      'Tec360 actúa como intermediario tecnológico (Art. 53, Ley 1480 de 2011)',
+      'ORVA (operada por TrackTec S.A.S.) actúa como intermediario tecnológico (Art. 53, Ley 1480 de 2011)',
       'Conectamos clientes con técnicos independientes certificados',
       'No somos empleadores ni contratantes directos de los técnicos',
     ],
@@ -83,7 +92,7 @@ const TERMS_SECTIONS = [
     title: 'Propiedad Intelectual',
     icon: 'ribbon-outline' as const,
     items: [
-      'Marca, diseño y software son propiedad de TrackTec S.A.S.',
+      'Marca ORVA, diseño y software son propiedad de TrackTec S.A.S.',
       'Prohibida la reproducción sin autorización expresa',
       'El contenido generado por usuarios se licencia para uso en la plataforma',
     ],
@@ -101,56 +110,89 @@ const TERMS_SECTIONS = [
 
 export default function TermsScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const { palette, isDark } = useAppTheme();
+  const accentFg = isDark ? palette.text : palette.primary;
+  const raisedSmSurface = isDark ? NEU.raisedSm : NEU.raisedLight;
+
+  const openFullTerms = () => {
+    Linking.openURL('https://tec-360.tech/terminos').catch(() => {});
+  };
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={{ paddingBottom: 120 }}>
-      <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
-          <Ionicons name="arrow-back" size={22} color="#f0f0f5" />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>Términos y Condiciones</Text>
-        <View style={{ width: 40 }} />
+    <ScrollView
+      style={[styles.container, { backgroundColor: palette.bg }]}
+      contentContainerStyle={{ paddingBottom: DOCK_CLEARANCE }}
+    >
+      <View
+        style={[
+          styles.header,
+          { paddingTop: insets.top + SPACING.sm, borderBottomColor: palette.borderNeutral },
+        ]}
+      >
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Volver"
+          onPress={() => router.back()}
+          style={[raisedSmSurface, styles.backBtn, { borderColor: palette.borderNeutral }]}
+        >
+          <Ionicons name="arrow-back" size={20} color={palette.text} />
+        </Pressable>
+        <Text style={[styles.headerTitle, { color: palette.text }]}>Términos y Condiciones</Text>
+        <View style={styles.headerSpacer} />
       </View>
 
       {/* Hero */}
       <View style={styles.hero}>
-        <Ionicons name="document-text" size={48} color="#8b5cf6" />
-        <Text style={styles.heroTitle}>Términos de Uso</Text>
-        <Text style={styles.heroSub}>
-          Plataforma Tec360 Seguridad • TrackTec S.A.S.
+        <NeuIcon name="document-text-outline" size={56} inset color={accentFg} />
+        <Text style={[styles.heroTitle, { color: palette.text }]}>Términos de Uso</Text>
+        <Text style={[styles.heroSub, { color: palette.textSecondary }]}>
+          Plataforma ORVA · TrackTec S.A.S.
         </Text>
-        <Text style={styles.heroDate}>Última actualización: Agosto 2026</Text>
+        <Text style={[styles.heroDate, { color: palette.textSecondary }]}>
+          Última actualización: Noviembre 2026
+        </Text>
       </View>
 
       {/* Sections */}
       {TERMS_SECTIONS.map((section, i) => (
-        <View key={i} style={styles.sectionCard}>
+        <NeuFlatReadout key={section.title} style={styles.sectionCard}>
           <View style={styles.sectionHeader}>
-            <View style={styles.sectionIconBox}>
-              <Ionicons name={section.icon} size={18} color="#8b5cf6" />
+            <View
+              style={[
+                styles.sectionIconBox,
+                { backgroundColor: palette.bg, borderColor: palette.borderNeutral },
+              ]}
+            >
+              <Ionicons name={section.icon} size={18} color={accentFg} />
             </View>
-            <Text style={styles.sectionTitle}>{section.title}</Text>
+            <View style={styles.sectionTitleWrap}>
+              <Text style={[styles.sectionIndex, { color: palette.textSecondary }]}>
+                {String(i + 1).padStart(2, '0')}
+              </Text>
+              <Text style={[styles.sectionTitle, { color: palette.text }]}>{section.title}</Text>
+            </View>
           </View>
-          {section.items.map((item, j) => (
-            <View key={j} style={styles.bulletRow}>
-              <View style={styles.bullet} />
-              <Text style={styles.bulletText}>{item}</Text>
+          {section.items.map((item) => (
+            <View key={item} style={styles.bulletRow}>
+              <View style={[styles.bullet, { backgroundColor: accentFg }]} />
+              <Text style={[styles.bulletText, { color: palette.textSecondary }]}>{item}</Text>
             </View>
           ))}
-        </View>
+        </NeuFlatReadout>
       ))}
 
       {/* Full terms link */}
-      <TouchableOpacity
-        style={styles.fullTermsBtn}
-        onPress={() => Linking.openURL('https://tec-360.tech/terminos')}
-        activeOpacity={0.7}
-      >
-        <Ionicons name="open-outline" size={16} color="#8b5cf6" />
-        <Text style={styles.fullTermsBtnText}>Ver términos completos en la web</Text>
-      </TouchableOpacity>
+      <View style={styles.ctaWrap}>
+        <NeuButton
+          label="VER TÉRMINOS COMPLETOS EN LA WEB →"
+          icon="open-outline"
+          ledTone="violet"
+          onPress={openFullTerms}
+        />
+      </View>
 
-      <Text style={styles.footer}>
+      <Text style={[styles.footer, { color: palette.textSecondary }]}>
         En cumplimiento de la Ley 1480 de 2011 y Ley 527 de 1999
       </Text>
     </ScrollView>
@@ -158,22 +200,118 @@ export default function TermsScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#050810' },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 60, paddingHorizontal: 20, paddingBottom: 16 },
-  backBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(10,14,28,0.8)', justifyContent: 'center', alignItems: 'center' },
-  headerTitle: { color: '#f0f0f5', fontSize: 18, fontWeight: '700' },
-  hero: { alignItems: 'center', paddingVertical: 30, marginHorizontal: 20, marginBottom: 24 },
-  heroTitle: { color: '#f0f0f5', fontSize: 22, fontWeight: '800', marginTop: 16 },
-  heroSub: { color: '#8b8fa3', fontSize: 13, textAlign: 'center', marginTop: 6 },
-  heroDate: { color: '#555872', fontSize: 11, marginTop: 8 },
-  sectionCard: { marginHorizontal: 20, marginBottom: 16, backgroundColor: 'rgba(10,14,28,0.85)', borderRadius: 18, padding: 18, borderWidth: 1, borderColor: 'rgba(80,60,160,0.15)' },
-  sectionHeader: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 14 },
-  sectionIconBox: { width: 34, height: 34, borderRadius: 12, backgroundColor: 'rgba(139,92,246,0.1)', justifyContent: 'center', alignItems: 'center' },
-  sectionTitle: { color: '#f0f0f5', fontSize: 15, fontWeight: '700', flex: 1 },
-  bulletRow: { flexDirection: 'row', gap: 10, marginBottom: 8, paddingLeft: 4 },
-  bullet: { width: 5, height: 5, borderRadius: 3, backgroundColor: '#8b5cf6', marginTop: 7 },
-  bulletText: { color: '#8b8fa3', fontSize: 13, lineHeight: 20, flex: 1 },
-  fullTermsBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginHorizontal: 20, marginTop: 8, marginBottom: 16, paddingVertical: 14, borderRadius: 14, borderWidth: 1, borderColor: 'rgba(139,92,246,0.3)', backgroundColor: 'rgba(139,92,246,0.05)' },
-  fullTermsBtnText: { color: '#8b5cf6', fontSize: 14, fontWeight: '600' },
-  footer: { textAlign: 'center', color: '#334155', fontSize: 12, marginTop: 8, marginBottom: 32 },
+  container: {
+    flex: 1,
+  },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 20,
+    paddingBottom: 14,
+    borderBottomWidth: 1,
+  },
+  backBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: RADIUS.control,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  headerTitle: {
+    fontSize: 17,
+    fontWeight: '700',
+  },
+  headerSpacer: {
+    width: 44,
+  },
+  hero: {
+    alignItems: 'center',
+    paddingVertical: 26,
+    marginHorizontal: 20,
+    marginBottom: 8,
+  },
+  heroTitle: {
+    fontSize: 21,
+    fontWeight: '800',
+    marginTop: 14,
+    textAlign: 'center',
+  },
+  heroSub: {
+    fontSize: 13,
+    textAlign: 'center',
+    marginTop: 6,
+  },
+  heroDate: {
+    fontFamily: MONO_FONT,
+    ...TABULAR_NUMS,
+    fontSize: 11,
+    marginTop: 8,
+  },
+  sectionCard: {
+    marginHorizontal: 20,
+    marginBottom: 14,
+    padding: 18,
+  },
+  sectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    marginBottom: 14,
+  },
+  sectionIconBox: {
+    width: 36,
+    height: 36,
+    borderRadius: RADIUS.control,
+    borderWidth: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  sectionTitleWrap: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  sectionIndex: {
+    fontFamily: MONO_FONT,
+    ...TABULAR_NUMS,
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  sectionTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+    flex: 1,
+  },
+  bulletRow: {
+    flexDirection: 'row',
+    gap: 10,
+    marginBottom: 8,
+    paddingLeft: 4,
+  },
+  bullet: {
+    width: 5,
+    height: 5,
+    borderRadius: 2.5,
+    marginTop: 7,
+  },
+  bulletText: {
+    fontSize: 13,
+    lineHeight: 20,
+    flex: 1,
+  },
+  ctaWrap: {
+    marginHorizontal: 20,
+    marginTop: 4,
+    marginBottom: 14,
+  },
+  footer: {
+    fontFamily: MONO_FONT,
+    ...TABULAR_NUMS,
+    textAlign: 'center',
+    fontSize: 11,
+    marginTop: 4,
+    marginBottom: 24,
+  },
 });

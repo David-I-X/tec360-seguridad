@@ -979,12 +979,24 @@ export const api = {
       if (token) {
         headers["Authorization"] = `Bearer ${token}`
       }
-      const baseUrl = getApiBaseUrl()
-      const res = await fetch(`${baseUrl}/api/courses/certificates/${code}`, { headers })
+      const base = getApiBaseUrl().replace(/\/$/, "")
+      const encoded = encodeURIComponent(code)
+      const url =
+        base === "/api"
+          ? `/api/courses/certificates/${encoded}`
+          : `${base}/api/courses/certificates/${encoded}`
+      const res = await fetch(url, { headers })
       if (!res.ok) await handleAPIError(res)
       return { data: await res.json() }
-    }
-  },
+    },
+    getCertificateDownloadUrl: (code: string): string => {
+      const base = getApiBaseUrl().replace(/\/$/, "")
+      const encoded = encodeURIComponent(code)
+      return base === "/api"
+        ? `/api/courses/certificates/${encoded}/download`
+        : `${base}/api/courses/certificates/${encoded}/download`
+    },
+  },
     dispatch: {
       getMyOffers: () => getMyDispatchOffers(),
       acceptOffer: (id: string) => acceptDispatchOffer(id),

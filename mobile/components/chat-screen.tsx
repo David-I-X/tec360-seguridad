@@ -1,17 +1,25 @@
 /**
- * ChatScreen — Pantalla de chat reutilizable para cliente y técnico.
+ * ChatScreen — Pantalla de chat reutilizable ORVA v4.5 para cliente y técnico.
  * Se conecta al WebSocket de servicio y muestra historial persistido.
  */
-import React, { useEffect, useState, useRef, useCallback } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  View, Text, StyleSheet, TextInput, TouchableOpacity,
-  FlatList, KeyboardAvoidingView, Platform, ActivityIndicator,
+  ActivityIndicator,
+  FlatList,
   Keyboard,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { LinearGradient } from 'expo-linear-gradient';
-import { useAuth } from '@/lib/auth-context';
+import { COLORS, MONO_FONT, RADIUS, TABULAR_NUMS } from '@/constants/theme';
 import { fetchWithAuth, getAuthToken } from '@/lib/api';
+import { useAuth } from '@/lib/auth-context';
+import { useAppTheme } from '@/lib/theme-context';
 import { serviceWebSocket } from '@/lib/websocket';
 
 interface Message {
@@ -32,33 +40,31 @@ interface ChatScreenProps {
 
 export default function ChatScreen({ serviceId, onBack, otherParticipantName }: ChatScreenProps) {
   const { user } = useAuth();
+  const { palette, isDark } = useAppTheme();
   const [messages, setMessages] = useState<Message[]>([]);
   const [inputText, setInputText] = useState('');
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
-  const flatListRef = useRef<FlatList>(null);
+  const flatListRef = useRef<FlatList<Message>>(null);
   const currentUserId = user?.id;
 
-  // ─── Load chat history ────────────────────────────
   const loadHistory = useCallback(async () => {
     try {
       const res = await fetchWithAuth(`/services/${serviceId}/messages?limit=100`);
       if (res.ok) {
-        const data = await res.json();
-        setMessages(data);
+        const data = (await res.json()) as Message[];
+        setMessages(Array.isArray(data) ? data : []);
       }
-    } catch (e) {
+    } catch (e: unknown) {
       console.error('[Chat] Error loading history:', e);
     } finally {
       setLoading(false);
     }
   }, [serviceId]);
 
-  // ─── WebSocket connection ─────────────────────────
   useEffect(() => {
     loadHistory();
 
-    // Connect to service room
     const connectWS = async () => {
       const token = await getAuthToken();
       if (token) {
@@ -67,7 +73,6 @@ export default function ChatScreen({ serviceId, onBack, otherParticipantName }: 
     };
     connectWS();
 
-    // Listen for chat messages
     const unsubscribe = serviceWebSocket.onMessage((msg) => {
       if (msg.type === 'chat_message' && msg.data) {
         const newMessage: Message = {
@@ -80,14 +85,12 @@ export default function ChatScreen({ serviceId, onBack, otherParticipantName }: 
           is_read: false,
         };
         setMessages((prev) => {
-          // Avoid duplicates
           if (prev.some((m) => m.id === newMessage.id)) return prev;
           return [...prev, newMessage];
         });
       }
     });
 
-    // Mark messages as read
     fetchWithAuth(`/services/${serviceId}/messages/read`, { method: 'POST' }).catch(() => {});
 
     return () => {
@@ -95,7 +98,6 @@ export default function ChatScreen({ serviceId, onBack, otherParticipantName }: 
     };
   }, [serviceId, loadHistory]);
 
-  // ─── Auto-scroll to bottom ────────────────────────
   useEffect(() => {
     if (messages.length > 0) {
       setTimeout(() => {
@@ -104,7 +106,6 @@ export default function ChatScreen({ serviceId, onBack, otherParticipantName }: 
     }
   }, [messages.length]);
 
-  // ─── Send message ─────────────────────────────────
   const handleSend = useCallback(() => {
     const text = inputText.trim();
     if (!text || sending) return;
@@ -116,7 +117,6 @@ export default function ChatScreen({ serviceId, onBack, otherParticipantName }: 
     setSending(false);
   }, [inputText, sending]);
 
-  // ─── Format time ──────────────────────────────────
   const formatTime = (iso: string) => {
     try {
       const d = new Date(iso);
@@ -126,79 +126,149 @@ export default function ChatScreen({ serviceId, onBack, otherParticipantName }: 
     }
   };
 
-  // ─── Render message bubble ────────────────────────
   const renderMessage = ({ item }: { item: Message }) => {
     const isMe = item.sender_id === currentUserId;
     return (
       <View style={[styles.bubbleRow, isMe ? styles.bubbleRowRight : styles.bubbleRowLeft]}>
         {!isMe && (
-          <View style={styles.avatarCircle}>
-            <Text style={styles.avatarText}>
+          <View
+            style={[
+              styles.avatarTile,
+              { backgroundColor: palette.bgFlat, borderColor: palette.border },
+            ]}
+          >
+            <Text style={[styles.avatarText, { color: palette.text }]}>
               {(item.sender_name || 'U').charAt(0).toUpperCase()}
             </Text>
           </View>
         )}
-        <View style={[styles.bubble, isMe ? styles.bubbleMine : styles.bubbleTheirs]}>
-          {isMe ? (
-            <LinearGradient
-              colors={['#7c3aed', '#6d28d9']}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={styles.bubbleGradient}
-            >
-              <Text style={[styles.bubbleText, styles.bubbleTextMine]}>{item.text}</Text>
-              <Text style={[styles.bubbleTime, styles.bubbleTimeMine]}>{formatTime(item.created_at)}</Text>
-            </LinearGradient>
-          ) : (
-            <>
-              {item.sender_name && (
-                <Text style={styles.senderName}>{item.sender_name}</Text>
-              )}
-              <Text style={[styles.bubbleText, styles.bubbleTextTheirs]}>{item.text}</Text>
-              <Text style={[styles.bubbleTime, styles.bubbleTimeTheirs]}>{formatTime(item.created_at)}</Text>
-            </>
-          )}
+        <View
+          style={[
+            styles.bubble,
+            isMe
+              ? [
+                  styles.bubbleMine,
+                  {
+                    backgroundColor: COLORS.primary,
+                    borderColor: isDark ? '#E2E8F0' : '#0B0B0D',
+                  },
+                ]
+              : [
+                  styles.bubbleTheirs,
+                  {
+                    backgroundColor: palette.bgCard,
+                    borderColor: palette.border,
+                    borderLeftColor: COLORS.primary,
+                  },
+                ],
+          ]}
+        >
+          {!isMe && item.sender_name ? (
+            <Text style={[styles.senderName, { color: isDark ? palette.text : palette.primary }]}>
+              {item.sender_name}
+            </Text>
+          ) : null}
+          <Text style={[styles.bubbleText, { color: isMe ? COLORS.onPrimary : palette.text }]}>
+            {item.text}
+          </Text>
+          <Text
+            style={[
+              styles.bubbleTime,
+              TABULAR_NUMS,
+              {
+                color: isMe ? COLORS.onPrimary : palette.textSecondary,
+              },
+            ]}
+          >
+            {formatTime(item.created_at)}
+          </Text>
         </View>
       </View>
     );
   };
 
-  // ─── Render ───────────────────────────────────────
+  const isConnected = serviceWebSocket.isConnected;
+  const canSend = Boolean(inputText.trim()) && !sending;
+
   return (
     <KeyboardAvoidingView
-      style={styles.container}
+      style={[styles.container, { backgroundColor: palette.bg }]}
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0}
     >
       {/* Header */}
-      <View style={styles.header}>
-        <TouchableOpacity onPress={onBack} style={styles.backBtn}>
-          <Ionicons name="arrow-back" size={24} color="#fff" />
-        </TouchableOpacity>
+      <View
+        style={[
+          styles.header,
+          { backgroundColor: palette.sunken, borderBottomColor: palette.border },
+        ]}
+      >
+        <Pressable
+          onPress={onBack}
+          accessibilityRole="button"
+          accessibilityLabel="Volver a la pantalla anterior"
+          style={({ pressed }) => [
+            styles.backBtn,
+            {
+              backgroundColor: palette.surface,
+              borderColor: palette.border,
+              opacity: pressed ? 0.85 : 1,
+            },
+          ]}
+        >
+          <Ionicons name="arrow-back" size={20} color={palette.text} />
+        </Pressable>
+
         <View style={styles.headerInfo}>
-          <Text style={styles.headerTitle}>
+          <Text style={[styles.headerTitle, { color: palette.text }]} numberOfLines={1}>
             {otherParticipantName || 'Chat del Servicio'}
           </Text>
-          <Text style={styles.headerSubtitle}>
-            {serviceWebSocket.isConnected ? '🟢 En línea' : '⚪ Conectando...'}
-          </Text>
+          <View style={styles.statusRow}>
+            <View
+              style={[
+                styles.statusLed,
+                {
+                  backgroundColor: isConnected ? COLORS.amber : palette.border,
+                  borderColor: isConnected ? '#0B0B0D' : palette.border,
+                },
+              ]}
+            />
+            <Text style={[styles.headerSubtitle, TABULAR_NUMS, { color: palette.textSecondary }]}>
+              {isConnected ? 'EN LÍNEA' : 'CONECTANDO...'}
+            </Text>
+          </View>
         </View>
-        <View style={styles.headerIcon}>
-          <Ionicons name="chatbubbles" size={24} color="rgba(255,255,255,0.7)" />
+
+        <View
+          style={[
+            styles.headerIconTile,
+            { backgroundColor: palette.bgFlat, borderColor: palette.border },
+          ]}
+        >
+          <Ionicons name="chatbubbles-outline" size={20} color={palette.textSecondary} />
         </View>
       </View>
 
       {/* Messages */}
       {loading ? (
         <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color="#7c3aed" />
-          <Text style={styles.loadingText}>Cargando mensajes...</Text>
+          <ActivityIndicator size="large" color={isDark ? palette.text : palette.primary} />
+          <Text style={[styles.loadingText, { color: palette.textSecondary }]}>
+            Cargando mensajes...
+          </Text>
         </View>
       ) : messages.length === 0 ? (
         <View style={styles.emptyContainer}>
-          <Ionicons name="chatbubble-ellipses-outline" size={64} color="#374151" />
-          <Text style={styles.emptyTitle}>Sin mensajes aún</Text>
-          <Text style={styles.emptySubtitle}>
+          <View
+            style={[
+              styles.emptyIconTile,
+              { backgroundColor: palette.bgFlat, borderColor: palette.border },
+            ]}
+          >
+            <Ionicons name="chatbubble-ellipses-outline" size={32} color={palette.textSecondary} />
+          </View>
+          <Text style={[styles.emptyTitle, { color: palette.text }]}>Sin mensajes aún</Text>
+          <Text style={[styles.emptySubtitle, { color: palette.textSecondary }]}>
             Envía un mensaje para coordinar el servicio
           </Text>
         </View>
@@ -214,13 +284,25 @@ export default function ChatScreen({ serviceId, onBack, otherParticipantName }: 
         />
       )}
 
-      {/* Input */}
-      <View style={styles.inputContainer}>
+      {/* Composer */}
+      <View
+        style={[
+          styles.inputContainer,
+          { backgroundColor: palette.sunken, borderTopColor: palette.border },
+        ]}
+      >
         <View style={styles.inputRow}>
           <TextInput
-            style={styles.textInput}
+            style={[
+              styles.textInput,
+              {
+                backgroundColor: palette.bgFlat,
+                borderColor: palette.border,
+                color: palette.text,
+              },
+            ]}
             placeholder="Escribe un mensaje..."
-            placeholderTextColor="#6b7280"
+            placeholderTextColor={palette.textSecondary}
             value={inputText}
             onChangeText={setInputText}
             multiline
@@ -228,47 +310,56 @@ export default function ChatScreen({ serviceId, onBack, otherParticipantName }: 
             returnKeyType="send"
             onSubmitEditing={handleSend}
             blurOnSubmit={false}
+            accessibilityLabel="Escribir mensaje de chat"
           />
-          <TouchableOpacity
-            style={[styles.sendBtn, !inputText.trim() && styles.sendBtnDisabled]}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Enviar mensaje"
+            accessibilityState={{ disabled: !canSend }}
+            style={({ pressed }) => [
+              styles.sendBtn,
+              {
+                backgroundColor: canSend ? COLORS.primary : palette.surface,
+                borderColor: canSend
+                  ? isDark
+                    ? '#E2E8F0'
+                    : '#0B0B0D'
+                  : palette.border,
+                opacity: pressed && canSend ? 0.85 : 1,
+              },
+            ]}
             onPress={handleSend}
-            disabled={!inputText.trim() || sending}
+            disabled={!canSend}
           >
-            <LinearGradient
-              colors={inputText.trim() ? ['#7c3aed', '#6d28d9'] : ['#374151', '#374151']}
-              style={styles.sendBtnGradient}
-            >
-              <Ionicons name="send" size={20} color="#fff" />
-            </LinearGradient>
-          </TouchableOpacity>
+            <Ionicons
+              name="send"
+              size={18}
+              color={canSend ? COLORS.onPrimary : palette.textSecondary}
+            />
+          </Pressable>
         </View>
       </View>
     </KeyboardAvoidingView>
   );
 }
 
-// ─── Styles ─────────────────────────────────────────
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#0f0f14',
   },
-  // Header
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingTop: Platform.OS === 'ios' ? 56 : 40,
-    paddingBottom: 16,
+    paddingBottom: 14,
     paddingHorizontal: 16,
-    backgroundColor: '#18181b',
     borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255,255,255,0.06)',
   },
   backBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: 'rgba(255,255,255,0.08)',
+    width: 44,
+    height: 44,
+    borderRadius: RADIUS.control,
+    borderWidth: 1,
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -277,61 +368,78 @@ const styles = StyleSheet.create({
     marginLeft: 12,
   },
   headerTitle: {
-    color: '#fff',
-    fontSize: 17,
-    fontWeight: '600',
+    fontSize: 16,
+    fontWeight: '700',
+  },
+  statusRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginTop: 3,
+  },
+  statusLed: {
+    width: 4,
+    height: 12,
+    borderRadius: 1,
+    borderWidth: 1,
   },
   headerSubtitle: {
-    color: 'rgba(255,255,255,0.5)',
-    fontSize: 12,
-    marginTop: 2,
+    fontSize: 11,
+    fontWeight: '700',
+    fontFamily: MONO_FONT,
+    letterSpacing: 0.6,
   },
-  headerIcon: {
-    width: 40,
-    height: 40,
+  headerIconTile: {
+    width: 44,
+    height: 44,
+    borderRadius: RADIUS.control,
+    borderWidth: 1,
     justifyContent: 'center',
     alignItems: 'center',
   },
-  // Loading
   loadingContainer: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
   },
   loadingText: {
-    color: '#9ca3af',
     marginTop: 12,
-    fontSize: 14,
+    fontSize: 13,
+    fontWeight: '600',
   },
-  // Empty
   emptyContainer: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
     paddingHorizontal: 40,
   },
+  emptyIconTile: {
+    width: 64,
+    height: 64,
+    borderRadius: RADIUS.control,
+    borderWidth: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
   emptyTitle: {
-    color: '#9ca3af',
-    fontSize: 18,
-    fontWeight: '600',
+    fontSize: 17,
+    fontWeight: '700',
     marginTop: 16,
   },
   emptySubtitle: {
-    color: '#6b7280',
-    fontSize: 14,
+    fontSize: 13,
     textAlign: 'center',
-    marginTop: 8,
+    marginTop: 6,
+    lineHeight: 19,
   },
-  // Messages list
   messagesList: {
-    paddingHorizontal: 12,
-    paddingTop: 12,
-    paddingBottom: 8,
+    paddingHorizontal: 14,
+    paddingTop: 14,
+    paddingBottom: 10,
   },
-  // Bubble
   bubbleRow: {
     flexDirection: 'row',
-    marginBottom: 8,
+    marginBottom: 10,
     alignItems: 'flex-end',
   },
   bubbleRowLeft: {
@@ -340,103 +448,77 @@ const styles = StyleSheet.create({
   bubbleRowRight: {
     justifyContent: 'flex-end',
   },
-  avatarCircle: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-    backgroundColor: '#374151',
+  avatarTile: {
+    width: 32,
+    height: 32,
+    borderRadius: RADIUS.sharp,
+    borderWidth: 1,
     justifyContent: 'center',
     alignItems: 'center',
     marginRight: 8,
   },
   avatarText: {
-    color: '#d1d5db',
     fontSize: 13,
-    fontWeight: '600',
+    fontWeight: '700',
+    fontFamily: MONO_FONT,
   },
   bubble: {
-    maxWidth: '75%',
-    borderRadius: 18,
-    overflow: 'hidden',
+    maxWidth: '78%',
+    borderRadius: RADIUS.control,
+    borderWidth: 1,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
   },
   bubbleMine: {
-    borderBottomRightRadius: 4,
+    borderBottomRightRadius: RADIUS.sharp,
   },
   bubbleTheirs: {
-    backgroundColor: '#1f2937',
-    borderBottomLeftRadius: 4,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-  },
-  bubbleGradient: {
-    paddingHorizontal: 14,
-    paddingVertical: 10,
+    borderBottomLeftRadius: RADIUS.sharp,
+    borderLeftWidth: 3,
   },
   senderName: {
-    color: '#a78bfa',
     fontSize: 11,
-    fontWeight: '600',
+    fontWeight: '700',
     marginBottom: 4,
+    letterSpacing: 0.3,
   },
   bubbleText: {
     fontSize: 15,
     lineHeight: 20,
   },
-  bubbleTextMine: {
-    color: '#fff',
-  },
-  bubbleTextTheirs: {
-    color: '#e5e7eb',
-  },
   bubbleTime: {
     fontSize: 10,
-    marginTop: 4,
-  },
-  bubbleTimeMine: {
-    color: 'rgba(255,255,255,0.6)',
+    fontFamily: MONO_FONT,
+    marginTop: 5,
     textAlign: 'right',
   },
-  bubbleTimeTheirs: {
-    color: 'rgba(255,255,255,0.35)',
-    textAlign: 'right',
-  },
-  // Input
   inputContainer: {
     paddingHorizontal: 12,
     paddingVertical: 10,
     paddingBottom: Platform.OS === 'ios' ? 30 : 12,
-    backgroundColor: '#18181b',
     borderTopWidth: 1,
-    borderTopColor: 'rgba(255,255,255,0.06)',
   },
   inputRow: {
     flexDirection: 'row',
     alignItems: 'flex-end',
+    gap: 8,
   },
   textInput: {
     flex: 1,
-    backgroundColor: '#1f2937',
-    color: '#fff',
-    borderRadius: 22,
-    paddingHorizontal: 18,
-    paddingTop: 10,
-    paddingBottom: 10,
+    minHeight: 44,
+    maxHeight: 108,
+    borderRadius: RADIUS.control,
+    borderWidth: 1,
+    paddingHorizontal: 14,
+    paddingTop: 11,
+    paddingBottom: 11,
     fontSize: 15,
-    maxHeight: 100,
-    marginRight: 8,
   },
   sendBtn: {
     width: 44,
     height: 44,
-    borderRadius: 22,
-    overflow: 'hidden',
-  },
-  sendBtnDisabled: {
-    opacity: 0.5,
-  },
-  sendBtnGradient: {
-    width: 44,
-    height: 44,
+    borderRadius: RADIUS.control,
+    borderWidth: 1,
     justifyContent: 'center',
     alignItems: 'center',
   },

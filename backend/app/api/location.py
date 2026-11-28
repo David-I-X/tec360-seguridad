@@ -107,11 +107,8 @@ async def get_technician_location(
 
     user_id = str(current_user["id"])
     user_role = current_user["role"]
-    if user_role != "admin":
-        if user_role == "client" and str(service.client_id) != user_id:
-            raise HTTPException(status.HTTP_403_FORBIDDEN, "No tienes permiso para ver la ubicación de este servicio")
-        if user_role in ("technician", "reaction_team") and str(service.technician_id) != user_id:
-            raise HTTPException(status.HTTP_403_FORBIDDEN, "No tienes permiso para ver la ubicación de este servicio")
+    if user_role != "admin" and user_id not in (str(service.client_id), str(service.technician_id)):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "No tienes permiso para ver la ubicación de este servicio")
 
     cached = _location_cache.get(service_id)
     

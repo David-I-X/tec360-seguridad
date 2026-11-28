@@ -1,16 +1,28 @@
 import React, { useState, useEffect } from 'react';
 import {
-  View, Text, TextInput, TouchableOpacity, StyleSheet,
-  KeyboardAvoidingView, Platform, ActivityIndicator, Alert, ScrollView,
+  View,
+  Text,
+  TextInput,
+  Pressable,
+  StyleSheet,
+  KeyboardAvoidingView,
+  Platform,
+  Alert,
+  ScrollView,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useRouter, type Href } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useAuth } from '@/lib/auth-context';
 import { completeOnboarding, getPublicOrganizations } from '@/lib/api';
-import { COLORS, SPACING, RADIUS, FONTS, GRADIENTS, SHADOWS } from '@/constants/theme';
+import { useAppTheme } from '@/lib/theme-context';
+import { FONTS, MONO_FONT, RADIUS, SPACING, TABULAR_NUMS } from '@/constants/theme';
+import { OrvaLogo } from '@/components/brand/orva-logo';
+import { NeuButton, NeuWell } from '@/components/neu';
 
 export default function OnboardingScreen() {
+  const insets = useSafeAreaInsets();
+  const { polarity, palette, isDark } = useAppTheme();
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [role, setRole] = useState<'client' | 'technician' | 'company_admin'>('client');
@@ -19,7 +31,7 @@ export default function OnboardingScreen() {
   const [city, setCity] = useState('Medellín');
   const [dispatchMode, setDispatchMode] = useState<'manual' | 'direct'>('manual');
   const [organizationId, setOrganizationId] = useState('');
-  const [organizations, setOrganizations] = useState<Array<{ id: string; name: string; city: string }>>([]);
+  const [organizations, setOrganizations] = useState<{ id: string; name: string; city: string }[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const { refreshUser } = useAuth();
   const router = useRouter();
@@ -58,17 +70,18 @@ export default function OnboardingScreen() {
       await refreshUser();
 
       if (role === 'company_admin') {
-        router.replace('/(tech)/taller' as any);
+        router.replace('/(tech)/taller' as Href);
       } else if (role === 'technician') {
         router.replace({
           pathname: '/(tech)/dashboard',
-          params: (response.user as any)?.is_new_technician ? { isNewTech: '1' } : {},
+          params: response.user?.is_new_technician ? { isNewTech: '1' } : {},
         });
       } else {
         router.replace('/(client)/services');
       }
-    } catch (err: any) {
-      Alert.alert('Error', err.message || 'No se pudo completar el registro');
+    } catch (err: unknown) {
+      const message = err instanceof Error && err.message ? err.message : 'No se pudo completar el registro';
+      Alert.alert('Error', message);
     } finally {
       setIsLoading(false);
     }
@@ -76,253 +89,417 @@ export default function OnboardingScreen() {
 
   return (
     <KeyboardAvoidingView
-      style={styles.container}
+      style={[styles.container, { backgroundColor: palette.bg }]}
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
     >
-      <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
-        <Text style={styles.title}>Completa tu perfil</Text>
-        <Text style={styles.subtitle}>Cuéntanos un poco sobre ti para personalizar tu experiencia</Text>
+      <ScrollView
+        contentContainerStyle={[
+          styles.scroll,
+          {
+            paddingTop: Math.max(insets.top, 20) + 16,
+            paddingBottom: Math.max(insets.bottom, 24) + 20,
+          },
+        ]}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+      >
+        <View style={styles.brandRow}>
+          <OrvaLogo size="sm" tone="adaptive" badgeLabel="PERFIL" />
+        </View>
+        <Text style={[styles.title, { color: palette.text }]}>Completa tu perfil</Text>
+        <Text style={[styles.subtitle, { color: palette.textSecondary }]}>
+          Cuéntanos sobre tu rol operativo para configurar tu consola.
+        </Text>
 
-        {/* Role Selector */}
-        <Text style={styles.label}>¿Cómo usarás Tec360 Seguridad?</Text>
-        <View style={styles.roleRow}>
-          <TouchableOpacity
-            style={[styles.roleCard, role === 'client' && styles.roleCardActive]}
+        <Text style={[styles.label, { color: palette.textSecondary }]}>¿Cómo usarás ORVA?</Text>
+        <View accessibilityRole="radiogroup" style={styles.roleRow}>
+          <Pressable
+            accessibilityRole="radio"
+            accessibilityLabel="Cliente: Solicitar servicios"
+            accessibilityState={{ checked: role === 'client' }}
+            style={[
+              styles.roleCard,
+              {
+                backgroundColor: role === 'client' ? palette.surface : palette.bgFlat,
+                borderColor: palette.borderNeutral,
+                borderLeftColor: role === 'client' ? palette.primary : palette.borderNeutral,
+                borderLeftWidth: role === 'client' ? 3 : 1,
+              },
+            ]}
             onPress={() => setRole('client')}
-            activeOpacity={0.7}
           >
             <Ionicons
               name="person-outline"
-              size={24}
-              color={role === 'client' ? COLORS.primary : COLORS.textMuted}
+              size={22}
+              color={role === 'client' ? (isDark ? palette.text : palette.primary) : palette.textSecondary}
             />
-            <Text style={[styles.roleTitle, role === 'client' && styles.roleTitleActive]}>Cliente</Text>
-            <Text style={styles.roleDesc}>Solicitar servicios</Text>
-          </TouchableOpacity>
+            <Text style={[styles.roleTitle, { color: palette.text }]}>Cliente</Text>
+            <Text style={[styles.roleDesc, { color: palette.textSecondary }]}>Solicitar servicios</Text>
+          </Pressable>
 
-          <TouchableOpacity
-            style={[styles.roleCard, role === 'technician' && styles.roleCardActive]}
+          <Pressable
+            accessibilityRole="radio"
+            accessibilityLabel="Técnico independiente"
+            accessibilityState={{ checked: role === 'technician' }}
+            style={[
+              styles.roleCard,
+              {
+                backgroundColor: role === 'technician' ? palette.surface : palette.bgFlat,
+                borderColor: palette.borderNeutral,
+                borderLeftColor: role === 'technician' ? palette.primary : palette.borderNeutral,
+                borderLeftWidth: role === 'technician' ? 3 : 1,
+              },
+            ]}
             onPress={() => setRole('technician')}
-            activeOpacity={0.7}
           >
             <Ionicons
               name="construct-outline"
-              size={24}
-              color={role === 'technician' ? COLORS.primary : COLORS.textMuted}
+              size={22}
+              color={role === 'technician' ? (isDark ? palette.text : palette.primary) : palette.textSecondary}
             />
-            <Text style={[styles.roleTitle, role === 'technician' && styles.roleTitleActive]}>Técnico</Text>
-            <Text style={styles.roleDesc}>Independiente</Text>
-          </TouchableOpacity>
+            <Text style={[styles.roleTitle, { color: palette.text }]}>Técnico</Text>
+            <Text style={[styles.roleDesc, { color: palette.textSecondary }]}>Independiente</Text>
+          </Pressable>
 
-          <TouchableOpacity
-            style={[styles.roleCard, role === 'company_admin' && styles.roleCardWorkshopActive]}
+          <Pressable
+            accessibilityRole="radio"
+            accessibilityLabel="Organización: Taller o Empresa"
+            accessibilityState={{ checked: role === 'company_admin' }}
+            style={[
+              styles.roleCard,
+              {
+                backgroundColor: role === 'company_admin' ? palette.surface : palette.bgFlat,
+                borderColor: palette.borderNeutral,
+                borderLeftColor: role === 'company_admin' ? palette.amber : palette.borderNeutral,
+                borderLeftWidth: role === 'company_admin' ? 3 : 1,
+              },
+            ]}
             onPress={() => setRole('company_admin')}
-            activeOpacity={0.7}
           >
             <Ionicons
               name="business-outline"
-              size={24}
-              color={role === 'company_admin' ? '#00F0FF' : COLORS.textMuted}
+              size={22}
+              color={role === 'company_admin' ? palette.text : palette.textSecondary}
             />
-            <Text style={[styles.roleTitle, role === 'company_admin' && styles.roleTitleWorkshop]}>Organización</Text>
-            <Text style={styles.roleDesc}>Taller / Empresa</Text>
-          </TouchableOpacity>
+            <Text style={[styles.roleTitle, { color: palette.text }]}>Organización</Text>
+            <Text style={[styles.roleDesc, { color: palette.textSecondary }]}>Taller / Empresa</Text>
+          </Pressable>
         </View>
 
-        {/* Form Fields */}
-        <Text style={styles.label}>
+        <Text style={[styles.label, { color: palette.textSecondary }]}>
           {role === 'company_admin' ? 'Nombre del Administrador / Dueño *' : 'Nombre completo *'}
         </Text>
-        <View style={styles.inputRow}>
-          <Ionicons name="person-outline" size={20} color={COLORS.textMuted} />
+        <NeuWell polarity={polarity} style={styles.inputRow}>
+          <Ionicons name="person-outline" size={18} color={palette.textSecondary} />
           <TextInput
-            style={styles.input}
+            style={[styles.input, { color: palette.text }]}
             placeholder="Juan Pérez"
-            placeholderTextColor={COLORS.textMuted}
+            placeholderTextColor={palette.textSecondary}
+            accessibilityLabel={
+              role === 'company_admin' ? 'Nombre del Administrador o Dueño' : 'Nombre completo'
+            }
             value={fullName}
             onChangeText={setFullName}
           />
-        </View>
+        </NeuWell>
 
-        <Text style={styles.label}>Correo electrónico (opcional)</Text>
-        <View style={styles.inputRow}>
-          <Ionicons name="mail-outline" size={20} color={COLORS.textMuted} />
+        <Text style={[styles.label, { color: palette.textSecondary }]}>
+          Correo electrónico (opcional)
+        </Text>
+        <NeuWell polarity={polarity} style={styles.inputRow}>
+          <Ionicons name="mail-outline" size={18} color={palette.textSecondary} />
           <TextInput
-            style={styles.input}
+            style={[styles.input, { color: palette.text }]}
             placeholder="correo@ejemplo.com"
-            placeholderTextColor={COLORS.textMuted}
+            placeholderTextColor={palette.textSecondary}
             keyboardType="email-address"
             autoCapitalize="none"
+            accessibilityLabel="Correo electrónico"
             value={email}
             onChangeText={setEmail}
           />
-        </View>
+        </NeuWell>
 
-        {role === 'technician' && organizations.length > 0 && (
-          <View style={styles.workshopBox}>
+        {role === 'technician' && organizations.length > 0 ? (
+          <View
+            style={[
+              styles.workshopBox,
+              {
+                backgroundColor: palette.bgFlat,
+                borderColor: palette.borderNeutral,
+                borderLeftColor: palette.primary,
+              },
+            ]}
+          >
             <View style={styles.workshopBoxHeader}>
-              <Ionicons name="business-outline" size={18} color="#00F0FF" />
-              <Text style={styles.workshopBoxTitle}>
+              <Ionicons name="business-outline" size={17} color={isDark ? palette.text : palette.primary} />
+              <Text style={[styles.workshopBoxTitle, { color: palette.text }]}>
                 Organización / Taller (Opcional)
               </Text>
             </View>
-            <Text style={styles.workshopBoxDesc}>
-              Si trabajas para una organización registrada, escógela aquí para operar con su billetera corporativa.
+            <Text style={[styles.workshopBoxDesc, { color: palette.textSecondary }]}>
+              Si trabajas para una organización registrada, escógela para operar con su billetera corporativa.
             </Text>
-            <View style={{ gap: 8, marginTop: 8 }}>
-              <TouchableOpacity
-                style={[styles.dispatchChip, !organizationId && styles.dispatchChipActive]}
+            <View accessibilityRole="radiogroup" style={styles.orgList}>
+              <Pressable
+                accessibilityRole="radio"
+                accessibilityLabel="Soy Técnico Independiente (Sin organización)"
+                accessibilityState={{ checked: !organizationId }}
+                style={[
+                  styles.dispatchChip,
+                  {
+                    backgroundColor: !organizationId ? palette.surface : palette.bgFlat,
+                    borderColor: palette.borderNeutral,
+                    borderLeftColor: !organizationId ? palette.primary : palette.borderNeutral,
+                    borderLeftWidth: !organizationId ? 3 : 1,
+                  },
+                ]}
                 onPress={() => setOrganizationId('')}
               >
-                <Text style={[styles.dispatchChipTitle, !organizationId && styles.dispatchChipTitleActive]}>
+                <Text style={[styles.dispatchChipTitle, { color: palette.text }]}>
                   Soy Técnico Independiente (Sin organización)
                 </Text>
-              </TouchableOpacity>
-              {organizations.map((org) => (
-                <TouchableOpacity
-                  key={org.id}
-                  style={[styles.dispatchChip, organizationId === org.id && styles.dispatchChipActive]}
-                  onPress={() => setOrganizationId(org.id)}
-                >
-                  <Text style={[styles.dispatchChipTitle, organizationId === org.id && styles.dispatchChipTitleActive]}>
-                    {org.name} ({org.city})
-                  </Text>
-                </TouchableOpacity>
-              ))}
+              </Pressable>
+              {organizations.map((org) => {
+                const selected = organizationId === org.id;
+                return (
+                  <Pressable
+                    key={org.id}
+                    accessibilityRole="radio"
+                    accessibilityLabel={`${org.name} (${org.city})`}
+                    accessibilityState={{ checked: selected }}
+                    style={[
+                      styles.dispatchChip,
+                      {
+                        backgroundColor: selected ? palette.surface : palette.bgFlat,
+                        borderColor: palette.borderNeutral,
+                        borderLeftColor: selected ? palette.primary : palette.borderNeutral,
+                        borderLeftWidth: selected ? 3 : 1,
+                      },
+                    ]}
+                    onPress={() => setOrganizationId(org.id)}
+                  >
+                    <Text style={[styles.dispatchChipTitle, { color: palette.text }]}>
+                      {org.name} ({org.city})
+                    </Text>
+                  </Pressable>
+                );
+              })}
             </View>
           </View>
-        )}
+        ) : null}
 
-        {role === 'company_admin' && (
-          <View style={styles.workshopBox}>
+        {role === 'company_admin' ? (
+          <View
+            style={[
+              styles.workshopBox,
+              {
+                backgroundColor: palette.bgFlat,
+                borderColor: palette.borderNeutral,
+                borderLeftColor: palette.amber,
+              },
+            ]}
+          >
             <View style={styles.workshopBoxHeader}>
-              <Ionicons name="sparkles-outline" size={18} color="#00F0FF" />
-              <Text style={styles.workshopBoxTitle}>
+              <Ionicons name="shield-checkmark-outline" size={17} color={palette.text} />
+              <Text style={[styles.workshopBoxTitle, { color: palette.text }]}>
                 Configuración de Taller (+Bono $200.000 COP)
               </Text>
             </View>
-            <Text style={styles.workshopBoxDesc}>
-              Tu taller recibe una billetera corporativa única con $200.000 COP de bienvenida para asignar cupos a tus técnicos certificados. El administrador gestiona el taller y no opera como técnico.
+            <Text style={[styles.workshopBoxDesc, { color: palette.textSecondary }]}>
+              Tu taller recibe una billetera corporativa con $200.000 COP de bienvenida para asignar cupos a tus técnicos certificados. El administrador gestiona el taller y no opera como técnico.
             </Text>
 
-            <Text style={styles.label}>Nombre del Taller / Empresa *</Text>
-            <View style={styles.inputRow}>
-              <Ionicons name="business-outline" size={20} color={COLORS.textMuted} />
+            <Text style={[styles.label, { color: palette.textSecondary }]}>
+              Nombre del Taller / Empresa *
+            </Text>
+            <NeuWell polarity={polarity} style={styles.inputRow}>
+              <Ionicons name="business-outline" size={18} color={palette.textSecondary} />
               <TextInput
-                style={styles.input}
+                style={[styles.input, { color: palette.text }]}
                 placeholder="Ej. Taller Central Alarmas y GPS"
-                placeholderTextColor={COLORS.textMuted}
+                placeholderTextColor={palette.textSecondary}
+                accessibilityLabel="Nombre del Taller o Empresa"
                 value={companyName}
                 onChangeText={setCompanyName}
               />
-            </View>
+            </NeuWell>
 
-            <View style={{ flexDirection: 'row', gap: SPACING.sm }}>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.label}>NIT / RFC (Opcional)</Text>
-                <View style={styles.inputRow}>
+            <View style={styles.twoColRow}>
+              <View style={styles.colHalf}>
+                <Text style={[styles.label, { color: palette.textSecondary }]}>NIT / RFC</Text>
+                <NeuWell polarity={polarity} style={styles.inputRow}>
                   <TextInput
-                    style={styles.input}
+                    style={[styles.input, styles.monoInput, { color: palette.text }]}
                     placeholder="900.123.456-7"
-                    placeholderTextColor={COLORS.textMuted}
+                    placeholderTextColor={palette.textSecondary}
+                    accessibilityLabel="NIT o RFC"
                     value={nit}
                     onChangeText={setNit}
                   />
-                </View>
+                </NeuWell>
               </View>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.label}>Ciudad</Text>
-                <View style={styles.inputRow}>
+              <View style={styles.colHalf}>
+                <Text style={[styles.label, { color: palette.textSecondary }]}>Ciudad</Text>
+                <NeuWell polarity={polarity} style={styles.inputRow}>
                   <TextInput
-                    style={styles.input}
+                    style={[styles.input, { color: palette.text }]}
                     placeholder="Medellín"
-                    placeholderTextColor={COLORS.textMuted}
+                    placeholderTextColor={palette.textSecondary}
+                    accessibilityLabel="Ciudad"
                     value={city}
                     onChangeText={setCity}
                   />
-                </View>
+                </NeuWell>
               </View>
             </View>
 
-            <Text style={styles.label}>Modo de Despacho Inicial</Text>
-            <View style={styles.dispatchToggleRow}>
-              <TouchableOpacity
-                style={[styles.dispatchChip, dispatchMode === 'manual' && styles.dispatchChipActive]}
+            <Text style={[styles.label, { color: palette.textSecondary }]}>
+              Modo de Despacho Inicial
+            </Text>
+            <View accessibilityRole="radiogroup" style={styles.dispatchToggleRow}>
+              <Pressable
+                accessibilityRole="radio"
+                accessibilityLabel="El Taller Asigna: Despacho centralizado"
+                accessibilityState={{ checked: dispatchMode === 'manual' }}
+                style={[
+                  styles.dispatchChip,
+                  {
+                    backgroundColor: dispatchMode === 'manual' ? palette.surface : palette.bgFlat,
+                    borderColor: palette.borderNeutral,
+                    borderLeftColor:
+                      dispatchMode === 'manual' ? palette.amber : palette.borderNeutral,
+                    borderLeftWidth: dispatchMode === 'manual' ? 3 : 1,
+                  },
+                ]}
                 onPress={() => setDispatchMode('manual')}
               >
-                <Text style={[styles.dispatchChipTitle, dispatchMode === 'manual' && styles.dispatchChipTitleActive]}>
+                <Text style={[styles.dispatchChipTitle, { color: palette.text }]}>
                   El Taller Asigna
                 </Text>
-                <Text style={styles.dispatchChipSub}>Despacho centralizado</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[styles.dispatchChip, dispatchMode === 'direct' && styles.dispatchChipActive]}
+                <Text style={[styles.dispatchChipSub, { color: palette.textSecondary }]}>
+                  Despacho centralizado
+                </Text>
+              </Pressable>
+              <Pressable
+                accessibilityRole="radio"
+                accessibilityLabel="Técnico Acepta: Autónomo con cupo"
+                accessibilityState={{ checked: dispatchMode === 'direct' }}
+                style={[
+                  styles.dispatchChip,
+                  {
+                    backgroundColor: dispatchMode === 'direct' ? palette.surface : palette.bgFlat,
+                    borderColor: palette.borderNeutral,
+                    borderLeftColor:
+                      dispatchMode === 'direct' ? palette.amber : palette.borderNeutral,
+                    borderLeftWidth: dispatchMode === 'direct' ? 3 : 1,
+                  },
+                ]}
                 onPress={() => setDispatchMode('direct')}
               >
-                <Text style={[styles.dispatchChipTitle, dispatchMode === 'direct' && styles.dispatchChipTitleActive]}>
+                <Text style={[styles.dispatchChipTitle, { color: palette.text }]}>
                   Técnico Acepta
                 </Text>
-                <Text style={styles.dispatchChipSub}>Autónomo con cupo</Text>
-              </TouchableOpacity>
+                <Text style={[styles.dispatchChipSub, { color: palette.textSecondary }]}>
+                  Autónomo con cupo
+                </Text>
+              </Pressable>
             </View>
           </View>
-        )}
+        ) : null}
 
-        <TouchableOpacity
-          style={[styles.button, isLoading && styles.buttonDisabled]}
-          onPress={handleSubmit}
+        <NeuButton
+          label={role === 'company_admin' ? 'CREAR CUENTA DE TALLER →' : 'COMENZAR →'}
+          icon="checkmark-circle-outline"
+          tone="primary"
+          ledTone={role === 'company_admin' ? 'amber' : 'violet'}
+          polarity={polarity}
+          loading={isLoading}
           disabled={isLoading}
-          activeOpacity={0.85}
-        >
-          <LinearGradient colors={GRADIENTS.primary} style={styles.buttonGradient}>
-            {isLoading ? (
-              <ActivityIndicator color="#fff" />
-            ) : (
-              <>
-                <Text style={styles.buttonText}>
-                  {role === 'company_admin' ? 'Crear Cuenta de Taller' : 'Comenzar'}
-                </Text>
-                <Ionicons name="checkmark-circle" size={20} color="#fff" />
-              </>
-            )}
-          </LinearGradient>
-        </TouchableOpacity>
+          onPress={handleSubmit}
+          style={styles.submitBtn}
+        />
       </ScrollView>
     </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: COLORS.bg },
-  scroll: { flexGrow: 1, justifyContent: 'center', paddingHorizontal: SPACING.lg, paddingVertical: SPACING.xxl },
-  title: { fontSize: FONTS.sizes.xxl, fontWeight: FONTS.weights.bold, color: COLORS.text, marginBottom: SPACING.xs },
-  subtitle: { fontSize: FONTS.sizes.md, color: COLORS.textSecondary, marginBottom: SPACING.xl },
-  label: { fontSize: FONTS.sizes.sm, fontWeight: FONTS.weights.semibold, color: COLORS.textSecondary, marginBottom: SPACING.sm, marginTop: SPACING.md },
-  roleRow: { flexDirection: 'row', gap: SPACING.sm, marginBottom: SPACING.md },
+  container: { flex: 1 },
+  scroll: {
+    flexGrow: 1,
+    paddingHorizontal: SPACING.lg,
+  },
+  brandRow: {
+    marginBottom: SPACING.md,
+  },
+  title: {
+    fontSize: FONTS.sizes.xxl,
+    fontWeight: '800',
+    letterSpacing: -0.4,
+    marginBottom: SPACING.xs,
+  },
+  subtitle: {
+    fontSize: FONTS.sizes.sm,
+    lineHeight: 20,
+    marginBottom: SPACING.lg,
+  },
+  label: {
+    fontFamily: MONO_FONT,
+    fontSize: 11,
+    fontWeight: '700',
+    textTransform: 'uppercase',
+    letterSpacing: 0.7,
+    marginBottom: SPACING.sm,
+    marginTop: SPACING.md,
+  },
+  roleRow: {
+    flexDirection: 'row',
+    gap: SPACING.sm,
+    marginBottom: SPACING.sm,
+  },
   roleCard: {
-    flex: 1, backgroundColor: COLORS.bgCard, borderRadius: RADIUS.lg,
-    borderWidth: 1.5, borderColor: COLORS.border, padding: SPACING.md, alignItems: 'center', gap: 4,
+    flex: 1,
+    minHeight: 88,
+    borderRadius: RADIUS.sharp,
+    borderWidth: 1,
+    padding: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
   },
-  roleCardActive: { borderColor: COLORS.primary, backgroundColor: COLORS.bgCardLight },
-  roleCardWorkshopActive: { borderColor: '#00F0FF', backgroundColor: 'rgba(0,240,255,0.08)' },
-  roleTitle: { fontSize: FONTS.sizes.sm, fontWeight: FONTS.weights.bold, color: COLORS.textSecondary },
-  roleTitleActive: { color: COLORS.text },
-  roleTitleWorkshop: { color: '#00F0FF' },
-  roleDesc: { fontSize: 11, color: COLORS.textMuted, textAlign: 'center' },
+  roleTitle: {
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  roleDesc: {
+    fontSize: 11,
+    textAlign: 'center',
+  },
   inputRow: {
-    flexDirection: 'row', alignItems: 'center', gap: SPACING.sm,
-    backgroundColor: COLORS.bgCard, borderRadius: RADIUS.lg,
-    borderWidth: 1, borderColor: COLORS.border,
-    paddingHorizontal: SPACING.md, height: 52,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.sm,
+    borderRadius: RADIUS.sharp,
+    paddingHorizontal: SPACING.md,
+    minHeight: 50,
   },
-  input: { flex: 1, fontSize: FONTS.sizes.md, color: COLORS.text },
+  input: {
+    flex: 1,
+    fontSize: FONTS.sizes.md,
+    paddingVertical: 12,
+  },
+  monoInput: {
+    fontFamily: MONO_FONT,
+    fontSize: 14,
+    ...TABULAR_NUMS,
+  },
   workshopBox: {
     marginTop: SPACING.md,
     padding: SPACING.md,
-    borderRadius: RADIUS.lg,
-    backgroundColor: COLORS.surface,
+    borderRadius: RADIUS.none,
     borderWidth: 1,
-    borderColor: 'rgba(0,240,255,0.22)',
+    borderLeftWidth: 3,
   },
   workshopBoxHeader: {
     flexDirection: 'row',
@@ -331,14 +508,26 @@ const styles = StyleSheet.create({
     marginBottom: 6,
   },
   workshopBoxTitle: {
-    fontSize: FONTS.sizes.sm,
-    fontWeight: FONTS.weights.bold,
-    color: '#00F0FF',
+    fontFamily: MONO_FONT,
+    fontSize: 12,
+    fontWeight: '700',
+    ...TABULAR_NUMS,
   },
   workshopBoxDesc: {
-    fontSize: FONTS.sizes.xs,
-    color: COLORS.textSecondary,
-    lineHeight: 18,
+    fontSize: 13,
+    lineHeight: 19,
+    ...TABULAR_NUMS,
+  },
+  orgList: {
+    gap: 8,
+    marginTop: 10,
+  },
+  twoColRow: {
+    flexDirection: 'row',
+    gap: SPACING.sm,
+  },
+  colHalf: {
+    flex: 1,
   },
   dispatchToggleRow: {
     flexDirection: 'row',
@@ -346,34 +535,21 @@ const styles = StyleSheet.create({
   },
   dispatchChip: {
     flex: 1,
-    padding: SPACING.sm,
-    borderRadius: RADIUS.md,
+    minHeight: 48,
+    padding: 10,
+    borderRadius: RADIUS.sharp,
     borderWidth: 1,
-    borderColor: COLORS.border,
-    backgroundColor: COLORS.bgCard,
-  },
-  dispatchChipActive: {
-    borderColor: '#00F0FF',
-    backgroundColor: 'rgba(0,240,255,0.1)',
+    justifyContent: 'center',
   },
   dispatchChipTitle: {
-    fontSize: FONTS.sizes.xs,
-    fontWeight: FONTS.weights.bold,
-    color: COLORS.textSecondary,
-  },
-  dispatchChipTitleActive: {
-    color: '#00F0FF',
+    fontSize: 12,
+    fontWeight: '700',
   },
   dispatchChipSub: {
     fontSize: 11,
-    color: COLORS.textMuted,
     marginTop: 2,
   },
-  button: { borderRadius: RADIUS.lg, overflow: 'hidden', marginTop: SPACING.xl, ...SHADOWS.primary },
-  buttonDisabled: { opacity: 0.6 },
-  buttonGradient: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
-    paddingVertical: SPACING.md, gap: SPACING.sm,
+  submitBtn: {
+    marginTop: SPACING.xl,
   },
-  buttonText: { fontSize: FONTS.sizes.lg, fontWeight: FONTS.weights.bold, color: '#fff' },
 });

@@ -1,21 +1,37 @@
 import React, { useState } from 'react';
 import {
-  View, Text, StyleSheet, ScrollView, TouchableOpacity,
-  TextInput, Alert, ActivityIndicator, KeyboardAvoidingView, Platform,
+  ActivityIndicator,
+  Alert,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { LinearGradient } from 'expo-linear-gradient';
-import { useAuth } from '@/lib/auth-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { COLORS, DOCK_CLEARANCE, MONO_FONT, RADIUS, TABULAR_NUMS } from '@/constants/theme';
 import { fetchWithAuth } from '@/lib/api';
+import { useAuth } from '@/lib/auth-context';
+import { useAppTheme } from '@/lib/theme-context';
 
 export default function EditProfileScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const { user, refreshUser } = useAuth();
+  const { palette, isDark } = useAppTheme();
+
+  const initialCity = (user as { city?: string } | null)?.city || '';
   const [fullName, setFullName] = useState(user?.full_name || '');
   const [email, setEmail] = useState(user?.email || '');
-  const [city, setCity] = useState((user as any)?.city || '');
+  const [city, setCity] = useState(initialCity);
   const [isSaving, setIsSaving] = useState(false);
+
+  const accentBorder = isDark ? '#E2E8F0' : '#0B0B0D';
 
   const handleSave = async () => {
     if (!fullName.trim()) {
@@ -25,7 +41,7 @@ export default function EditProfileScreen() {
 
     setIsSaving(true);
     try {
-      await fetchWithAuth('/auth/profile', {
+      const res = await fetchWithAuth('/auth/profile', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -34,124 +50,243 @@ export default function EditProfileScreen() {
           city: city.trim() || null,
         }),
       });
+      if (!res.ok) {
+        const errData = await res.json().catch(() => null);
+        throw new Error(errData?.detail || 'No se pudo actualizar el perfil');
+      }
       await refreshUser();
-      Alert.alert('✅ Perfil actualizado', 'Tus datos han sido guardados correctamente.', [
+      Alert.alert('Perfil actualizado', 'Tus datos han sido guardados correctamente.', [
         { text: 'OK', onPress: () => router.back() },
       ]);
-    } catch (err: any) {
-      Alert.alert('Error', err.message || 'No se pudo actualizar el perfil');
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'No se pudo actualizar el perfil';
+      Alert.alert('Error', msg);
     } finally {
       setIsSaving(false);
     }
   };
 
   return (
-    <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
-      <ScrollView contentContainerStyle={{ paddingBottom: 120 }}>
+    <KeyboardAvoidingView
+      style={[styles.container, { backgroundColor: palette.bg }]}
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+    >
+      <ScrollView
+        contentContainerStyle={[
+          styles.scrollContent,
+          { paddingTop: Math.max(insets.top, 16) + 8, paddingBottom: DOCK_CLEARANCE },
+        ]}
+        keyboardShouldPersistTaps="handled"
+      >
         {/* Header */}
         <View style={styles.header}>
-          <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
-            <Ionicons name="arrow-back" size={22} color="#f0f0f5" />
-          </TouchableOpacity>
-          <Text style={styles.headerTitle}>Editar Perfil</Text>
-          <View style={{ width: 40 }} />
+          <Pressable
+            onPress={() => router.back()}
+            accessibilityRole="button"
+            accessibilityLabel="Volver a ajustes"
+            style={({ pressed }) => [
+              styles.backBtn,
+              {
+                backgroundColor: palette.surface,
+                borderColor: palette.border,
+                opacity: pressed ? 0.85 : 1,
+              },
+            ]}
+          >
+            <Ionicons name="arrow-back" size={20} color={palette.text} />
+          </Pressable>
+          <Text style={[styles.headerTitle, { color: palette.text }]}>Editar Perfil</Text>
+          <View style={styles.headerSpacer} />
         </View>
 
         {/* Phone (read-only) */}
         <View style={styles.fieldGroup}>
-          <Text style={styles.label}>Teléfono</Text>
-          <View style={[styles.input, styles.inputDisabled]}>
-            <Ionicons name="call-outline" size={18} color="#555872" />
-            <Text style={styles.disabledText}>{user?.phone || '—'}</Text>
-            <View style={styles.lockedBadge}>
-              <Ionicons name="lock-closed" size={10} color="#555872" />
+          <Text style={[styles.label, { color: palette.textSecondary }]}>TELÉFONO</Text>
+          <View
+            style={[
+              styles.input,
+              { backgroundColor: palette.bgFlat, borderColor: palette.border },
+            ]}
+          >
+            <Ionicons name="call-outline" size={18} color={palette.textSecondary} />
+            <Text style={[styles.disabledText, TABULAR_NUMS, { color: palette.textSecondary }]}>
+              {user?.phone || '—'}
+            </Text>
+            <View
+              style={[
+                styles.lockedBadge,
+                { backgroundColor: palette.surface, borderColor: palette.border },
+              ]}
+            >
+              <Ionicons name="lock-closed" size={12} color={palette.textSecondary} />
             </View>
           </View>
         </View>
 
         {/* Full Name */}
         <View style={styles.fieldGroup}>
-          <Text style={styles.label}>Nombre completo</Text>
-          <View style={styles.input}>
-            <Ionicons name="person-outline" size={18} color="#8b8fa3" />
+          <Text style={[styles.label, { color: palette.textSecondary }]}>NOMBRE COMPLETO</Text>
+          <View
+            style={[
+              styles.input,
+              { backgroundColor: palette.bgFlat, borderColor: palette.border },
+            ]}
+          >
+            <Ionicons name="person-outline" size={18} color={palette.textSecondary} />
             <TextInput
-              style={styles.textInput}
+              style={[styles.textInput, { color: palette.text }]}
               value={fullName}
               onChangeText={setFullName}
               placeholder="Tu nombre"
-              placeholderTextColor="#555872"
+              placeholderTextColor={palette.textSecondary}
               autoCapitalize="words"
+              accessibilityLabel="Nombre completo"
             />
           </View>
         </View>
 
         {/* Email */}
         <View style={styles.fieldGroup}>
-          <Text style={styles.label}>Correo electrónico</Text>
-          <View style={styles.input}>
-            <Ionicons name="mail-outline" size={18} color="#8b8fa3" />
+          <Text style={[styles.label, { color: palette.textSecondary }]}>CORREO ELECTRÓNICO</Text>
+          <View
+            style={[
+              styles.input,
+              { backgroundColor: palette.bgFlat, borderColor: palette.border },
+            ]}
+          >
+            <Ionicons name="mail-outline" size={18} color={palette.textSecondary} />
             <TextInput
-              style={styles.textInput}
+              style={[styles.textInput, { color: palette.text }]}
               value={email}
               onChangeText={setEmail}
               placeholder="tu@email.com"
-              placeholderTextColor="#555872"
+              placeholderTextColor={palette.textSecondary}
               keyboardType="email-address"
               autoCapitalize="none"
+              accessibilityLabel="Correo electrónico"
             />
           </View>
         </View>
 
         {/* City */}
         <View style={styles.fieldGroup}>
-          <Text style={styles.label}>Ciudad</Text>
-          <View style={styles.input}>
-            <Ionicons name="location-outline" size={18} color="#8b8fa3" />
+          <Text style={[styles.label, { color: palette.textSecondary }]}>CIUDAD</Text>
+          <View
+            style={[
+              styles.input,
+              { backgroundColor: palette.bgFlat, borderColor: palette.border },
+            ]}
+          >
+            <Ionicons name="location-outline" size={18} color={palette.textSecondary} />
             <TextInput
-              style={styles.textInput}
+              style={[styles.textInput, { color: palette.text }]}
               value={city}
               onChangeText={setCity}
               placeholder="Ej: Medellín"
-              placeholderTextColor="#555872"
+              placeholderTextColor={palette.textSecondary}
+              accessibilityLabel="Ciudad"
             />
           </View>
         </View>
 
         {/* Save */}
-        <TouchableOpacity
+        <Pressable
           onPress={handleSave}
           disabled={isSaving}
-          activeOpacity={0.8}
-          style={{ marginHorizontal: 20, marginTop: 24 }}
+          accessibilityRole="button"
+          accessibilityLabel="Guardar cambios de perfil"
+          accessibilityState={{ disabled: isSaving, busy: isSaving }}
+          style={({ pressed }) => [
+            styles.saveBtn,
+            {
+              backgroundColor: COLORS.primary,
+              borderColor: accentBorder,
+              opacity: isSaving ? 0.72 : pressed ? 0.88 : 1,
+            },
+          ]}
         >
-          <LinearGradient colors={['#8b5cf6', '#7c3aed']} style={styles.saveBtn}>
-            {isSaving ? (
-              <ActivityIndicator color="#fff" />
-            ) : (
-              <>
-                <Ionicons name="checkmark-circle" size={18} color="#fff" />
-                <Text style={styles.saveBtnText}>Guardar Cambios</Text>
-              </>
-            )}
-          </LinearGradient>
-        </TouchableOpacity>
+          {isSaving ? (
+            <ActivityIndicator color={COLORS.onPrimary} />
+          ) : (
+            <>
+              <Ionicons name="checkmark-circle" size={18} color={COLORS.onPrimary} />
+              <Text style={[styles.saveBtnText, { color: COLORS.onPrimary }]}>
+                Guardar Cambios
+              </Text>
+            </>
+          )}
+        </Pressable>
       </ScrollView>
     </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#050810' },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 60, paddingHorizontal: 20, paddingBottom: 24 },
-  backBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(10,14,28,0.8)', justifyContent: 'center', alignItems: 'center' },
-  headerTitle: { color: '#f0f0f5', fontSize: 18, fontWeight: '700' },
-  fieldGroup: { marginHorizontal: 20, marginBottom: 18 },
-  label: { color: '#8b8fa3', fontSize: 12, fontWeight: '600', marginBottom: 8, marginLeft: 4 },
-  input: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: 'rgba(10,14,28,0.85)', borderRadius: 16, paddingHorizontal: 16, paddingVertical: 14, borderWidth: 1, borderColor: 'rgba(80,60,160,0.2)' },
-  inputDisabled: { opacity: 0.6 },
-  textInput: { flex: 1, color: '#f0f0f5', fontSize: 15, fontWeight: '600', padding: 0 },
-  disabledText: { flex: 1, color: '#8b8fa3', fontSize: 15, fontWeight: '600' },
-  lockedBadge: { width: 22, height: 22, borderRadius: 11, backgroundColor: 'rgba(85,88,114,0.2)', justifyContent: 'center', alignItems: 'center' },
-  saveBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, borderRadius: 16, paddingVertical: 16 },
-  saveBtnText: { color: '#fff', fontSize: 16, fontWeight: '700' },
+  container: { flex: 1 },
+  scrollContent: { paddingHorizontal: 20 },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingBottom: 22,
+  },
+  backBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: RADIUS.control,
+    borderWidth: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  headerTitle: { fontSize: 18, fontWeight: '800' },
+  headerSpacer: { width: 44 },
+  fieldGroup: { marginBottom: 16 },
+  label: {
+    fontSize: 11,
+    fontWeight: '700',
+    fontFamily: MONO_FONT,
+    letterSpacing: 0.7,
+    marginBottom: 8,
+  },
+  input: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    minHeight: 48,
+    borderRadius: RADIUS.control,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderWidth: 1,
+  },
+  textInput: {
+    flex: 1,
+    fontSize: 15,
+    fontWeight: '600',
+    padding: 0,
+  },
+  disabledText: {
+    flex: 1,
+    fontSize: 15,
+    fontWeight: '600',
+    fontFamily: MONO_FONT,
+  },
+  lockedBadge: {
+    width: 24,
+    height: 24,
+    borderRadius: RADIUS.sharp,
+    borderWidth: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  saveBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+    minHeight: 48,
+    borderRadius: RADIUS.control,
+    borderWidth: 1,
+    marginTop: 18,
+  },
+  saveBtnText: { fontSize: 15, fontWeight: '700' },
 });

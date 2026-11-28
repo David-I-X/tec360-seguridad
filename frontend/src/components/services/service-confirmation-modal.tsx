@@ -1,455 +1,554 @@
 "use client"
 
 import React, { useState } from "react"
-import { motion, AnimatePresence } from "framer-motion"
-import { 
-    X, Check, AlertTriangle, AlertCircle, ChevronDown, ChevronUp, 
-    Car, Lightbulb, Shield, Disc, Gauge, Star, Loader2, CheckCircle2, ShieldCheck
+import {
+  X,
+  Check,
+  AlertCircle,
+  ChevronDown,
+  ChevronUp,
+  Shield,
+  Star,
+  Loader2,
+  CheckCircle2,
+  ShieldCheck,
+  Banknote,
+  CreditCard,
 } from "lucide-react"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
+import { Badge } from "@/components/ui/badge"
+import { Label } from "@/components/ui/label"
+import { Textarea } from "@/components/ui/textarea"
 import { toast } from "@/components/ui/use-toast"
 import { fetchWithAuth } from "@/lib/api"
 import { INSPECTION_CATEGORIES } from "@/components/technician/vehicle-inspection-modal"
 
+interface InspectionItemRecord {
+  status?: string
+  notes?: string
+}
+
+interface VehicleInspectionData {
+  client_confirmed?: boolean
+  client_confirmed_at?: string
+  vehicle_km?: number | string
+  general_notes?: string
+  categories?: Record<string, Record<string, InspectionItemRecord>>
+}
+
+interface ConfirmationService {
+  id: string
+  title?: string
+  vehicle_model?: string
+  vehicle_plate?: string
+  payment_method?: string
+  technician?: {
+    full_name?: string
+  }
+  service_metadata?: {
+    vehicle_inspection?: VehicleInspectionData
+    [key: string]: unknown
+  }
+}
+
 interface ServiceConfirmationModalProps {
-    isOpen: boolean
-    onClose: () => void
-    mode: "inspection" | "completion"
-    service: any
-    token?: string
-    onSuccess: (updatedService?: any) => void
+  isOpen: boolean
+  onClose: () => void
+  mode: "inspection" | "completion"
+  service: ConfirmationService
+  token?: string
+  onSuccess: (updatedService?: any) => void
+}
+
+const RATING_TEXTS: Record<number, string> = {
+  5: "5/5 — Excelente servicio",
+  4: "4/5 — Muy buen servicio",
+  3: "3/5 — Servicio aceptable",
+  2: "2/5 — Regular, con aspectos por mejorar",
+  1: "1/5 — Insatisfecho con el servicio",
 }
 
 export function ServiceConfirmationModal({
-    isOpen,
-    onClose,
-    mode,
-    service,
-    onSuccess,
+  isOpen,
+  onClose,
+  mode,
+  service,
+  onSuccess,
 }: ServiceConfirmationModalProps) {
-    // Inspection review state
-    const [expandedCategory, setExpandedCategory] = useState<string>("luces")
-    const [isSubmitting, setIsSubmitting] = useState(false)
-    const [submitError, setSubmitError] = useState<string | null>(null)
+  const [expandedCategory, setExpandedCategory] = useState<string>("luces")
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  const [submitError, setSubmitError] = useState<string | null>(null)
 
-    // Rating & completion state
-    const [rating, setRating] = useState<number>(5)
-    const [hoverRating, setHoverRating] = useState<number>(0)
-    const [comment, setComment] = useState<string>("")
-    const [paymentMethod, setPaymentMethod] = useState<string>(service?.payment_method || "cash")
+  const [rating, setRating] = useState<number>(5)
+  const [hoverRating, setHoverRating] = useState<number>(0)
+  const [comment, setComment] = useState<string>("")
+  const [paymentMethod, setPaymentMethod] = useState<string>(service?.payment_method || "cash")
 
-    if (!isOpen || !service) return null
+  if (!service) return null
 
-    const inspection = service.service_metadata?.vehicle_inspection
+  const inspection = service.service_metadata?.vehicle_inspection
 
-    // ─── Handle Confirm Inspection ─────────────────────────
-    const handleConfirmInspection = async () => {
-        setSubmitError(null)
-        setIsSubmitting(true)
-        try {
-            const res = await fetchWithAuth(`/services/${service.id}/inspection/confirm`, {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json",
-                }
-            })
+  const handleConfirmInspection = async () => {
+    setSubmitError(null)
+    setIsSubmitting(true)
+    try {
+      const res = await fetchWithAuth(`/services/${service.id}/inspection/confirm`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+      })
 
-            if (!res.ok) {
-                const err = await res.json().catch(() => ({}))
-                throw new Error(err.detail || "Error al confirmar la inspección")
-            }
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}))
+        throw new Error(err.detail || "Error al confirmar la inspección")
+      }
 
-            toast({
-                title: "✅ Inspección confirmada",
-                description: "Has autorizado el inicio del servicio con el estado documentado."
-            })
-            onSuccess()
-            onClose()
-        } catch (err: any) {
-            const message = err?.message || "No se pudo confirmar la inspección."
-            setSubmitError(message)
-            toast({
-                title: "Error",
-                description: message,
-                variant: "destructive"
-            })
-        } finally {
-            setIsSubmitting(false)
-        }
+      toast({
+        title: "Inspección confirmada",
+        description: "Has autorizado el inicio del servicio con el estado documentado.",
+      })
+      onSuccess()
+      onClose()
+    } catch (err: unknown) {
+      const message =
+        err instanceof Error ? err.message : "No se pudo confirmar la inspección."
+      setSubmitError(message)
+      toast({
+        title: "Error",
+        description: message,
+        variant: "destructive",
+      })
+    } finally {
+      setIsSubmitting(false)
     }
+  }
 
-    // ─── Handle Confirm Completion + Rating ────────────────
-    const handleConfirmCompletion = async () => {
-        setSubmitError(null)
-        setIsSubmitting(true)
-        try {
-            const res = await fetchWithAuth(`/services/${service.id}/confirm`, {
-                method: "PATCH",
-                headers: {
-                    "Content-Type": "application/json",
-                },
-                body: JSON.stringify({
-                    rating,
-                    comment: comment.trim() || undefined,
-                    payment_method: paymentMethod
-                })
-            })
+  const handleConfirmCompletion = async () => {
+    setSubmitError(null)
+    setIsSubmitting(true)
+    try {
+      const res = await fetchWithAuth(`/services/${service.id}/confirm`, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          rating,
+          comment: comment.trim() || undefined,
+          payment_method: paymentMethod,
+        }),
+      })
 
-            if (!res.ok) {
-                const err = await res.json().catch(() => ({}))
-                throw new Error(err.detail || "Error al confirmar la conformidad")
-            }
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}))
+        throw new Error(err.detail || "Error al confirmar la conformidad")
+      }
 
-            const updated = await res.json()
-            toast({
-                title: "🎉 ¡Servicio confirmado y calificado!",
-                description: "Gracias por calificar la labor de nuestro técnico."
-            })
-            onSuccess(updated)
-            onClose()
-        } catch (err: any) {
-            const message = err?.message || "No se pudo confirmar la conformidad."
-            setSubmitError(message)
-            toast({
-                title: "Error",
-                description: message,
-                variant: "destructive"
-            })
-        } finally {
-            setIsSubmitting(false)
-        }
+      const updated = await res.json()
+      toast({
+        title: "Servicio confirmado y calificado",
+        description: "Gracias por calificar la labor de nuestro técnico.",
+      })
+      onSuccess(updated)
+      onClose()
+    } catch (err: unknown) {
+      const message =
+        err instanceof Error ? err.message : "No se pudo confirmar la conformidad."
+      setSubmitError(message)
+      toast({
+        title: "Error",
+        description: message,
+        variant: "destructive",
+      })
+    } finally {
+      setIsSubmitting(false)
     }
+  }
 
-    // Compute inspection stats if present
-    let badCount = 0
-    let regularCount = 0
-    let goodCount = 0
-    if (inspection?.categories) {
-        Object.values(inspection.categories).forEach((cat: any) => {
-            Object.values(cat).forEach((item: any) => {
-                if (item.status === "bad") badCount++
-                else if (item.status === "regular") regularCount++
-                else goodCount++
-            })
-        })
-    }
+  let badCount = 0
+  let regularCount = 0
+  let goodCount = 0
+  if (inspection?.categories) {
+    Object.values(inspection.categories).forEach((cat) => {
+      Object.values(cat).forEach((item) => {
+        if (item.status === "bad") badCount++
+        else if (item.status === "regular") regularCount++
+        else goodCount++
+      })
+    })
+  }
 
-    return (
-        <AnimatePresence>
-            <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-md overflow-y-auto">
-                <motion.div
-                    initial={{ opacity: 0, scale: 0.95, y: 15 }}
-                    animate={{ opacity: 1, scale: 1, y: 0 }}
-                    exit={{ opacity: 0, scale: 0.95, y: 15 }}
-                    className="relative w-full max-w-xl bg-card border border-border/60 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]"
-                >
-                    {/* Header */}
-                    <div className="p-4 sm:p-5 border-b border-border/40 bg-muted/20 flex items-center justify-between">
-                        <div className="flex items-center gap-2.5">
-                            <span className="text-xl">
-                                {mode === "inspection" ? "🔍" : "⭐"}
-                            </span>
-                            <div>
-                                <h2 className="text-lg font-bold text-foreground">
-                                    {mode === "inspection" 
-                                        ? "Inspección Previa de tu Vehículo" 
-                                        : "Confirmar Conformidad del Servicio"
-                                    }
-                                </h2>
-                                <p className="text-xs text-muted-foreground">
-                                    {service.vehicle_model || service.title} {service.vehicle_plate ? `• ${service.vehicle_plate}` : ""}
-                                </p>
-                            </div>
-                        </div>
-                        <button
-                            onClick={onClose}
-                            className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted/40 transition-colors"
-                        >
-                            <X className="w-5 h-5" />
-                        </button>
-                    </div>
-
-                    {/* Body */}
-                    <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4">
-                        {mode === "inspection" ? (
-                            /* ─── MODE: Inspection Review ─── */
-                            <>
-                                <div className="bg-blue-500/10 border border-blue-500/20 rounded-xl p-3 flex items-start gap-2.5">
-                                    <ShieldCheck className="w-5 h-5 text-blue-400 shrink-0 mt-0.5" />
-                                    <div className="text-xs text-blue-300 leading-relaxed">
-                                        <p className="font-semibold text-blue-200">Revisión de Seguridad Pre-Servicio</p>
-                                        El técnico ha documentado el estado actual de tu vehículo antes de intervenirlo. Por favor verifica que las observaciones correspondan con la realidad.
-                                    </div>
-                                </div>
-
-                                {/* Metrics */}
-                                <div className="flex items-center gap-2 text-xs">
-                                    <span className="text-muted-foreground">Estado verificado:</span>
-                                    <span className="bg-green-500/15 text-green-400 border border-green-500/30 px-2 py-0.5 rounded-md font-semibold">
-                                        {goodCount} Buenos
-                                    </span>
-                                    {regularCount > 0 && (
-                                        <span className="bg-amber-500/15 text-amber-400 border border-amber-500/30 px-2 py-0.5 rounded-md font-semibold">
-                                            {regularCount} Regulares
-                                        </span>
-                                    )}
-                                    {badCount > 0 && (
-                                        <span className="bg-red-500/15 text-red-400 border border-red-500/30 px-2 py-0.5 rounded-md font-semibold">
-                                            {badCount} Malos
-                                        </span>
-                                    )}
-                                </div>
-
-                                {inspection?.vehicle_km && (
-                                    <div className="bg-muted/20 border border-border/40 rounded-xl p-3 text-xs flex justify-between">
-                                        <span className="text-muted-foreground font-medium">Kilometraje registrado:</span>
-                                        <span className="font-mono font-bold text-foreground">{inspection.vehicle_km} km</span>
-                                    </div>
-                                )}
-
-                                {/* Categories & Items */}
-                                <div className="space-y-2">
-                                    {INSPECTION_CATEGORIES.map((category) => {
-                                        const isExpanded = expandedCategory === category.id
-                                        const CatIcon = category.icon
-                                        const catData = inspection?.categories?.[category.id] || {}
-
-                                        const issuesInCat = category.items.filter(it => {
-                                            const itemData = catData[it.key]
-                                            return itemData?.status === "regular" || itemData?.status === "bad"
-                                        })
-
-                                        return (
-                                            <div
-                                                key={category.id}
-                                                className="border border-border/40 rounded-xl overflow-hidden bg-card/40"
-                                            >
-                                                <button
-                                                    type="button"
-                                                    onClick={() => setExpandedCategory(isExpanded ? "" : category.id)}
-                                                    className="w-full flex items-center justify-between p-3 hover:bg-muted/20 transition-colors text-left"
-                                                >
-                                                    <div className="flex items-center gap-2.5">
-                                                        <div className="w-6 h-6 rounded-md bg-blue-500/10 text-blue-400 flex items-center justify-center">
-                                                            <CatIcon className="w-3.5 h-3.5" />
-                                                        </div>
-                                                        <span className="text-xs font-bold text-foreground">
-                                                            {category.title}
-                                                        </span>
-                                                        {issuesInCat.length > 0 && (
-                                                            <span className="text-[10px] bg-amber-500/20 text-amber-400 px-1.5 py-0.5 rounded-full font-bold">
-                                                                {issuesInCat.length} observación{issuesInCat.length > 1 ? "es" : ""}
-                                                            </span>
-                                                        )}
-                                                    </div>
-                                                    {isExpanded ? (
-                                                        <ChevronUp className="w-4 h-4 text-muted-foreground" />
-                                                    ) : (
-                                                        <ChevronDown className="w-4 h-4 text-muted-foreground" />
-                                                    )}
-                                                </button>
-
-                                                {isExpanded && (
-                                                    <div className="p-3 border-t border-border/30 bg-muted/10 space-y-1.5">
-                                                        {category.items.map((item) => {
-                                                            const itemData = catData[item.key] || { status: "good", notes: "" }
-                                                            const isBad = itemData.status === "bad"
-                                                            const isRegular = itemData.status === "regular"
-
-                                                            return (
-                                                                <div
-                                                                    key={item.key}
-                                                                    className="flex items-center justify-between p-1.5 rounded text-xs"
-                                                                >
-                                                                    <span className="text-muted-foreground">{item.label}</span>
-                                                                    <div className="flex items-center gap-2">
-                                                                        {itemData.notes && (
-                                                                            <span className="text-[11px] text-amber-400/90 italic truncate max-w-[150px]">
-                                                                                "{itemData.notes}"
-                                                                            </span>
-                                                                        )}
-                                                                        <span
-                                                                            className={`px-2 py-0.5 rounded text-[11px] font-bold ${
-                                                                                isBad
-                                                                                    ? "bg-red-500/20 text-red-400 border border-red-500/30"
-                                                                                    : isRegular
-                                                                                    ? "bg-amber-500/20 text-amber-400 border border-amber-500/30"
-                                                                                    : "bg-green-500/15 text-green-400 border border-green-500/30"
-                                                                            }`}
-                                                                        >
-                                                                            {isBad ? "Malo" : isRegular ? "Regular" : "Bueno"}
-                                                                        </span>
-                                                                    </div>
-                                                                </div>
-                                                            )
-                                                        })}
-                                                    </div>
-                                                )}
-                                            </div>
-                                        )
-                                    })}
-                                </div>
-
-                                {inspection?.general_notes && (
-                                    <div className="bg-muted/15 border border-border/40 rounded-xl p-3 text-xs space-y-1">
-                                        <span className="font-semibold text-foreground block">Observaciones del Técnico:</span>
-                                        <p className="text-muted-foreground italic">"{inspection.general_notes}"</p>
-                                    </div>
-                                )}
-                            </>
-                        ) : (
-                            /* ─── MODE: Completion & Rating ─── */
-                            <>
-                                <div className="text-center py-2 space-y-2">
-                                    <div className="w-14 h-14 rounded-full bg-amber-500/15 text-amber-400 border border-amber-500/30 flex items-center justify-center mx-auto shadow-lg shadow-amber-500/10 text-2xl">
-                                        ⭐
-                                    </div>
-                                    <h3 className="text-base font-bold text-foreground">¿Cómo calificarías el servicio?</h3>
-                                    <p className="text-xs text-muted-foreground max-w-sm mx-auto">
-                                        El técnico {service.technician?.full_name || ""} ha completado el servicio. Tu opinión es fundamental para mantener la excelencia de Tec360.
-                                    </p>
-                                </div>
-
-                                {/* Star Selector */}
-                                <div className="flex items-center justify-center gap-2 py-3">
-                                    {[1, 2, 3, 4, 5].map((starVal) => {
-                                        const active = (hoverRating || rating) >= starVal
-                                        return (
-                                            <button
-                                                key={starVal}
-                                                type="button"
-                                                onMouseEnter={() => setHoverRating(starVal)}
-                                                onMouseLeave={() => setHoverRating(0)}
-                                                onClick={() => setRating(starVal)}
-                                                className="p-1.5 transition-transform hover:scale-125 focus:outline-none"
-                                            >
-                                                <Star
-                                                    className={`w-9 h-9 transition-colors ${
-                                                        active
-                                                            ? "fill-amber-400 text-amber-400 drop-shadow-[0_0_8px_rgba(251,191,36,0.5)]"
-                                                            : "text-muted-foreground/30 hover:text-muted-foreground/60"
-                                                    }`}
-                                                />
-                                            </button>
-                                        )
-                                    })}
-                                </div>
-
-                                <div className="text-center text-xs font-bold text-amber-400">
-                                    {rating === 5 && "⭐⭐⭐⭐⭐ ¡Excelente servicio!"}
-                                    {rating === 4 && "⭐⭐⭐⭐ Muy buen servicio"}
-                                    {rating === 3 && "⭐⭐⭐ Servicio aceptable"}
-                                    {rating === 2 && "⭐⭐ Regular, con aspectos por mejorar"}
-                                    {rating === 1 && "⭐ Insatisfecho con el servicio"}
-                                </div>
-
-                                {/* Comment input */}
-                                <div className="space-y-1.5 pt-2">
-                                    <label className="text-xs font-semibold text-foreground">
-                                        Comentario u opinión (opcional):
-                                    </label>
-                                    <textarea
-                                        rows={3}
-                                        value={comment}
-                                        onChange={(e) => setComment(e.target.value)}
-                                        placeholder="Cuéntanos los detalles de tu experiencia, puntualidad o profesionalismo del técnico..."
-                                        className="w-full bg-muted/15 border border-border/40 rounded-xl p-3 text-xs text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-1 focus:ring-amber-500"
-                                    />
-                                </div>
-
-                                {/* Payment Method selection if not settled */}
-                                <div className="bg-muted/15 border border-border/40 rounded-xl p-3 space-y-2">
-                                    <label className="text-xs font-semibold text-foreground">
-                                        Método de Pago:
-                                    </label>
-                                    <div className="grid grid-cols-2 gap-2">
-                                        <button
-                                            type="button"
-                                            onClick={() => setPaymentMethod("cash")}
-                                            className={`p-2.5 rounded-xl border text-xs font-semibold flex items-center justify-center gap-2 transition-all ${
-                                                paymentMethod === "cash"
-                                                    ? "bg-emerald-500/15 border-emerald-500 text-emerald-400 font-bold"
-                                                    : "border-border/50 text-muted-foreground hover:bg-muted/20"
-                                            }`}
-                                        >
-                                            💵 Efectivo al Técnico
-                                        </button>
-                                        <button
-                                            type="button"
-                                            onClick={() => setPaymentMethod("online")}
-                                            className={`p-2.5 rounded-xl border text-xs font-semibold flex items-center justify-center gap-2 transition-all ${
-                                                paymentMethod === "online"
-                                                    ? "bg-blue-500/15 border-blue-500 text-blue-400 font-bold"
-                                                    : "border-border/50 text-muted-foreground hover:bg-muted/20"
-                                            }`}
-                                        >
-                                            💳 Pago en Línea / Wompi
-                                        </button>
-                                    </div>
-                                </div>
-                            </>
-                        )}
-                    </div>
-
-                    {/* Footer */}
-                    <div className="p-4 border-t border-border/40 bg-muted/20 space-y-3">
-                        {submitError && (
-                            <div className="flex items-start gap-2 rounded-xl bg-red-500/15 border border-red-500/40 px-3 py-2 text-xs text-red-300">
-                                <AlertCircle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
-                                <span>{submitError}</span>
-                            </div>
-                        )}
-                        <div className="flex gap-3">
-                            <Button
-                                variant="outline"
-                                onClick={onClose}
-                                className="flex-1"
-                                disabled={isSubmitting}
-                            >
-                                Cerrar
-                            </Button>
-
-                            {mode === "inspection" ? (
-                                <Button
-                                    onClick={handleConfirmInspection}
-                                    disabled={isSubmitting}
-                                    className="flex-1 bg-green-600 hover:bg-green-700 text-white font-bold h-11 shadow-lg shadow-green-600/25"
-                                >
-                                    {isSubmitting ? (
-                                        <>
-                                            <Loader2 className="w-4 h-4 animate-spin mr-2" />
-                                            Confirmando...
-                                        </>
-                                    ) : (
-                                        <>
-                                            <CheckCircle2 className="w-4 h-4 mr-2" />
-                                            Confirmar Estado de Mi Vehículo
-                                        </>
-                                    )}
-                                </Button>
-                            ) : (
-                                <Button
-                                    onClick={handleConfirmCompletion}
-                                    disabled={isSubmitting}
-                                    className="flex-1 gradient-brand text-white font-bold h-11 shadow-lg shadow-blue-600/25"
-                                >
-                                    {isSubmitting ? (
-                                        <>
-                                            <Loader2 className="w-4 h-4 animate-spin mr-2" />
-                                            Enviando...
-                                        </>
-                                    ) : (
-                                        <>
-                                            <Check className="w-4 h-4 mr-2" />
-                                            Confirmar Conformidad
-                                        </>
-                                    )}
-                                </Button>
-                            )}
-                        </div>
-                    </div>
-                </motion.div>
+  return (
+    <Dialog
+      open={isOpen}
+      onOpenChange={(open) => {
+        if (!open && !isSubmitting) onClose()
+      }}
+    >
+      <DialogContent
+        showCloseButton={false}
+        className="sm:max-w-xl p-0 gap-0 max-h-[90vh] flex flex-col overflow-hidden"
+      >
+        {/* Header */}
+        <DialogHeader className="shrink-0 p-4 sm:p-5 border-b border-[#64748B] bg-[#E8ECF4] dark:bg-[#121317] flex-row items-center justify-between gap-3 space-y-0 text-left">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-9 h-9 rounded-none border border-[#64748B] bg-[#FFFFFF] dark:bg-[#16181D] text-[#0B0B0D] dark:text-[#E2E8F0] flex items-center justify-center shrink-0">
+              {mode === "inspection" ? (
+                <Shield className="w-5 h-5" aria-hidden="true" />
+              ) : (
+                <Star className="w-5 h-5" aria-hidden="true" />
+              )}
             </div>
-        </AnimatePresence>
-    )
+            <div className="min-w-0">
+              <DialogTitle className="font-display text-base sm:text-lg font-bold text-[#0B0B0D] dark:text-[#E2E8F0]">
+                {mode === "inspection"
+                  ? "Inspección Previa de tu Vehículo"
+                  : "Confirmar Conformidad del Servicio"}
+              </DialogTitle>
+              <DialogDescription className="text-xs font-mono text-[#334155] dark:text-[#CBD5E1] truncate tabular-telemetry">
+                {service.vehicle_model || service.title}
+                {service.vehicle_plate ? ` • ${service.vehicle_plate.toUpperCase()}` : ""}
+              </DialogDescription>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={isSubmitting}
+            aria-label="Cerrar diálogo"
+            className="h-8 w-8 rounded-none border border-[#64748B] bg-[#FFFFFF] dark:bg-[#16181D] text-[#0B0B0D] dark:text-[#E2E8F0] hover:bg-[#C8D0DF] dark:hover:bg-[#232429] inline-flex items-center justify-center shrink-0 cursor-pointer transition-colors motion-reduce:transition-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B0B0D] dark:focus-visible:outline-[#E2E8F0] disabled:opacity-50"
+          >
+            <X className="w-4 h-4" aria-hidden="true" />
+          </button>
+        </DialogHeader>
+
+        {/* Scrollable Body */}
+        <div className="flex-1 overflow-y-auto overscroll-contain p-4 sm:p-5 space-y-4">
+          {mode === "inspection" ? (
+            <>
+              <div className="bg-[#E8ECF4] dark:bg-[#121317] border border-[#64748B] border-l-[3px] border-l-[#5A29E4] dark:border-l-[3px] dark:border-l-[#5A29E4] rounded-none p-3 flex items-start gap-2.5">
+                <ShieldCheck
+                  className="w-5 h-5 text-[#0B0B0D] dark:text-[#E2E8F0] shrink-0 mt-0.5"
+                  aria-hidden="true"
+                />
+                <div className="text-xs text-[#334155] dark:text-[#CBD5E1] leading-relaxed">
+                  <p className="font-semibold text-[#0B0B0D] dark:text-[#E2E8F0]">
+                    Revisión de Seguridad Pre-Servicio
+                  </p>
+                  El técnico documentó el estado actual de tu vehículo antes de intervenirlo. Verifica que las observaciones correspondan con la realidad.
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 text-xs">
+                <span className="font-mono text-[#334155] dark:text-[#CBD5E1]">
+                  Estado verificado:
+                </span>
+                <Badge variant="secondary" className="tabular-telemetry">
+                  {goodCount} Buenos
+                </Badge>
+                {regularCount > 0 && (
+                  <Badge variant="amber" className="tabular-telemetry">
+                    {regularCount} Regulares
+                  </Badge>
+                )}
+                {badCount > 0 && (
+                  <Badge variant="destructive" className="tabular-telemetry">
+                    {badCount} Malos
+                  </Badge>
+                )}
+              </div>
+
+              {inspection?.vehicle_km && (
+                <div className="bg-[#E8ECF4] dark:bg-[#121317] border border-[#64748B] rounded-none p-3 text-xs flex justify-between">
+                  <span className="text-[#334155] dark:text-[#CBD5E1] font-medium">
+                    Kilometraje registrado:
+                  </span>
+                  <span className="font-mono font-bold text-[#0B0B0D] dark:text-[#E2E8F0] tabular-telemetry">
+                    {inspection.vehicle_km} km
+                  </span>
+                </div>
+              )}
+
+              <div className="space-y-2">
+                {INSPECTION_CATEGORIES.map((category) => {
+                  const isExpanded = expandedCategory === category.id
+                  const CatIcon = category.icon
+                  const catData = inspection?.categories?.[category.id] || {}
+
+                  const issuesInCat = category.items.filter((it) => {
+                    const itemData = catData[it.key]
+                    return itemData?.status === "regular" || itemData?.status === "bad"
+                  })
+
+                  return (
+                    <div
+                      key={category.id}
+                      className="border border-[#64748B] rounded-none overflow-hidden bg-[#FFFFFF] dark:bg-[#16181D]"
+                    >
+                      <button
+                        type="button"
+                        aria-expanded={isExpanded}
+                        onClick={() => setExpandedCategory(isExpanded ? "" : category.id)}
+                        className="w-full flex items-center justify-between p-3 hover:bg-[#E8ECF4] dark:hover:bg-[#232429] transition-colors motion-reduce:transition-none text-left cursor-pointer focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#0B0B0D] dark:focus-visible:outline-[#E2E8F0]"
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <div className="w-6 h-6 rounded-none border border-[#64748B] bg-[#E8ECF4] dark:bg-[#121317] text-[#0B0B0D] dark:text-[#E2E8F0] flex items-center justify-center shrink-0">
+                            <CatIcon className="w-3.5 h-3.5" aria-hidden="true" />
+                          </div>
+                          <span className="text-xs font-bold text-[#0B0B0D] dark:text-[#E2E8F0]">
+                            {category.title}
+                          </span>
+                          {issuesInCat.length > 0 && (
+                            <Badge variant="amber" className="tabular-telemetry">
+                              {issuesInCat.length} observación{issuesInCat.length > 1 ? "es" : ""}
+                            </Badge>
+                          )}
+                        </div>
+                        {isExpanded ? (
+                          <ChevronUp
+                            className="w-4 h-4 text-[#334155] dark:text-[#CBD5E1] shrink-0"
+                            aria-hidden="true"
+                          />
+                        ) : (
+                          <ChevronDown
+                            className="w-4 h-4 text-[#334155] dark:text-[#CBD5E1] shrink-0"
+                            aria-hidden="true"
+                          />
+                        )}
+                      </button>
+
+                      {isExpanded && (
+                        <div className="p-3 border-t border-[#64748B] bg-[#E8ECF4] dark:bg-[#121317] space-y-1.5">
+                          {category.items.map((item) => {
+                            const itemData = catData[item.key] || { status: "good", notes: "" }
+                            const isBad = itemData.status === "bad"
+                            const isRegular = itemData.status === "regular"
+
+                            return (
+                              <div
+                                key={item.key}
+                                className="flex items-center justify-between p-1.5 text-xs gap-2"
+                              >
+                                <span className="text-[#0B0B0D] dark:text-[#E2E8F0]">
+                                  {item.label}
+                                </span>
+                                <div className="flex items-center gap-2 shrink-0">
+                                  {itemData.notes && (
+                                    <span className="text-[11px] text-[#334155] dark:text-[#CBD5E1] italic truncate max-w-[150px]">
+                                      &ldquo;{itemData.notes}&rdquo;
+                                    </span>
+                                  )}
+                                  <Badge
+                                    variant={
+                                      isBad ? "destructive" : isRegular ? "amber" : "secondary"
+                                    }
+                                  >
+                                    {isBad ? "Malo" : isRegular ? "Regular" : "Bueno"}
+                                  </Badge>
+                                </div>
+                              </div>
+                            )
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  )
+                })}
+              </div>
+
+              {inspection?.general_notes && (
+                <div className="bg-[#E8ECF4] dark:bg-[#121317] border border-[#64748B] rounded-none p-3 text-xs space-y-1">
+                  <span className="font-semibold text-[#0B0B0D] dark:text-[#E2E8F0] block">
+                    Observaciones del Técnico:
+                  </span>
+                  <p className="text-[#334155] dark:text-[#CBD5E1] italic">
+                    &ldquo;{inspection.general_notes}&rdquo;
+                  </p>
+                </div>
+              )}
+            </>
+          ) : (
+            <>
+              <div className="text-center py-2 space-y-2">
+                <div className="w-12 h-12 rounded-none bg-[#E9A100] text-[#0B0B0D] border-[1.5px] border-[#0B0B0D] flex items-center justify-center mx-auto">
+                  <Star className="w-6 h-6 fill-current" aria-hidden="true" />
+                </div>
+                <h3 className="font-display text-base font-bold text-[#0B0B0D] dark:text-[#E2E8F0]">
+                  ¿Cómo calificarías el servicio?
+                </h3>
+                <p className="text-xs text-[#334155] dark:text-[#CBD5E1] max-w-sm mx-auto">
+                  {service.technician?.full_name
+                    ? `El técnico ${service.technician.full_name} ha completado el servicio.`
+                    : "El técnico ha completado el servicio."}{" "}
+                  Tu evaluación respalda la calidad operativa de ORVA.
+                </p>
+              </div>
+
+              <div
+                role="group"
+                aria-label="Calificación en estrellas"
+                className="flex items-center justify-center gap-2 py-2"
+              >
+                {[1, 2, 3, 4, 5].map((starVal) => {
+                  const active = (hoverRating || rating) >= starVal
+                  return (
+                    <button
+                      key={starVal}
+                      type="button"
+                      aria-label={`Calificar con ${starVal} ${starVal === 1 ? "estrella" : "estrellas"}`}
+                      aria-pressed={rating === starVal}
+                      onMouseEnter={() => setHoverRating(starVal)}
+                      onMouseLeave={() => setHoverRating(0)}
+                      onClick={() => setRating(starVal)}
+                      className={`w-11 h-11 rounded-none border flex items-center justify-center transition-colors motion-reduce:transition-none cursor-pointer focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B0B0D] dark:focus-visible:outline-[#E2E8F0] ${
+                        active
+                          ? "bg-[#E9A100] text-[#0B0B0D] border-[1.5px] border-[#0B0B0D]"
+                          : "bg-[#E8ECF4] dark:bg-[#121317] text-[#334155] dark:text-[#CBD5E1] border-[#64748B] hover:bg-[#C8D0DF] dark:hover:bg-[#232429]"
+                      }`}
+                    >
+                      <Star
+                        className={`w-5 h-5 ${active ? "fill-current" : ""}`}
+                        aria-hidden="true"
+                      />
+                    </button>
+                  )
+                })}
+              </div>
+
+              <div className="flex justify-center">
+                <Badge variant="amber" className="tabular-telemetry">
+                  {RATING_TEXTS[rating]}
+                </Badge>
+              </div>
+
+              <div className="space-y-1.5 pt-2">
+                <Label
+                  htmlFor="confirmation-comment"
+                  className="text-xs font-mono uppercase tracking-[0.06em] text-[#0B0B0D] dark:text-[#E2E8F0]"
+                >
+                  Comentario u opinión (opcional)
+                </Label>
+                <Textarea
+                  id="confirmation-comment"
+                  rows={3}
+                  value={comment}
+                  onChange={(e) => setComment(e.target.value)}
+                  placeholder="Cuéntanos los detalles de tu experiencia, puntualidad o profesionalismo del técnico..."
+                  className="rounded-none text-xs"
+                />
+              </div>
+
+              <div className="bg-[#E8ECF4] dark:bg-[#121317] border border-[#64748B] rounded-none p-3 space-y-2">
+                <span
+                  id="confirmation-payment-label"
+                  className="block text-xs font-mono uppercase tracking-[0.06em] font-semibold text-[#0B0B0D] dark:text-[#E2E8F0]"
+                >
+                  Método de Pago
+                </span>
+                <div
+                  role="group"
+                  aria-labelledby="confirmation-payment-label"
+                  className="grid grid-cols-2 gap-2"
+                >
+                  <button
+                    type="button"
+                    aria-pressed={paymentMethod === "cash"}
+                    onClick={() => setPaymentMethod("cash")}
+                    className={`p-2.5 rounded-none border text-xs font-semibold flex items-center justify-center gap-2 transition-colors motion-reduce:transition-none cursor-pointer focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B0B0D] dark:focus-visible:outline-[#E2E8F0] ${
+                      paymentMethod === "cash"
+                        ? "bg-[#16181D] text-[#FFFFFF] border-[#0B0B0D] border-l-[3px] border-l-[#5A29E4] dark:bg-[#232429] dark:text-[#E2E8F0] dark:border-[#E2E8F0] dark:border-l-[3px] dark:border-l-[#5A29E4]"
+                        : "bg-[#FFFFFF] dark:bg-[#16181D] border-[#64748B] text-[#0B0B0D] dark:text-[#E2E8F0] hover:bg-[#D8DEE9] dark:hover:bg-[#232429]"
+                    }`}
+                  >
+                    <Banknote className="w-4 h-4 shrink-0" aria-hidden="true" />
+                    <span>Efectivo al Técnico</span>
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={paymentMethod === "online"}
+                    onClick={() => setPaymentMethod("online")}
+                    className={`p-2.5 rounded-none border text-xs font-semibold flex items-center justify-center gap-2 transition-colors motion-reduce:transition-none cursor-pointer focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B0B0D] dark:focus-visible:outline-[#E2E8F0] ${
+                      paymentMethod === "online"
+                        ? "bg-[#16181D] text-[#FFFFFF] border-[#0B0B0D] border-l-[3px] border-l-[#5A29E4] dark:bg-[#232429] dark:text-[#E2E8F0] dark:border-[#E2E8F0] dark:border-l-[3px] dark:border-l-[#5A29E4]"
+                        : "bg-[#FFFFFF] dark:bg-[#16181D] border-[#64748B] text-[#0B0B0D] dark:text-[#E2E8F0] hover:bg-[#D8DEE9] dark:hover:bg-[#232429]"
+                    }`}
+                  >
+                    <CreditCard className="w-4 h-4 shrink-0" aria-hidden="true" />
+                    <span>Pago en Línea / Wompi</span>
+                  </button>
+                </div>
+              </div>
+            </>
+          )}
+        </div>
+
+        {/* Footer */}
+        <div className="shrink-0 p-4 border-t border-[#64748B] bg-[#E8ECF4] dark:bg-[#121317] space-y-3">
+          {submitError && (
+            <div className="flex items-start gap-2 rounded-none bg-[#FFFFFF] dark:bg-[#16181D] border border-[#64748B] border-l-[3px] border-l-[#D91E36] dark:border-l-[3px] dark:border-l-[#D91E36] px-3 py-2 text-xs text-[#0B0B0D] dark:text-[#E2E8F0]">
+              <AlertCircle className="w-4 h-4 text-[#D91E36] shrink-0 mt-0.5" aria-hidden="true" />
+              <span>{submitError}</span>
+            </div>
+          )}
+          <div className="flex gap-3">
+            <Button
+              variant="outline"
+              onClick={onClose}
+              className="flex-1"
+              disabled={isSubmitting}
+            >
+              Cerrar
+            </Button>
+
+            {mode === "inspection" ? (
+              <Button
+                onClick={handleConfirmInspection}
+                disabled={isSubmitting}
+                className="flex-1"
+              >
+                {isSubmitting ? (
+                  <>
+                    <Loader2 className="w-4 h-4 motion-safe:animate-spin" aria-hidden="true" />
+                    <span>Confirmando...</span>
+                  </>
+                ) : (
+                  <>
+                    <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
+                    <span>Confirmar Estado</span>
+                  </>
+                )}
+              </Button>
+            ) : (
+              <Button
+                onClick={handleConfirmCompletion}
+                disabled={isSubmitting}
+                className="flex-1"
+              >
+                {isSubmitting ? (
+                  <>
+                    <Loader2 className="w-4 h-4 motion-safe:animate-spin" aria-hidden="true" />
+                    <span>Enviando...</span>
+                  </>
+                ) : (
+                  <>
+                    <Check className="w-4 h-4" aria-hidden="true" />
+                    <span>Confirmar Conformidad</span>
+                  </>
+                )}
+              </Button>
+            )}
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
+  )
 }

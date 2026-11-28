@@ -160,11 +160,48 @@ async def check_dispatch_waves():
         logger.error(f"Error in check_dispatch_waves: {e}")
 
 
+async def flush_gps_live_cache():
+    """Vuelca en lote cada 5 segundos las posiciones GPS en RAM hacia PostgreSQL."""
+    try:
+        from app.services.gps_live_cache import gps_live_cache
+        if not gps_live_cache.dirty_unique_ids:
+            return
+        with SessionLocal() as session:
+            gps_live_cache.flush_dirty_to_db(session)
+    except Exception as e:
+        logger.error(f"Error in flush_gps_live_cache: {e}")
+
+
+async def check_gps_subscriptions_and_sim_risks():
+    """Verifica vencimientos, días de gracia (5d), suspensiones y riesgo de cancelación SIM (45d)."""
+    try:
+        from app.services.gps_subscription_service import gps_subscription_service
+        with SessionLocal() as session:
+            await gps_subscription_service.process_expirations_and_reminders(session)
+    except Exception as e:
+        logger.error(f"Error in check_gps_subscriptions_and_sim_risks: {e}")
+
+
+async def expire_overdue_services_task():
+    """Caduca automáticamente servicios abiertos cuya fecha/hora programada o límite de creación expiró."""
+    try:
+        from app.services.service_expiration_service import service_expiration_service
+        with SessionLocal() as session:
+            expired_count = await service_expiration_service.expire_overdue_services(session)
+            if expired_count:
+                logger.info(f"Expired {expired_count} overdue service(s).")
+    except Exception as e:
+        logger.exception(f"Error in expire_overdue_services_task: {e}")
+
+
 def start_scheduler():
     """Inicia el scheduler y registra las tareas."""
+    scheduler.add_job(flush_gps_live_cache, "interval", seconds=5, id="gps_cache_flush", replace_existing=True)
+    scheduler.add_job(check_gps_subscriptions_and_sim_risks, "interval", hours=1, id="gps_subscriptions_check", replace_existing=True)
     scheduler.add_job(check_dispatch_waves, "interval", seconds=20, id="dispatch_waves", replace_existing=True)
     scheduler.add_job(check_zombie_services, "interval", minutes=30, id="zombie_check", replace_existing=True)
     scheduler.add_job(check_pending_services, "interval", minutes=15, id="pending_check", replace_existing=True)
+    scheduler.add_job(expire_overdue_services_task, "interval", minutes=5, id="service_expiration_check", replace_existing=True)
     scheduler.add_job(clear_expired_suspensions, "interval", hours=1, id="suspension_cleanup", replace_existing=True)
     scheduler.start()
     logger.info("APScheduler started with jobs: %s", scheduler.get_jobs())

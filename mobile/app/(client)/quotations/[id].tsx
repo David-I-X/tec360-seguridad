@@ -1,142 +1,301 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
-  View, Text, StyleSheet, ScrollView, TouchableOpacity,
-  ActivityIndicator, Alert,
+  ActivityIndicator,
+  Alert,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
 } from 'react-native';
-import { useRouter, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { LinearGradient } from 'expo-linear-gradient';
-import { fetchWithAuth, getServiceById } from '@/lib/api';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import TechLevel, { getRankBorderColor } from '@/components/tech-level';
+import {
+  COLORS,
+  DOCK_CLEARANCE,
+  MONO_FONT,
+  NEU,
+  RADIUS,
+  TABULAR_NUMS,
+} from '@/constants/theme';
+import { fetchWithAuth, getServiceById } from '@/lib/api';
+import { useAppTheme } from '@/lib/theme-context';
+
+interface QuotationTechnician {
+  full_name?: string;
+  rank?: string;
+  rank_points?: number;
+  average_rating?: number;
+  total_services?: number;
+}
+
+interface QuotationItem {
+  id: string;
+  amount?: number;
+  price?: number;
+  message?: string;
+  estimated_time?: string;
+  technician_name?: string;
+  technician_rank?: string;
+  technician_rank_points?: number;
+  technician_rating?: number;
+  technician_total_services?: number;
+  technician?: QuotationTechnician | null;
+}
+
+interface QuotationServiceSummary {
+  id?: string;
+  title?: string;
+}
 
 export default function QuotationsScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const [quotations, setQuotations] = useState<any[]>([]);
-  const [service, setService] = useState<any>(null);
+  const { palette, polarity, isDark } = useAppTheme();
+
+  const [quotations, setQuotations] = useState<QuotationItem[]>([]);
+  const [service, setService] = useState<QuotationServiceSummary | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [accepting, setAccepting] = useState<string | null>(null);
 
+  const accentBorder = isDark ? '#E2E8F0' : '#0B0B0D';
+  const accentFg = isDark ? palette.text : palette.primary;
+  const raisedCardStyle = polarity === 'light' ? NEU.raisedLight : NEU.raised;
+
   const load = useCallback(async () => {
+    if (!id) {
+      setIsLoading(false);
+      return;
+    }
     try {
       const [serviceData, quoteRes] = await Promise.all([
-        getServiceById(id!),
+        getServiceById<{ service?: QuotationServiceSummary } & QuotationServiceSummary>(id),
         fetchWithAuth(`/quotations/service/${id}`),
       ]);
       setService(serviceData.service || serviceData);
-      const quoteData = await quoteRes.json();
-      setQuotations(quoteData.quotations || quoteData || []);
-    } catch (e) { console.error(e); }
-    finally { setIsLoading(false); }
+      if (quoteRes.ok) {
+        const quoteData = await quoteRes.json();
+        const list = quoteData?.quotations || quoteData || [];
+        setQuotations(Array.isArray(list) ? (list as QuotationItem[]) : []);
+      }
+    } catch (e: unknown) {
+      console.error('[Quotations] Error loading:', e);
+    } finally {
+      setIsLoading(false);
+    }
   }, [id]);
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    load();
+  }, [load]);
 
-  const handleAccept = async (quotationId: string) => {
-    Alert.alert('Aceptar cotización', '¿Deseas aceptar esta cotización? El técnico será asignado a tu servicio.', [
-      { text: 'Cancelar', style: 'cancel' },
-      {
-        text: 'Aceptar', style: 'default', onPress: async () => {
-          setAccepting(quotationId);
-          try {
-            await fetchWithAuth(`/quotations/${quotationId}/approve`, { method: 'PATCH' });
-            Alert.alert('¡Cotización aceptada!', 'Tu técnico ha sido notificado.', [
-              { text: 'OK', onPress: () => router.replace(`/(client)/service/${id}` as any) },
-            ]);
-          } catch (err: any) {
-            Alert.alert('Error', err.message);
-          } finally {
-            setAccepting(null);
-          }
+  const handleAccept = (quotationId: string) => {
+    Alert.alert(
+      'Aceptar cotización',
+      '¿Deseas aceptar esta cotización? El técnico será asignado a tu servicio.',
+      [
+        { text: 'Cancelar', style: 'cancel' },
+        {
+          text: 'Aceptar',
+          style: 'default',
+          onPress: async () => {
+            setAccepting(quotationId);
+            try {
+              const res = await fetchWithAuth(`/quotations/${quotationId}/approve`, {
+                method: 'PATCH',
+              });
+              if (!res.ok) {
+                const errData = await res.json().catch(() => null);
+                throw new Error(errData?.detail || 'No se pudo aceptar la cotización');
+              }
+              Alert.alert('Cotización aceptada', 'Tu técnico ha sido notificado.', [
+                {
+                  text: 'OK',
+                  onPress: () => router.replace(`/(client)/service/${id ?? ''}` as Href),
+                },
+              ]);
+            } catch (err: unknown) {
+              const msg = err instanceof Error ? err.message : 'No se pudo aceptar la cotización';
+              Alert.alert('Error', msg);
+            } finally {
+              setAccepting(null);
+            }
+          },
         },
-      },
-    ]);
+      ]
+    );
   };
 
   if (isLoading) {
-    return <View style={styles.centered}><ActivityIndicator size="large" color="#8b5cf6" /></View>;
+    return (
+      <View style={[styles.centered, { backgroundColor: palette.bg }]}>
+        <ActivityIndicator size="large" color={accentFg} />
+      </View>
+    );
   }
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={{ paddingBottom: 100 }}>
+    <ScrollView
+      style={[styles.container, { backgroundColor: palette.bg }]}
+      contentContainerStyle={{
+        paddingTop: Math.max(insets.top, 16) + 8,
+        paddingBottom: DOCK_CLEARANCE,
+      }}
+    >
       {/* Header */}
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()}>
-          <Ionicons name="arrow-back" size={24} color="#f0f0f5" />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>Cotizaciones</Text>
-        <View style={{ width: 24 }} />
+        <Pressable
+          onPress={() => router.back()}
+          accessibilityRole="button"
+          accessibilityLabel="Volver atrás"
+          style={({ pressed }) => [
+            styles.backBtn,
+            {
+              backgroundColor: palette.surface,
+              borderColor: palette.border,
+              opacity: pressed ? 0.85 : 1,
+            },
+          ]}
+        >
+          <Ionicons name="arrow-back" size={20} color={palette.text} />
+        </Pressable>
+        <Text style={[styles.headerTitle, { color: palette.text }]}>Cotizaciones</Text>
+        <View style={styles.headerSpacer} />
       </View>
 
       {/* Service Info */}
       <View style={styles.serviceInfo}>
-        <Text style={styles.serviceTitle}>{service?.title}</Text>
-        <Text style={styles.serviceSubtitle}>{quotations.length} cotizaciones recibidas</Text>
+        <Text style={[styles.serviceTitle, { color: palette.text }]}>
+          {service?.title || 'Solicitud de Servicio'}
+        </Text>
+        <Text style={[styles.serviceSubtitle, TABULAR_NUMS, { color: palette.textSecondary }]}>
+          {quotations.length} cotizaciones recibidas
+        </Text>
       </View>
 
-      {/* Quotation cards */}
+      {/* Quotation Cards */}
       {quotations.length === 0 ? (
         <View style={styles.emptyContainer}>
-          <Text style={styles.emptyEmoji}>📭</Text>
-          <Text style={styles.emptyTitle}>Sin cotizaciones aún</Text>
-          <Text style={styles.emptySubtitle}>Los técnicos están revisando tu solicitud</Text>
+          <View
+            style={[
+              styles.emptyIconTile,
+              { backgroundColor: palette.bgFlat, borderColor: palette.border },
+            ]}
+          >
+            <Ionicons name="mail-open-outline" size={30} color={palette.textSecondary} />
+          </View>
+          <Text style={[styles.emptyTitle, { color: palette.text }]}>Sin cotizaciones aún</Text>
+          <Text style={[styles.emptySubtitle, { color: palette.textSecondary }]}>
+            Los técnicos están revisando tu solicitud.
+          </Text>
         </View>
       ) : (
-        quotations.map((q: any) => {
-          const rankColor = getRankBorderColor(q.technician_rank || q.technician?.rank);
+        quotations.map((q) => {
+          const rankColor = getRankBorderColor(q.technician_rank || q.technician?.rank, polarity);
+          const techName = q.technician_name || q.technician?.full_name || 'Técnico';
+          const priceValue = Number(q.amount ?? q.price ?? 0);
+          const isBusy = accepting === q.id;
+          const isAnyAccepting = Boolean(accepting);
+
           return (
-            <View key={q.id} style={styles.quoteCard}>
+            <View
+              key={q.id}
+              style={[
+                styles.quoteCard,
+                raisedCardStyle,
+                {
+                  backgroundColor: palette.surface,
+                  borderColor: palette.border,
+                  borderLeftColor: COLORS.primary,
+                },
+              ]}
+            >
               <View style={styles.quoteHeader}>
                 <View style={styles.techRow}>
-                  {/* Avatar with rank-colored border */}
                   <View style={[styles.techAvatarWrap, { borderColor: rankColor }]}>
-                    <LinearGradient colors={['#8b5cf6', '#a855f7']} style={styles.techAvatar}>
-                      <Text style={styles.techInitial}>{(q.technician_name || q.technician?.full_name || 'T')[0]}</Text>
-                    </LinearGradient>
+                    <View
+                      style={[
+                        styles.techAvatar,
+                        { backgroundColor: COLORS.primary, borderColor: accentBorder },
+                      ]}
+                    >
+                      <Text style={[styles.techInitial, { color: COLORS.onPrimary }]}>
+                        {techName.charAt(0).toUpperCase()}
+                      </Text>
+                    </View>
                   </View>
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.techName}>{q.technician_name || q.technician?.full_name || 'Técnico'}</Text>
-                    {/* TechLevel component */}
+                  <View style={styles.flexOne}>
+                    <Text style={[styles.techName, { color: palette.text }]} numberOfLines={1}>
+                      {techName}
+                    </Text>
                     <TechLevel
                       rank={q.technician_rank || q.technician?.rank || 'bronze'}
                       points={q.technician_rank_points || q.technician?.rank_points || 0}
                       rating={q.technician_rating || q.technician?.average_rating || 0}
-                      totalServices={q.technician_total_services || q.technician?.total_services || 0}
+                      totalServices={
+                        q.technician_total_services || q.technician?.total_services || 0
+                      }
                       size="sm"
-                      showPoints={true}
+                      showPoints
                     />
                   </View>
                 </View>
-                <View>
-                  <Text style={styles.priceLabel}>Precio</Text>
-                  <Text style={styles.price}>${(q.amount || q.price)?.toLocaleString('es-CO')}</Text>
+
+                <View style={styles.priceBox}>
+                  <Text style={[styles.priceLabel, { color: palette.textSecondary }]}>PRECIO</Text>
+                  <Text style={[styles.price, TABULAR_NUMS, { color: palette.text }]}>
+                    ${priceValue.toLocaleString('es-CO')}
+                  </Text>
                 </View>
               </View>
 
-              {q.message && <Text style={styles.quoteMessage}>"{q.message}"</Text>}
+              {q.message ? (
+                <Text style={[styles.quoteMessage, { color: palette.textSecondary }]}>
+                  {`"${q.message}"`}
+                </Text>
+              ) : null}
 
-              <View style={styles.quoteMetaRow}>
-                <View style={styles.quoteMeta}>
-                  <Ionicons name="time" size={14} color="#555872" />
-                  <Text style={styles.quoteMetaText}>{q.estimated_time || 'Sin estimar'}</Text>
-                </View>
-              </View>
-
-              <TouchableOpacity
-                style={[styles.acceptButton, accepting === q.id && { opacity: 0.6 }]}
-                onPress={() => handleAccept(q.id)}
-                disabled={!!accepting}
-                activeOpacity={0.8}
+              <View
+                style={[
+                  styles.quoteMetaRow,
+                  { backgroundColor: palette.bgFlat, borderColor: palette.border },
+                ]}
               >
-                <LinearGradient colors={['#22c55e', '#16a34a']} style={styles.acceptGradient}>
-                  {accepting === q.id ? <ActivityIndicator color="#fff" /> : (
-                    <>
-                      <Ionicons name="checkmark-circle" size={18} color="#fff" />
-                      <Text style={styles.acceptText}>Aceptar Cotización</Text>
-                    </>
-                  )}
-                </LinearGradient>
-              </TouchableOpacity>
+                <Ionicons name="time-outline" size={14} color={accentFg} />
+                <Text style={[styles.quoteMetaText, TABULAR_NUMS, { color: palette.text }]}>
+                  Tiempo estimado: {q.estimated_time || 'Sin estimar'}
+                </Text>
+              </View>
+
+              <Pressable
+                style={({ pressed }) => [
+                  styles.acceptButton,
+                  {
+                    backgroundColor: COLORS.primary,
+                    borderColor: accentBorder,
+                    opacity: isAnyAccepting ? 0.6 : pressed ? 0.88 : 1,
+                  },
+                ]}
+                onPress={() => handleAccept(q.id)}
+                disabled={isAnyAccepting}
+                accessibilityRole="button"
+                accessibilityLabel={`Aceptar cotización de ${techName} por $${priceValue.toLocaleString('es-CO')}`}
+                accessibilityState={{ disabled: isAnyAccepting, busy: isBusy }}
+              >
+                {isBusy ? (
+                  <ActivityIndicator color={COLORS.onPrimary} />
+                ) : (
+                  <>
+                    <Ionicons name="checkmark-circle" size={18} color={COLORS.onPrimary} />
+                    <Text style={[styles.acceptText, { color: COLORS.onPrimary }]}>
+                      Aceptar Cotización
+                    </Text>
+                  </>
+                )}
+              </Pressable>
             </View>
           );
         })
@@ -146,31 +305,110 @@ export default function QuotationsScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#050810' },
-  centered: { flex: 1, backgroundColor: '#050810', justifyContent: 'center', alignItems: 'center' },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingTop: 60, paddingBottom: 16 },
-  headerTitle: { color: '#f0f0f5', fontSize: 18, fontWeight: '700' },
-  serviceInfo: { paddingHorizontal: 20, marginBottom: 20 },
-  serviceTitle: { color: '#f0f0f5', fontSize: 22, fontWeight: '800' },
-  serviceSubtitle: { color: '#555872', fontSize: 14, marginTop: 4 },
-  emptyContainer: { alignItems: 'center', paddingTop: 60 },
-  emptyEmoji: { fontSize: 48, marginBottom: 12 },
-  emptyTitle: { color: '#f0f0f5', fontSize: 18, fontWeight: '700' },
-  emptySubtitle: { color: '#555872', fontSize: 14, marginTop: 4 },
-  quoteCard: { marginHorizontal: 20, backgroundColor: 'rgba(10,14,28,0.8)', borderRadius: 20, padding: 20, marginBottom: 14, borderWidth: 1, borderColor: 'rgba(80,60,160,0.2)' },
-  quoteHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 14 },
-  techRow: { flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 },
-  techAvatarWrap: { width: 48, height: 48, borderRadius: 24, borderWidth: 2.5, padding: 2, justifyContent: 'center', alignItems: 'center' },
-  techAvatar: { width: 40, height: 40, borderRadius: 20, justifyContent: 'center', alignItems: 'center' },
-  techInitial: { color: '#fff', fontSize: 16, fontWeight: '800' },
-  techName: { color: '#f0f0f5', fontSize: 15, fontWeight: '700', marginBottom: 4 },
-  priceLabel: { color: '#555872', fontSize: 11, textAlign: 'right' },
-  price: { color: '#22c55e', fontSize: 20, fontWeight: '800' },
-  quoteMessage: { color: '#8b8fa3', fontSize: 14, fontStyle: 'italic', marginBottom: 12, lineHeight: 20 },
-  quoteMetaRow: { flexDirection: 'row', gap: 16, marginBottom: 14 },
-  quoteMeta: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  quoteMetaText: { color: '#555872', fontSize: 13 },
-  acceptButton: { borderRadius: 14, overflow: 'hidden' },
-  acceptGradient: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 14, borderRadius: 14 },
-  acceptText: { color: '#fff', fontSize: 15, fontWeight: '700' },
+  flexOne: { flex: 1 },
+  container: { flex: 1 },
+  centered: { flex: 1, justifyContent: 'center', alignItems: 'center' },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 20,
+    paddingBottom: 18,
+  },
+  backBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: RADIUS.control,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  headerTitle: { fontSize: 18, fontWeight: '800' },
+  headerSpacer: { width: 44 },
+  serviceInfo: { paddingHorizontal: 20, marginBottom: 18 },
+  serviceTitle: { fontSize: 21, fontWeight: '800' },
+  serviceSubtitle: { fontSize: 13, fontFamily: MONO_FONT, marginTop: 4 },
+  emptyContainer: { alignItems: 'center', paddingTop: 56, paddingHorizontal: 24 },
+  emptyIconTile: {
+    width: 64,
+    height: 64,
+    borderRadius: RADIUS.control,
+    borderWidth: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 14,
+  },
+  emptyTitle: { fontSize: 18, fontWeight: '700' },
+  emptySubtitle: { fontSize: 13, marginTop: 4, textAlign: 'center' },
+  quoteCard: {
+    marginHorizontal: 20,
+    borderRadius: RADIUS.md,
+    padding: 16,
+    marginBottom: 14,
+    borderWidth: 1,
+    borderLeftWidth: 3,
+  },
+  quoteHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    gap: 10,
+    marginBottom: 12,
+  },
+  techRow: { flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 },
+  techAvatarWrap: {
+    width: 48,
+    height: 48,
+    borderRadius: RADIUS.control,
+    borderWidth: 2,
+    padding: 2,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  techAvatar: {
+    width: 40,
+    height: 40,
+    borderRadius: RADIUS.sharp,
+    borderWidth: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  techInitial: { fontSize: 16, fontWeight: '800' },
+  techName: { fontSize: 15, fontWeight: '700', marginBottom: 4 },
+  priceBox: { alignItems: 'flex-end' },
+  priceLabel: {
+    fontSize: 9,
+    fontWeight: '800',
+    fontFamily: MONO_FONT,
+    letterSpacing: 0.6,
+  },
+  price: { fontSize: 18, fontWeight: '800', fontFamily: MONO_FONT, marginTop: 2 },
+  quoteMessage: {
+    fontSize: 13,
+    fontStyle: 'italic',
+    marginBottom: 12,
+    lineHeight: 19,
+  },
+  quoteMetaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    borderWidth: 1,
+    borderRadius: RADIUS.sharp,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    marginBottom: 14,
+  },
+  quoteMetaText: { fontSize: 12, fontFamily: MONO_FONT, fontWeight: '600' },
+  acceptButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    minHeight: 48,
+    borderRadius: RADIUS.control,
+    borderWidth: 1,
+    paddingHorizontal: 16,
+  },
+  acceptText: { fontSize: 14, fontWeight: '700' },
 });

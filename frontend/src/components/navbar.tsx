@@ -1,7 +1,7 @@
 "use client"
 
-import { useState, useEffect } from "react"
-import { Button } from "@/components/ui/button"
+import { useState, useEffect, useRef } from "react"
+import { Button, buttonVariants, StatusLed } from "@/components/ui/button"
 import {
   Moon,
   Sun,
@@ -18,10 +18,10 @@ import {
   Download,
   Wallet,
   GraduationCap,
-  ArrowUpRight,
   Building2,
   Users,
   Zap,
+  MapPin,
 } from "lucide-react"
 import { useTheme } from "next-themes"
 import Link from "next/link"
@@ -29,7 +29,7 @@ import { useAuth } from "@/lib/auth-context"
 import { maskPhoneNumber } from "@/lib/validations"
 import { NotificationBell } from "@/components/notifications/notification-bell"
 import { usePathname } from "next/navigation"
-import { AnimatePresence, motion } from "framer-motion"
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -39,28 +39,70 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { cn, getAvatarUrl } from "@/lib/utils"
-import { Tec360Logo } from "@/components/brand/tec360-logo"
+import { OrvaLogo } from "@/components/brand/tec360-logo"
 
 const landingSections = [
-  { href: "#anatomia", label: "Anatomía 360°" },
-  { href: "#servicios", label: "Servicios" },
-  { href: "#ecosistema", label: "Ecosistema" },
-  { href: "#respaldo", label: "Respaldo" },
-  { href: "#contacto", label: "Central 24/7" },
+  { href: "#servicios", label: "SERVICIOS" },
+  { href: "#telemetria", label: "ORVA LIVE" },
+  { href: "#b2b-flotas", label: "ORVA FLOTAS" },
 ]
 
 export function Navbar() {
-  const { theme, setTheme } = useTheme()
+  const { resolvedTheme, setTheme } = useTheme()
   const { user, isAuthenticated, logout } = useAuth()
   const [isScrolled, setIsScrolled] = useState(false)
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false)
   const [activeQueryTab, setActiveQueryTab] = useState<string | null>(null)
   const pathname = usePathname()
+  const shouldReduceMotion = useReducedMotion()
   const isLanding = pathname === "/"
-  const userOrg = (user as any)?.organization
+  const mobileMenuButtonRef = useRef<HTMLButtonElement>(null)
+  const mobileDrawerRef = useRef<HTMLDivElement>(null)
+  const userOrg = (user as { organization?: { name?: string; org_role?: string } } | null)?.organization
 
   useEffect(() => {
-    const handleScroll = () => setIsScrolled(window.scrollY > 20)
+    if (!isMobileMenuOpen) return
+    const drawerEl = mobileDrawerRef.current
+    const raf = requestAnimationFrame(() => {
+      drawerEl?.focus()
+    })
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setIsMobileMenuOpen(false)
+        mobileMenuButtonRef.current?.focus()
+        return
+      }
+      if (event.key === "Tab" && drawerEl) {
+        const focusable = drawerEl.querySelectorAll<HTMLElement>(
+          'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        )
+        if (focusable.length === 0) {
+          event.preventDefault()
+          drawerEl.focus()
+          return
+        }
+        const first = focusable[0]
+        const last = focusable[focusable.length - 1]
+        if (event.shiftKey) {
+          if (document.activeElement === first || document.activeElement === drawerEl) {
+            event.preventDefault()
+            last.focus()
+          }
+        } else if (document.activeElement === last) {
+          event.preventDefault()
+          first.focus()
+        }
+      }
+    }
+    document.addEventListener("keydown", handleKeyDown)
+    return () => {
+      cancelAnimationFrame(raf)
+      document.removeEventListener("keydown", handleKeyDown)
+    }
+  }, [isMobileMenuOpen])
+
+  useEffect(() => {
+    const handleScroll = () => setIsScrolled(window.scrollY > 12)
     window.addEventListener("scroll", handleScroll, { passive: true })
     return () => window.removeEventListener("scroll", handleScroll)
   }, [])
@@ -77,14 +119,15 @@ export function Navbar() {
     if (!isAuthenticated || !user) {
       return [
         { href: "/", label: "Inicio", icon: Home },
-        { href: "/descargar-app", label: "Descargar App", icon: Download },
+        { href: "/gps", label: "Consola GPS", icon: MapPin },
+        { href: "/descargar-app", label: "App Móvil", icon: Download },
       ]
     }
 
     if (user.role === "admin") {
       return [
-        { href: "/admin", label: "Dashboard Admin.", icon: Shield },
-        { href: "/descargar-app", label: "Descargar App", icon: Download },
+        { href: "/admin", label: "Dashboard Admin", icon: Shield },
+        { href: "/descargar-app", label: "App Móvil", icon: Download },
         { href: "/configuracion", label: "Configuración", icon: Settings },
       ]
     }
@@ -92,36 +135,44 @@ export function Navbar() {
     if (user.role === "company_admin") {
       return [
         { href: "/taller/dashboard", label: "Panel Taller", icon: Building2 },
-        { href: "/taller/dashboard?tab=team", label: "Subcuentas y Cupos", icon: Users },
+        { href: "/gps", label: "GPS Traccar", icon: MapPin },
         { href: "/taller/dashboard?tab=dispatch", label: "Despacho", icon: Zap },
-        { href: "/taller/dashboard?tab=wallet", label: "Billetera Taller", icon: Wallet },
-        { href: "/escuela", label: "Escuela Tec", icon: GraduationCap },
+        { href: "/taller/dashboard?tab=wallet", label: "Billetera", icon: Wallet },
         { href: "/configuracion", label: "Configuración", icon: Settings },
       ]
     }
 
     if (user.role === "technician" || user.role === "reaction_team") {
-      const links = [
-        { href: "/tecnicos/dashboard", label: "Dashboard", icon: Wrench },
-        { href: "/tecnicos/mis-cotizaciones", label: "Cotizaciones", icon: FileText },
-        {
-          href: "/tecnicos/billetera",
-          label: userOrg ? "Billetera (Cupo)" : "Billetera",
-          icon: Wallet,
-        },
-        { href: "/escuela", label: "Escuela Tec", icon: GraduationCap },
-      ]
-      if (userOrg?.org_role === "manager") {
-        links.unshift({ href: "/taller/dashboard", label: "Mi Taller", icon: Building2 })
-      }
-      links.push({ href: "/configuracion", label: "Configuración", icon: Settings })
+      const links =
+        userOrg?.org_role === "manager"
+          ? [
+              { href: "/taller/dashboard", label: "Mi Taller", icon: Building2 },
+              { href: "/tecnicos/dashboard", label: "Trabajos", icon: Wrench },
+              { href: "/gps", label: "GPS Traccar", icon: MapPin },
+              { href: "/tecnicos/mis-cotizaciones", label: "Cotizaciones", icon: FileText },
+              { href: "/tecnicos/billetera", label: "Billetera", icon: Wallet },
+              { href: "/configuracion", label: "Configuración", icon: Settings },
+            ]
+          : [
+              { href: "/tecnicos/dashboard", label: "Dashboard", icon: Wrench },
+              { href: "/gps", label: "GPS Traccar", icon: MapPin },
+              { href: "/tecnicos/mis-cotizaciones", label: "Cotizaciones", icon: FileText },
+              {
+                href: "/tecnicos/billetera",
+                label: userOrg ? "Billetera (Cupo)" : "Billetera",
+                icon: Wallet,
+              },
+              { href: "/escuela", label: "Academia", icon: GraduationCap },
+              { href: "/configuracion", label: "Configuración", icon: Settings },
+            ]
       return links
     }
 
     return [
       { href: "/servicios", label: "Mis Servicios", icon: ClipboardList },
-      { href: "/servicios/nuevo", label: "Nuevo Servicio", icon: Shield },
-      { href: "/descargar-app", label: "Descargar App", icon: Download },
+      { href: "/servicios/nuevo", label: "Solicitar Servicio", icon: Shield },
+      { href: "/gps", label: "GPS Traccar", icon: MapPin },
+      { href: "/descargar-app", label: "App Móvil", icon: Download },
       { href: "/configuracion", label: "Configuración", icon: Settings },
     ]
   }
@@ -131,9 +182,7 @@ export function Navbar() {
   const isLinkActive = (href: string) => {
     const [basePath, qs] = href.split("?")
     if (pathname !== basePath) return false
-    if (!qs) {
-      return !activeQueryTab
-    }
+    if (!qs) return !activeQueryTab
     const targetTab = new URLSearchParams(qs).get("tab")
     return activeQueryTab === targetTab
   }
@@ -149,72 +198,81 @@ export function Navbar() {
   const getRoleBadge = () => {
     if (!user?.role) return null
     const roleMap: Record<string, { label: string; color: string }> = {
-      client: { label: "Cliente", color: "bg-blue-500" },
+      client: { label: "Cliente", color: "bg-[#5A29E4] text-white border-[1.5px] border-[#0B0B0D] dark:border-[#E2E8F0]" },
       technician: {
-        label: userOrg ? "Técnico de Taller" : "Técnico Certificado",
-        color: "bg-emerald-500",
+        label: userOrg ? "Técnico Taller" : "Técnico Certificado",
+        color: "bg-[#E9A100] text-[#0B0B0D] border-[1.5px] border-[#0B0B0D]",
       },
-      company_admin: { label: "Taller / Empresa", color: "bg-cyan-600" },
-      admin: { label: "Admin", color: "bg-purple-500" },
+      company_admin: { label: "Empresa / Flota", color: "bg-[#232429] text-[#E2E8F0] border border-[#64748B]" },
+      admin: { label: "Admin", color: "bg-[#D91E36] text-white border-[1.5px] border-[#0B0B0D]" },
     }
     const role = roleMap[user.role]
     if (!role) return null
     return (
-      <span className={`text-[10px] font-bold text-white px-2 py-0.5 rounded-full ${role.color}`}>
+      <span className={cn("text-[10px] font-mono font-bold uppercase px-2 py-0.5", role.color)}>
         {role.label}
       </span>
     )
+  }
+
+  if (pathname?.startsWith("/admin")) {
+    return null
   }
 
   return (
     <>
       <nav
         className={cn(
-          "left-0 right-0 z-50 transition-all duration-300",
+          "left-0 right-0 z-50 transition-colors motion-reduce:transition-none duration-200",
           isLanding
             ? cn(
-                "fixed top-0",
+                "dark fixed top-0 border-b text-[#E2E8F0]",
                 isScrolled
-                  ? "border-b border-violet-500/20 bg-[#050810]/85 backdrop-blur-xl"
-                  : "border-b border-white/[0.06] bg-[#050810]/55 backdrop-blur-md"
+                  ? "bg-[#0B0B0D] border-[#64748B]"
+                  : "bg-[#0B0B0D] border-[#232429]"
               )
-            : cn(
-                "sticky top-0",
-                isScrolled
-                  ? "border-b border-border bg-background/90 backdrop-blur-xl shadow-sm"
-                  : "border-b border-transparent bg-background/50 backdrop-blur-md"
-              )
+            : "sticky top-0 border-b bg-background border-[#64748B]"
         )}
       >
-        <div className="max-w-7xl mx-auto flex h-16 items-center justify-between px-4 md:px-8">
-          {/* Official Squircle Logo + Horizontal Brand Lockup */}
-          <Link href="/" className="flex items-center group py-1 shrink-0" aria-label="Tec360 Seguridad — Inicio">
-            <Tec360Logo size="sm" adaptive={!isLanding} />
+        <div className="max-w-7xl mx-auto flex h-14 lg:h-16 items-center justify-between px-4 md:px-8 gap-4">
+          {/* Official Brand Lockup v4.5 */}
+          <Link
+            href="/"
+            className="flex items-center py-1 shrink-0"
+            aria-label="ORVA — Inicio"
+          >
+            <OrvaLogo size="sm" tone={isLanding ? "platinum" : "adaptive"} />
           </Link>
 
           {/* Desktop Navigation */}
-          <div className="hidden lg:flex items-center gap-2">
+          <div className="hidden xl:flex min-w-0 items-center gap-6">
             {isLanding && !isAuthenticated ? (
               <div className="flex items-center gap-6">
                 {landingSections.map((section) => (
                   <a
                     key={section.href}
                     href={section.href}
-                    className="t360-hairline-link text-sm font-medium text-[#B4B0C8] hover:text-[#F8FAFC] transition-colors py-1"
+                    className="t360-hairline-link font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-[#CBD5E1] hover:text-white transition-colors motion-reduce:transition-none py-1 whitespace-nowrap"
                   >
                     <span>{section.label}</span>
                   </a>
                 ))}
                 <Link
-                  href="/descargar-app"
-                  className="t360-hairline-link text-sm font-medium text-[#00F0FF] hover:text-[#F8FAFC] transition-colors py-1"
+                  href="/gps"
+                  className="t360-hairline-link font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-[#E2E8F0] hover:text-white transition-colors motion-reduce:transition-none py-1 whitespace-nowrap"
                 >
-                  <span>App Móvil</span>
-                  <ArrowUpRight className="h-3.5 w-3.5" />
+                  <span>CONSOLA GPS →</span>
                 </Link>
               </div>
             ) : (
-              <div className="flex items-center gap-1.5 rounded-full bg-[#050810]/70 border border-slate-800/80 px-2 py-1">
+              <div
+                className={cn(
+                  "flex max-w-full overflow-x-auto items-center gap-1 border border-[#64748B] px-1.5 py-1 rounded-[6px]",
+                  isLanding
+                    ? "bg-[#121317]"
+                    : "bg-[#C8D0DF] dark:bg-[#121317]"
+                )}
+              >
                 {navLinks.map((link) => {
                   const active = isLinkActive(link.href)
                   return (
@@ -226,15 +284,17 @@ export function Navbar() {
                         setActiveQueryTab(qs ? new URLSearchParams(qs).get("tab") : null)
                       }}
                       className={cn(
-                        "flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-full transition-all",
-                        active
-                          ? "bg-[#131B2E] text-[#00F0FF] border border-[#00F0FF]/40 shadow-[0_0_12px_rgba(0,240,255,0.12)]"
-                          : isLanding
-                            ? "text-[#B4B0C8] hover:text-[#F8FAFC] hover:bg-white/[0.06]"
-                            : "text-muted-foreground hover:text-foreground hover:bg-muted/50"
+                        "flex items-center gap-1.5 px-2.5 py-1.5 font-mono text-[11px] font-semibold uppercase tracking-[0.06em] whitespace-nowrap rounded-[4px] transition-colors motion-reduce:transition-none",
+                        isLanding
+                          ? active
+                            ? "bg-[#2B2E38] text-[#E2E8F0] border border-[#E2E8F0]"
+                            : "text-[#CBD5E1] hover:text-[#E2E8F0] hover:bg-[#232429]"
+                          : active
+                            ? "bg-[#FFFFFF] text-[#0B0B0D] border border-[#64748B] dark:bg-[#2B2E38] dark:text-[#E2E8F0] dark:border-[#E2E8F0]"
+                            : "text-[#334155] hover:text-[#0B0B0D] hover:bg-[#E8ECF4] dark:text-[#CBD5E1] dark:hover:text-[#E2E8F0] dark:hover:bg-[#232429]"
                       )}
                     >
-                      <link.icon className={cn("h-3.5 w-3.5", active && "text-[#00F0FF]")} />
+                      <link.icon className="h-3.5 w-3.5" aria-hidden="true" />
                       {link.label}
                     </Link>
                   )
@@ -244,39 +304,58 @@ export function Navbar() {
           </div>
 
           {/* Actions */}
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2.5 shrink-0">
             {isAuthenticated && user?.role === "company_admin" && (
               <Link
                 href="/taller/dashboard?tab=wallet"
-                className="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#131B2E] border border-[#00F0FF]/35 text-[11px] font-mono font-bold text-[#00F0FF] hover:border-[#00F0FF] transition-colors"
+                className={cn(
+                  "hidden md:inline-flex xl:hidden items-center gap-1.5 px-3 py-1.5 bg-[#16181D] border border-[#64748B] text-[10px] font-mono font-bold uppercase tracking-[0.1em] text-[#E2E8F0] hover:bg-[#232429] transition-colors motion-reduce:transition-none",
+                  isLanding
+                    ? "focus-visible:outline-[#E2E8F0]"
+                    : "focus-visible:outline-[#0B0B0D] dark:focus-visible:outline-[#E2E8F0]"
+                )}
               >
-                <Building2 className="h-3.5 w-3.5" />
-                <span>TALLER • BONO $200.000</span>
+                <Building2 className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>TALLER · BONO $200.000</span>
               </Link>
             )}
 
             {isAuthenticated && user?.role === "technician" && userOrg?.name && (
               <Link
                 href="/tecnicos/billetera"
-                className="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#131B2E] border border-violet-500/35 text-[11px] font-mono font-bold text-[#00F0FF] hover:border-[#00F0FF] transition-colors"
+                className={cn(
+                  "hidden md:inline-flex xl:hidden items-center gap-1.5 px-3 py-1.5 bg-[#16181D] border border-[#64748B] text-[10px] font-mono font-bold uppercase tracking-[0.1em] text-[#E2E8F0] hover:bg-[#232429] transition-colors motion-reduce:transition-none",
+                  isLanding
+                    ? "focus-visible:outline-[#E2E8F0]"
+                    : "focus-visible:outline-[#0B0B0D] dark:focus-visible:outline-[#E2E8F0]"
+                )}
               >
-                <Building2 className="h-3.5 w-3.5 text-violet-400" />
-                <span className="truncate max-w-[160px]">{userOrg.name}</span>
+                <Building2 className="h-3.5 w-3.5" aria-hidden="true" />
+                <span className="truncate max-w-[150px]">{userOrg.name}</span>
               </Link>
             )}
 
-            {isAuthenticated && <NotificationBell />}
+            {isAuthenticated && (
+              <div className={isLanding ? "dark text-[#E2E8F0]" : undefined}>
+                <NotificationBell />
+              </div>
+            )}
 
-            {/* Theme Toggle only on inner routes — Landing is 100% Dark Immersive */}
             {!isLanding && (
               <Button
-                variant="ghost"
+                variant="outline"
                 size="icon"
-                onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
-                className="rounded-full h-9 w-9"
+                onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
+                className="h-9 w-9 border-[#64748B] bg-transparent text-[#0B0B0D] dark:text-[#E2E8F0] hover:bg-[#FFFFFF] hover:text-[#0B0B0D] dark:hover:bg-[#232429] dark:hover:text-[#E2E8F0] focus-visible:outline-[#0B0B0D] dark:focus-visible:outline-[#E2E8F0]"
               >
-                <Sun className="h-4 w-4 rotate-0 scale-100 transition-all dark:-rotate-90 dark:scale-0" />
-                <Moon className="absolute h-4 w-4 rotate-90 scale-0 transition-all dark:rotate-0 dark:scale-100" />
+                <Sun
+                  className="h-4 w-4 rotate-0 scale-100 transition-all motion-reduce:transition-none dark:-rotate-90 dark:scale-0"
+                  aria-hidden="true"
+                />
+                <Moon
+                  className="absolute h-4 w-4 rotate-90 scale-0 transition-all motion-reduce:transition-none dark:rotate-0 dark:scale-100"
+                  aria-hidden="true"
+                />
                 <span className="sr-only">Cambiar tema</span>
               </Button>
             )}
@@ -285,43 +364,50 @@ export function Navbar() {
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <Button
-                    variant="ghost"
+                    variant="outline"
                     className={cn(
-                      "gap-2 pl-2 pr-3 h-9",
-                      isLanding && "text-[#F8FAFC] hover:bg-white/[0.08] hover:text-[#F8FAFC]"
+                      "gap-2 pl-2 pr-3 h-9 border-[#64748B]",
+                      isLanding
+                        ? "bg-[#232429] text-[#E2E8F0] hover:bg-[#2B2E38] focus-visible:outline-[#E2E8F0]"
+                        : "text-[#0B0B0D] dark:text-[#E2E8F0] hover:bg-[#FFFFFF] hover:text-[#0B0B0D] dark:hover:bg-[#232429] dark:hover:text-[#E2E8F0] focus-visible:outline-[#0B0B0D] dark:focus-visible:outline-[#E2E8F0]"
                     )}
                   >
                     {user?.avatar_url ? (
-                      <div className="flex h-7 w-7 items-center justify-center rounded-full overflow-hidden border border-border/50">
+                      <div className="flex h-6 w-6 items-center justify-center overflow-hidden border border-[#64748B]">
                         <img
                           src={getAvatarUrl(user.avatar_url)}
                           alt={user.full_name || "Usuario"}
+                          width={24}
+                          height={24}
                           className="w-full h-full object-cover"
                         />
                       </div>
                     ) : (
-                      <div className="flex h-7 w-7 items-center justify-center rounded-full gradient-brand text-[11px] font-bold text-white">
+                      <div className="flex h-6 w-6 items-center justify-center bg-[#E8ECF4] dark:bg-[#121317] text-[11px] font-mono font-bold text-[#0B0B0D] dark:text-[#E2E8F0] border border-[#0B0B0D] dark:border-[#E2E8F0]">
                         {getUserInitials()}
                       </div>
                     )}
-                    <span className="hidden sm:inline text-sm font-medium">
+                    <span className="hidden sm:inline font-mono text-[11px] font-semibold uppercase tracking-[0.08em]">
                       {user?.full_name?.split(" ")[0] || maskPhoneNumber(user?.phone || "")}
                     </span>
                   </Button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-64">
+                <DropdownMenuContent
+                  align="end"
+                  className={cn("w-64 rounded-none border-[#64748B]", isLanding && "dark")}
+                >
                   <DropdownMenuLabel className="flex items-center justify-between gap-2">
-                    <span>Mi Cuenta</span>
+                    <span className="font-mono text-xs uppercase tracking-wider">Mi Cuenta</span>
                     {getRoleBadge()}
                   </DropdownMenuLabel>
                   <DropdownMenuSeparator />
                   <div className="px-2 py-1.5 text-sm text-muted-foreground">
-                    {user?.full_name && <div className="font-medium text-foreground">{user.full_name}</div>}
-                    {user?.phone && <div className="text-xs">{maskPhoneNumber(user.phone)}</div>}
-                    {user?.email && <div className="text-xs">{user.email}</div>}
+                    {user?.full_name && <div className="font-medium text-foreground truncate">{user.full_name}</div>}
+                    {user?.phone && <div className="font-mono text-xs">{maskPhoneNumber(user.phone)}</div>}
+                    {user?.email && <div className="text-xs truncate">{user.email}</div>}
                     {userOrg?.name && (
-                      <div className="mt-1.5 inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-cyan-500/10 border border-cyan-500/30 text-[11px] font-mono font-semibold text-cyan-400">
-                        <Building2 className="h-3 w-3" />
+                      <div className="mt-1.5 inline-flex items-center gap-1.5 px-2 py-0.5 border border-[#64748B] text-[10px] font-mono font-semibold text-foreground">
+                        <Building2 className="h-3 w-3" aria-hidden="true" />
                         <span className="truncate max-w-[180px]">{userOrg.name}</span>
                       </div>
                     )}
@@ -330,26 +416,26 @@ export function Navbar() {
                   {user?.role === "company_admin" && (
                     <>
                       <DropdownMenuItem asChild>
-                        <Link href="/taller/dashboard" className="cursor-pointer font-semibold text-cyan-400">
-                          <Building2 className="mr-2 h-4 w-4" />
+                        <Link href="/taller/dashboard" className="cursor-pointer font-semibold">
+                          <Building2 className="mr-2 h-4 w-4" aria-hidden="true" />
                           Consola de Taller
                         </Link>
                       </DropdownMenuItem>
                       <DropdownMenuItem asChild>
                         <Link href="/taller/dashboard?tab=team" className="cursor-pointer">
-                          <Users className="mr-2 h-4 w-4" />
+                          <Users className="mr-2 h-4 w-4" aria-hidden="true" />
                           Subcuentas y Cupos
                         </Link>
                       </DropdownMenuItem>
                       <DropdownMenuItem asChild>
                         <Link href="/taller/dashboard?tab=dispatch" className="cursor-pointer">
-                          <Zap className="mr-2 h-4 w-4" />
+                          <Zap className="mr-2 h-4 w-4" aria-hidden="true" />
                           Despacho de Servicios
                         </Link>
                       </DropdownMenuItem>
                       <DropdownMenuItem asChild>
-                        <Link href="/taller/dashboard?tab=wallet" className="cursor-pointer text-emerald-400">
-                          <Wallet className="mr-2 h-4 w-4" />
+                        <Link href="/taller/dashboard?tab=wallet" className="cursor-pointer">
+                          <Wallet className="mr-2 h-4 w-4" aria-hidden="true" />
                           Billetera Única ($200.000)
                         </Link>
                       </DropdownMenuItem>
@@ -359,13 +445,13 @@ export function Navbar() {
                     <>
                       <DropdownMenuItem asChild>
                         <Link href="/servicios" className="cursor-pointer">
-                          <ClipboardList className="mr-2 h-4 w-4" />
+                          <ClipboardList className="mr-2 h-4 w-4" aria-hidden="true" />
                           Mis Servicios
                         </Link>
                       </DropdownMenuItem>
                       <DropdownMenuItem asChild>
                         <Link href="/servicios/nuevo" className="cursor-pointer">
-                          <Shield className="mr-2 h-4 w-4" />
+                          <Shield className="mr-2 h-4 w-4" aria-hidden="true" />
                           Solicitar Servicio
                         </Link>
                       </DropdownMenuItem>
@@ -375,34 +461,34 @@ export function Navbar() {
                     <>
                       {userOrg?.org_role === "manager" && (
                         <DropdownMenuItem asChild>
-                          <Link href="/taller/dashboard" className="cursor-pointer font-semibold text-cyan-400">
-                            <Building2 className="mr-2 h-4 w-4" />
+                          <Link href="/taller/dashboard" className="cursor-pointer font-semibold">
+                            <Building2 className="mr-2 h-4 w-4" aria-hidden="true" />
                             Consola de Mi Taller
                           </Link>
                         </DropdownMenuItem>
                       )}
                       <DropdownMenuItem asChild>
                         <Link href="/tecnicos/dashboard" className="cursor-pointer">
-                          <Wrench className="mr-2 h-4 w-4" />
+                          <Wrench className="mr-2 h-4 w-4" aria-hidden="true" />
                           Dashboard de Trabajos
                         </Link>
                       </DropdownMenuItem>
                       <DropdownMenuItem asChild>
                         <Link href="/tecnicos/mis-cotizaciones" className="cursor-pointer">
-                          <FileText className="mr-2 h-4 w-4" />
+                          <FileText className="mr-2 h-4 w-4" aria-hidden="true" />
                           Mis Cotizaciones
                         </Link>
                       </DropdownMenuItem>
                       <DropdownMenuItem asChild>
                         <Link href="/tecnicos/billetera" className="cursor-pointer">
-                          <Wallet className="mr-2 h-4 w-4" />
-                          {userOrg ? "Billetera (Cupo de Taller)" : "Billetera"}
+                          <Wallet className="mr-2 h-4 w-4" aria-hidden="true" />
+                          {userOrg ? "Billetera (Cupo Taller)" : "Billetera"}
                         </Link>
                       </DropdownMenuItem>
                       <DropdownMenuItem asChild>
                         <Link href="/escuela" className="cursor-pointer">
-                          <GraduationCap className="mr-2 h-4 w-4" />
-                          Escuela Tec360
+                          <GraduationCap className="mr-2 h-4 w-4" aria-hidden="true" />
+                          Academia ORVA Pro
                         </Link>
                       </DropdownMenuItem>
                     </>
@@ -410,67 +496,79 @@ export function Navbar() {
                   {user?.role === "admin" && (
                     <DropdownMenuItem asChild>
                       <Link href="/admin" className="cursor-pointer">
-                        <Shield className="mr-2 h-4 w-4 outline-none" />
+                        <Shield className="mr-2 h-4 w-4" aria-hidden="true" />
                         Panel de Control
                       </Link>
                     </DropdownMenuItem>
                   )}
                   <DropdownMenuSeparator />
                   <DropdownMenuItem asChild>
-                    <Link href="/configuracion" className="cursor-pointer text-slate-600 dark:text-slate-300">
-                      <Settings className="mr-2 h-4 w-4" />
+                    <Link href="/configuracion" className="cursor-pointer">
+                      <Settings className="mr-2 h-4 w-4" aria-hidden="true" />
                       Configuración
                     </Link>
                   </DropdownMenuItem>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem
                     onClick={logout}
-                    className="text-destructive focus:text-destructive cursor-pointer"
+                    className="text-[#0B0B0D] dark:text-[#E2E8F0] cursor-pointer"
                   >
-                    <LogOut className="mr-2 h-4 w-4" />
+                    <StatusLed
+                      tone="red"
+                      polarity="light"
+                      className="h-3.5 w-1.5 mr-2 dark:border-[#E2E8F0]"
+                    />
+                    <LogOut className="mr-2 h-4 w-4" aria-hidden="true" />
                     Cerrar Sesión
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
             ) : isLanding ? (
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2.5 shrink-0">
                 <Link
                   href="/login"
-                  className="hidden sm:inline-flex items-center px-3.5 h-9 rounded-xl text-sm font-medium text-[#B4B0C8] hover:text-[#F8FAFC] hover:bg-white/[0.06] transition-colors"
+                  className="hidden sm:inline-flex items-center px-3 h-9 font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-[#CBD5E1] hover:text-white transition-colors motion-reduce:transition-none whitespace-nowrap"
                 >
-                  Ingresar
+                  INGRESAR
                 </Link>
                 <Link
                   href="/servicios/nuevo?tipo=instalacion"
-                  className="inline-flex items-center gap-1.5 px-4 h-9 rounded-xl text-sm font-semibold bg-[#7C3AED] hover:bg-[#8B5CF6] text-[#F8FAFC] border border-violet-400/30 transition-colors"
+                  className="neu-raised-dark inline-flex items-center gap-2 sm:gap-2.5 h-10 px-3 sm:px-3.5 rounded-[6px] font-mono text-[11px] font-bold uppercase tracking-[0.1em] sm:tracking-[0.12em] text-[#E2E8F0] whitespace-nowrap focus-visible:outline-[#E2E8F0]"
                 >
-                  <span>Agendar</span>
-                  <ArrowUpRight className="h-3.5 w-3.5 text-[#00F0FF]" />
+                  <StatusLed tone="violet" polarity="dark" />
+                  <span className="sm:hidden">SOLICITAR →</span>
+                  <span className="hidden sm:inline">SOLICITAR SERVICIO →</span>
                 </Link>
               </div>
             ) : (
               <Link
                 href="/login"
-                className="inline-flex items-center justify-center rounded-xl bg-[#7C3AED] hover:bg-[#8B5CF6] text-[#F8FAFC] border border-violet-400/30 font-semibold px-3 sm:px-4 h-8.5 sm:h-9 text-xs sm:text-sm transition-colors"
+                className="neu-raised-dark inline-flex items-center justify-center gap-2 h-9 px-3.5 rounded-[6px] font-mono text-[11px] font-bold uppercase tracking-[0.1em] text-[#E2E8F0] focus-visible:outline-[#E2E8F0]"
               >
-                <span className="sm:hidden">Ingresar</span>
-                <span className="hidden sm:inline">Iniciar Sesión</span>
+                <StatusLed tone="violet" polarity="dark" />
+                <span className="sm:hidden">INGRESAR</span>
+                <span className="hidden sm:inline">INICIAR SESIÓN →</span>
               </Link>
             )}
 
             {/* Mobile Menu Button */}
-            <Button
-              variant="ghost"
-              size="icon"
+            <button
+              ref={mobileMenuButtonRef}
+              type="button"
               className={cn(
-                "lg:hidden h-9 w-9",
-                isLanding && "text-[#F8FAFC] hover:bg-white/[0.08] hover:text-[#F8FAFC]"
+                buttonVariants({ variant: "outline", size: "icon" }),
+                "xl:hidden h-9 w-9 border-[#64748B]",
+                isLanding
+                  ? "bg-[#232429] text-[#E2E8F0] hover:bg-[#2B2E38] focus-visible:outline-[#E2E8F0]"
+                  : "text-[#0B0B0D] dark:text-[#E2E8F0] hover:bg-[#FFFFFF] hover:text-[#0B0B0D] dark:hover:bg-[#232429] dark:hover:text-[#E2E8F0] focus-visible:outline-[#0B0B0D] dark:focus-visible:outline-[#E2E8F0]"
               )}
               onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
+              aria-expanded={isMobileMenuOpen}
+              aria-controls="orva-mobile-drawer"
               aria-label={isMobileMenuOpen ? "Cerrar menú" : "Abrir menú"}
             >
-              {isMobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-            </Button>
+              {isMobileMenuOpen ? <X className="h-5 w-5" aria-hidden="true" /> : <Menu className="h-5 w-5" aria-hidden="true" />}
+            </button>
           </div>
         </div>
       </nav>
@@ -481,26 +579,58 @@ export function Navbar() {
           <>
             <motion.div
               key="overlay"
-              initial={{ opacity: 0 }}
+              initial={shouldReduceMotion ? { opacity: 1 } : { opacity: 0 }}
               animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              className="fixed inset-0 z-40 bg-black/70 lg:hidden"
+              exit={shouldReduceMotion ? { opacity: 1 } : { opacity: 0 }}
+              transition={{ duration: shouldReduceMotion ? 0 : 0.2 }}
+              className="fixed inset-0 z-40 bg-black/75 xl:hidden"
               onClick={() => setIsMobileMenuOpen(false)}
             />
             <motion.div
+              ref={mobileDrawerRef}
+              id="orva-mobile-drawer"
+              role="dialog"
+              aria-modal="true"
+              aria-label="Menú de navegación"
+              tabIndex={-1}
               key="panel"
-              initial={{ x: "100%" }}
+              initial={shouldReduceMotion ? { x: 0 } : { x: "100%" }}
               animate={{ x: 0 }}
-              exit={{ x: "100%" }}
-              transition={{ type: "spring", damping: 28, stiffness: 300 }}
+              exit={shouldReduceMotion ? { x: 0 } : { x: "100%" }}
+              transition={
+                shouldReduceMotion
+                  ? { duration: 0 }
+                  : { type: "spring", damping: 30, stiffness: 320 }
+              }
               className={cn(
-                "fixed top-16 right-0 z-40 w-72 h-[calc(100vh-4rem)] border-l lg:hidden",
+                "fixed top-14 lg:top-16 right-0 z-40 w-80 max-w-full h-[calc(100dvh-3.5rem)] lg:h-[calc(100dvh-4rem)] overflow-y-auto overscroll-contain border-l xl:hidden focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-[-2px]",
                 isLanding
-                  ? "bg-[#0B0F19] border-violet-500/20 text-[#F8FAFC]"
-                  : "bg-background border-border shadow-xl"
+                  ? "dark bg-[#16181D] border-[#64748B] text-[#E2E8F0] focus-visible:outline-[#E2E8F0]"
+                  : "bg-background border-[#64748B] focus-visible:outline-[#0B0B0D] dark:focus-visible:outline-[#E2E8F0]"
               )}
             >
-              <div className="flex flex-col p-5 gap-1.5">
+              <div className="flex flex-col p-5 gap-2">
+                <div className="flex items-center justify-between pb-3 mb-1 border-b border-[#64748B]">
+                  <span className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#334155] dark:text-[#CBD5E1]">
+                    NAVEGACIÓN ORVA
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsMobileMenuOpen(false)
+                      mobileMenuButtonRef.current?.focus()
+                    }}
+                    aria-label="Cerrar menú"
+                    className={cn(
+                      "h-8 w-8 inline-flex items-center justify-center border border-[#64748B] rounded-[4px] transition-colors motion-reduce:transition-none",
+                      isLanding
+                        ? "bg-[#232429] text-[#E2E8F0] hover:bg-[#2B2E38] focus-visible:outline-[#E2E8F0]"
+                        : "text-[#0B0B0D] dark:text-[#E2E8F0] hover:bg-[#C8D0DF] dark:hover:bg-[#232429] focus-visible:outline-[#0B0B0D] dark:focus-visible:outline-[#E2E8F0]"
+                    )}
+                  >
+                    <X className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                </div>
                 {isLanding && !isAuthenticated ? (
                   <>
                     {landingSections.map((section) => (
@@ -508,44 +638,55 @@ export function Navbar() {
                         key={section.href}
                         href={section.href}
                         onClick={() => setIsMobileMenuOpen(false)}
-                        className="flex items-center justify-between px-3.5 py-3 text-sm font-medium rounded-xl text-[#F8FAFC] hover:bg-white/[0.06] transition-colors"
+                        className="flex items-center justify-between px-3.5 py-3 border border-[#64748B] bg-[#121317] font-mono text-xs font-semibold uppercase tracking-[0.12em] text-[#E2E8F0] hover:bg-[#232429] transition-colors motion-reduce:transition-none"
                       >
                         <span>{section.label}</span>
-                        <ArrowUpRight className="h-4 w-4 text-[#00F0FF]" />
+                        <span aria-hidden="true">→</span>
                       </a>
                     ))}
                     <Link
-                      href="/descargar-app"
-                      className="flex items-center justify-between px-3.5 py-3 text-sm font-medium rounded-xl text-[#00F0FF] hover:bg-white/[0.06] transition-colors"
+                      href="/gps"
+                      onClick={() => setIsMobileMenuOpen(false)}
+                      className="flex items-center justify-between px-3.5 py-3 border border-[#64748B] bg-[#121317] font-mono text-xs font-semibold uppercase tracking-[0.12em] text-[#E2E8F0] hover:bg-[#232429] transition-colors motion-reduce:transition-none"
                     >
-                      <span>Descargar App Móvil</span>
-                      <Download className="h-4 w-4" />
+                      <span>CONSOLA GPS TRACCAR</span>
+                      <span aria-hidden="true">→</span>
                     </Link>
-                    <div className="border-t border-white/10 mt-3 pt-4 flex flex-col gap-2.5">
+                    <Link
+                      href="/descargar-app"
+                      onClick={() => setIsMobileMenuOpen(false)}
+                      className="flex items-center justify-between px-3.5 py-3 border border-[#64748B] bg-[#121317] font-mono text-xs font-semibold uppercase tracking-[0.12em] text-[#CBD5E1] hover:bg-[#232429] transition-colors motion-reduce:transition-none"
+                    >
+                      <span>DESCARGAR APP MÓVIL</span>
+                      <Download className="h-4 w-4" aria-hidden="true" />
+                    </Link>
+                    <div className="border-t border-[#64748B] mt-3 pt-4 flex flex-col gap-3">
                       <Link
                         href="/servicios/nuevo?tipo=instalacion"
-                        className="flex items-center justify-center gap-2 px-4 py-3 text-sm font-semibold rounded-xl bg-[#7C3AED] text-[#F8FAFC]"
+                        onClick={() => setIsMobileMenuOpen(false)}
+                        className="neu-raised-dark flex items-center justify-center gap-2.5 h-12 px-4 rounded-[6px] font-mono text-xs font-bold uppercase tracking-[0.12em] text-[#E2E8F0]"
                       >
-                        <span>Agendar Instalación</span>
-                        <ArrowUpRight className="h-4 w-4 text-[#00F0FF]" />
+                        <StatusLed tone="violet" polarity="dark" />
+                        <span>SOLICITAR SERVICIO →</span>
                       </Link>
                       <Link
                         href="/login"
-                        className="flex items-center justify-center gap-2 px-4 py-3 text-sm font-medium rounded-xl border border-white/15 text-[#F8FAFC]"
+                        onClick={() => setIsMobileMenuOpen(false)}
+                        className="flex items-center justify-center gap-2 h-11 px-4 rounded-[6px] border border-[#64748B] font-mono text-xs font-semibold uppercase tracking-[0.12em] text-[#E2E8F0]"
                       >
-                        <User className="h-4 w-4" />
-                        <span>Iniciar Sesión</span>
+                        <User className="h-4 w-4" aria-hidden="true" />
+                        <span>INICIAR SESIÓN →</span>
                       </Link>
                     </div>
                   </>
                 ) : (
                   <>
                     {user?.role === "company_admin" && (
-                      <div className="mb-2 px-3.5 py-2.5 rounded-xl bg-[#131B2E] border border-[#00F0FF]/30">
-                        <div className="text-[10px] font-mono font-bold text-[#00F0FF] uppercase tracking-wider">
-                          Cuenta Empresa • Taller
+                      <div className="mb-2 px-3.5 py-2.5 border border-[#64748B] bg-[#121317]">
+                        <div className="text-[10px] font-mono font-bold text-[#E2E8F0] uppercase tracking-wider">
+                          Cuenta Empresa · Taller
                         </div>
-                        <div className="text-xs font-semibold text-slate-200 mt-0.5">
+                        <div className="text-xs text-[#CBD5E1] mt-0.5">
                           Billetera Única + Subcuentas
                         </div>
                       </div>
@@ -562,35 +703,33 @@ export function Navbar() {
                             setIsMobileMenuOpen(false)
                           }}
                           className={cn(
-                            "flex items-center gap-3 px-4 py-3 text-sm font-medium rounded-xl transition-colors",
-                            active
-                              ? "bg-[#131B2E] text-[#00F0FF] border border-[#00F0FF]/40 font-semibold"
-                              : isLanding
-                                ? "hover:bg-white/[0.06] text-[#F8FAFC]"
-                                : "hover:bg-muted/50"
+                            "flex items-center gap-3 px-4 py-3 font-mono text-xs font-semibold uppercase tracking-[0.08em] rounded-[6px] border transition-colors motion-reduce:transition-none",
+                            isLanding
+                              ? active
+                                ? "bg-[#2B2E38] text-[#E2E8F0] border-[#E2E8F0]"
+                                : "bg-transparent border-transparent hover:bg-[#232429] text-[#E2E8F0]"
+                              : active
+                                ? "bg-[#FFFFFF] text-[#0B0B0D] border-[#64748B] dark:bg-[#2B2E38] dark:text-[#E2E8F0] dark:border-[#E2E8F0]"
+                                : "bg-transparent border-transparent hover:bg-[#C8D0DF] dark:hover:bg-[#232429] text-foreground"
                           )}
                         >
-                          <link.icon
-                            className={cn(
-                              "h-5 w-5",
-                              active ? "text-[#00F0FF]" : "text-muted-foreground"
-                            )}
-                          />
+                          <link.icon className="h-4 w-4" aria-hidden="true" />
                           {link.label}
                         </Link>
                       )
                     })}
-                    <div className="border-t border-border mt-3 pt-3">
-                      {!isAuthenticated && (
+                    {!isAuthenticated && (
+                      <div className="border-t border-[#64748B] mt-3 pt-3">
                         <Link
                           href="/login"
-                          className="flex items-center gap-3 px-4 py-3 text-sm font-semibold text-[#8B5CF6]"
+                          onClick={() => setIsMobileMenuOpen(false)}
+                          className="neu-raised-dark flex items-center justify-center gap-2 h-11 px-4 rounded-[6px] font-mono text-xs font-bold uppercase tracking-[0.1em] text-[#E2E8F0] focus-visible:outline-[#E2E8F0]"
                         >
-                          <User className="h-5 w-5" />
-                          Iniciar Sesión
+                          <User className="h-4 w-4" aria-hidden="true" />
+                          INICIAR SESIÓN →
                         </Link>
-                      )}
-                    </div>
+                      </div>
+                    )}
                   </>
                 )}
               </div>

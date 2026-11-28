@@ -1,4 +1,7 @@
+import ipaddress
 import logging
+import socket
+from urllib.parse import urlparse
 import httpx
 import asyncio
 import json
@@ -9,6 +12,85 @@ from app.models.push_token import PushToken
 from app.core.config import settings
 
 logger = logging.getLogger(__name__)
+
+_ALLOWED_PUSH_HOST_SUFFIXES = (
+    "fcm.googleapis.com",
+    "android.googleapis.com",
+    "updates.push.services.mozilla.com",
+    "push.services.mozilla.com",
+    "notify.windows.com",
+    "web.push.apple.com",
+)
+
+
+def _is_public_ip(ip_str: str) -> bool:
+    ip = ipaddress.ip_address(ip_str)
+    if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped:
+        ip = ip.ipv4_mapped
+    return not (
+        ip.is_private
+        or ip.is_loopback
+        or ip.is_link_local
+        or ip.is_reserved
+        or ip.is_multicast
+        or ip.is_unspecified
+    )
+
+
+def validate_web_push_subscription(raw_token: str) -> dict:
+    """
+    Valida suscripción Web Push contra SSRF antes de guardar o despachar.
+    Requiere HTTPS, sin credenciales embebidas ni IPs/hosts internos o de metadata.
+    """
+    try:
+        sub_info = json.loads(raw_token)
+    except Exception as exc:
+        raise ValueError("Suscripción Web Push inválida: JSON malformado") from exc
+
+    if not isinstance(sub_info, dict):
+        raise ValueError("Suscripción Web Push inválida")
+
+    endpoint = sub_info.get("endpoint")
+    keys = sub_info.get("keys")
+    if not isinstance(endpoint, str) or not endpoint.strip():
+        raise ValueError("Suscripción Web Push sin endpoint")
+    if not isinstance(keys, dict) or not keys.get("p256dh") or not keys.get("auth"):
+        raise ValueError("Suscripción Web Push sin llaves de cifrado válidas")
+
+    parsed = urlparse(endpoint.strip())
+    if parsed.scheme.lower() != "https" or not parsed.hostname:
+        raise ValueError("El endpoint Web Push debe usar HTTPS con host válido")
+    if parsed.username is not None or parsed.password is not None:
+        raise ValueError("El endpoint Web Push no puede incluir credenciales en la URL")
+
+    host = parsed.hostname.lower().rstrip(".")
+    if host == "localhost" or host.endswith((".local", ".internal", ".localhost")):
+        raise ValueError("Endpoint Web Push apunta a un dominio interno no permitido")
+
+    # Si el host es IP literal, bloquear cualquier rango privado/loopback/link-local/metadata
+    try:
+        if not _is_public_ip(host):
+            raise ValueError("Endpoint Web Push apunta a una dirección IP interna o restringida")
+        return sub_info
+    except ValueError as err:
+        # Si ya rechazamos IP restringida, propagar; si no era IP literal, continuar validación DNS/allowlist
+        if "restringida" in str(err):
+            raise
+
+    if any(host == suffix or host.endswith(f".{suffix}") for suffix in _ALLOWED_PUSH_HOST_SUFFIXES):
+        return sub_info
+
+    # Para otros dominios HTTPS, exigir resolución DNS a IPs exclusivamente públicas
+    try:
+        addr_info = socket.getaddrinfo(host, parsed.port or 443, type=socket.SOCK_STREAM)
+    except socket.gaierror as exc:
+        raise ValueError("No se pudo resolver el host del endpoint Web Push") from exc
+
+    resolved_ips = {item[4][0].split("%", 1)[0] for item in addr_info if item and item[4]}
+    if not resolved_ips or any(not _is_public_ip(ip) for ip in resolved_ips):
+        raise ValueError("El endpoint Web Push resuelve a una IP interna no permitida")
+
+    return sub_info
 
 class PushNotificationService:
     """
@@ -89,25 +171,33 @@ class PushNotificationService:
         elif push_token.platform in ["web_push", "pwa_ios", "pwa_android"]:
             try:
                 from pywebpush import webpush
-                
-                sub_info = json.loads(push_token.token)
+
+                sub_info = validate_web_push_subscription(push_token.token)
                 payload = json.dumps({
                     "title": title,
                     "message": body,
                     **(data if data else {})
                 })
-                
-                # webpush es síncrono y bloqueante, lo ejecutamos en un thread
-                loop = asyncio.get_event_loop()
-                await loop.run_in_executor(
-                    None,
-                    lambda: webpush(
+
+                # webpush es síncrono y bloqueante, lo ejecutamos en un thread con timeout explícito
+                def _dispatch_webpush():
+                    webpush(
                         subscription_info=sub_info,
                         data=payload,
                         vapid_private_key=settings.VAPID_PRIVATE_KEY,
-                        vapid_claims={"sub": settings.VAPID_SUBJECT}
+                        vapid_claims={"sub": settings.VAPID_SUBJECT},
+                        timeout=5,
                     )
-                )
+
+                try:
+                    loop = asyncio.get_running_loop()
+                except RuntimeError:
+                    loop = None
+
+                if loop is not None:
+                    await loop.run_in_executor(None, _dispatch_webpush)
+                else:
+                    _dispatch_webpush()
                 return True
             except Exception as e:
                 err_str = str(e)

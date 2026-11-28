@@ -1,73 +1,74 @@
 ---
-name: Tec360 Seguridad
-version: 3.0.0
-description: Sistema oficial de identidad corporativa y diseño multicanal — Blindaje electrónico, equipo de reacción 24/7 y mecánica básica express a domicilio con técnicos certificados en Colombia
+name: ORVA (antes Tec360 Seguridad)
+version: 4.5.0
+description: Sistema de Identidad Visual "Swiss Architectural Security × Monochromatic Gray Neumorphism" — Arquitectura Modular ORVA (ORVA, ORVA Live, ORVA Campo, ORVA 24/7, ORVA Flotas, ORVA Pro), Hero Fleet Trio (SUV + Carga Pesada + Moto), Transición Arquitectónica de Polaridad y Cápsula Dock Flotante Móvil
 colors:
-  void-bg: "#050810"
-  obsidian-surface: "#0b0f19"
-  slate-elevated: "#111827"
-  violet-core: "#7c3aed"
-  electric-violet: "#8b5cf6"
-  violet-deep: "#5b21b6"
-  quantum-blue: "#3b82f6"
-  telemetry-cyan: "#00f0ff"
-  tactical-amber: "#f59e0b"
-  armed-emerald: "#10b981"
-  crimson-alert: "#ff2a55"
-  text-primary: "#f8fafc"
-  text-body-tinted: "#b4b0c8"
-  text-display-dual: "#a39eb8"
-  text-muted: "#7c7894"
-  light-bg: "#f8fafc"
-  light-surface: "#ffffff"
-  light-text: "#0f172a"
-  light-cyan-accessible: "#0284c7"
-  border-glass: "rgba(139, 92, 246, 0.24)"
-  border-hairline: "rgba(255, 255, 255, 0.08)"
+  obsidian: "#0B0B0D"
+  dark-well: "#121317"
+  dark-chassis: "#16181D"
+  dark-control: "#232429"
+  dark-pill-active: "#2B2E38"
+  neutral-stroke: "#64748B"
+  dark-text-secondary: "#CBD5E1"
+  platinum: "#E2E8F0"
+  light-well: "#C8D0DF"
+  light-chassis: "#D8DEE9"
+  light-flat: "#E8ECF4"
+  light-control: "#FFFFFF"
+  light-text-secondary: "#334155"
+  light-shadow: "#8C98AD"
+  digital-violet: "#5A29E4"
+  industrial-amber: "#E9A100"
+  regenerative-red: "#D91E36"
+neumorphism:
+  rule: "Plano para leer (0px, 1px), Relieve gris/blanco de alto contraste para actuar (6px, +-6px blur 12px) + Cápsula dock móvil 28px + Puente de Polaridad Landing"
+  lightChassis: "#D8DEE9"
+  lightFlat: "#E8ECF4"
+  lightControl: "#FFFFFF"
+  lightWell: "#C8D0DF"
+  lightHighlight: "#FFFFFF"
+  lightShadow: "#8C98AD"
+  darkChassis: "#16181D"
+  darkControl: "#232429"
+  darkActivePill: "#2B2E38"
+  darkWell: "#121317"
+  darkHighlight: "#323642"
+  darkShadow: "#07080A"
+  neutralStroke: "#64748B"
 typography:
+  monumental:
+    fontFamily: "Archivo, Bahnschrift, Inter, system-ui, sans-serif"
+    fontSize: "clamp(3.5rem, 11vw, 9.5rem)"
+    fontWeight: 800
+    lineHeight: 0.88
+    letterSpacing: "-0.04em"
   display:
-    fontFamily: "Archivo, Geist, Inter, system-ui, sans-serif"
-    fontSize: "clamp(2.45rem, 4.4vw, 3.815rem)"
-    fontWeight: 600
-    lineHeight: 1.04
-    letterSpacing: "-0.034em"
-  h1:
-    fontFamily: "Archivo, Geist, Inter, system-ui, sans-serif"
-    fontSize: "2.85rem"
-    fontWeight: 600
-    lineHeight: 1.08
-    letterSpacing: "-0.032em"
-  h2:
-    fontFamily: "Archivo, Geist, Inter, system-ui, sans-serif"
-    fontSize: "1.953rem"
-    fontWeight: 600
-    lineHeight: 1.15
-    letterSpacing: "-0.025em"
-  h3:
-    fontFamily: "Geist, Inter, system-ui, sans-serif"
-    fontSize: "1.25rem"
-    fontWeight: 600
-    lineHeight: 1.3
-    letterSpacing: "-0.015em"
+    fontFamily: "Archivo, Inter, system-ui, sans-serif"
+    fontSize: "clamp(2.25rem, 4.5vw, 3.75rem)"
+    fontWeight: 700
+    lineHeight: 1.02
+    letterSpacing: "-0.03em"
   body:
     fontFamily: "Geist, Inter, system-ui, sans-serif"
     fontSize: "1rem"
     fontWeight: 400
-    lineHeight: 1.62
+    lineHeight: 1.6
     letterSpacing: "normal"
   telemetry:
-    fontFamily: "Geist Mono, JetBrains Mono, monospace"
+    fontFamily: "Geist Mono, Liberation Mono, JetBrains Mono, monospace"
     fontSize: "0.875rem"
-    fontWeight: 600
-    lineHeight: 1.4
-    letterSpacing: "0.04em"
+    fontWeight: 400
+    lineHeight: 1.45
+    letterSpacing: "0.02em"
 rounded:
-  xs: "6px"
-  sm: "8px"
-  md: "12px"
-  lg: "16px"
-  xl: "24px"
-  pill: "9999px"
+  flatReading: "0px"
+  tactileControl: "6px"
+  serviceCard: "8px"
+  polarityBridgeBar: "8px"
+  lightMonolithDesktop: "16px"
+  lightMonolithMobile: "14px"
+  mobileDockPill: "21px"
+  mobileDockTrack: "28px"
 spacing:
   xs: "4px"
   sm: "8px"
@@ -78,112 +79,81 @@ spacing:
   3xl: "64px"
   4xl: "96px"
 components:
-  button-primary-instalacion:
-    backgroundColor: "{colors.violet-core}"
-    textColor: "{colors.text-primary}"
-    rounded: "{rounded.md}"
-    padding: "16px 28px"
-  button-primary-reaccion:
-    backgroundColor: "{colors.telemetry-cyan}"
-    textColor: "{colors.void-bg}"
-    rounded: "{rounded.md}"
-    padding: "14px 24px"
-  button-primary-mecanica:
-    backgroundColor: "{colors.tactical-amber}"
-    textColor: "{colors.void-bg}"
-    rounded: "{rounded.md}"
-    padding: "14px 24px"
-  button-danger-engine-cut:
-    backgroundColor: "{colors.crimson-alert}"
-    textColor: "{colors.text-primary}"
-    rounded: "{rounded.md}"
-    padding: "12px 16px"
-  card-tactical:
-    backgroundColor: "{colors.obsidian-surface}"
-    textColor: "{colors.text-primary}"
-    rounded: "{rounded.lg}"
-    padding: "24px"
-  badge-telemetry:
-    backgroundColor: "{colors.slate-elevated}"
-    textColor: "{colors.telemetry-cyan}"
-    typography: "{typography.telemetry}"
-    rounded: "{rounded.pill}"
-    padding: "6px 14px"
+  hero-fleet-trio:
+    asset: "brand-workspace/deliverables/ui/hero-fleet-trio-v4.png"
+    subjects: "SUV blindada + camión de carga pesada B2B + motocicleta táctica"
+    background: "#0B0B0D"
+  polarity-bridge:
+    monolithSurface: "#D8DEE9"
+    monolithRadiusDesktop: "16px"
+    monolithRadiusMobile: "14px"
+    monolithInsetDesktop: "24px"
+    monolithInsetMobile: "10px"
+    topDecompressionGradient: "linear-gradient(180deg, #0B0B0D 0%, #16181D 45%, #323642 78%, #64748B 100%)"
+    botDecompressionGradient: "linear-gradient(180deg, #64748B 0%, #323642 30%, #16181D 65%, #0B0B0D 100%)"
+    bridgePillBg: "#16181D"
+    bridgePillBorder: "1.5px solid #64748B"
+    bridgePillRadius: "8px"
+    bridgePillOverlap: "-22px"
+    scrollAnimation: "animation-timeline: view() + @keyframes polarity-decompress (prefers-reduced-motion gated)"
+  mobile-pill-navbar:
+    height: "56px"
+    roundedTrack: "28px"
+    roundedPill: "21px"
+    centerActionSize: "42px"
+    centerActionFill: "#5A29E4"
+    lightTrack: "#C8D0DF"
+    lightActivePill: "#FFFFFF"
+    darkTrack: "#121317"
+    darkActivePill: "#2B2E38"
 ---
 
-## Overview
+# ORVA (antes Tec360 Seguridad) — Sistema de Identidad Visual v4.5 (*Swiss Architectural Security × Polaridad Progresiva*)
 
-**Tec360 Seguridad** es la plataforma integral de seguridad electrónica vehicular, reacción táctica 24/7 y asistencia de mecánica básica a domicilio en Colombia. Su identidad visual unificada (**Dark Tactical Glass & Silk Telemetry 360°**, versión 3.0) nace directamente de la convergencia entre el símbolo maestro **Orbital Radar 360° V2** y la arquitectura inmersiva de la landing principal.
+## 1. Estrategia Visual, Hero de Flota y Transición Arquitectónica
 
-Toda pieza de comunicación, pantalla web, vista móvil, video corto, credencial o documento corporativo obedece cuatro principios innegociables:
-1. **Instrumento vivo antes que plantilla:** El vehículo y la telemetría real lideran la composición; nunca se emplean grillas genéricas de SaaS ni ilustraciones decorativas vacías.
-2. **Tres líneas de servicio con codificación cromática propia:**
-   - **Instalaciones Vehiculares a Domicilio (`#8b5cf6` / `#7c3aed`):** GPS 4G L1/L5 anti-jammer, dashcams HD en nube, alarmas inteligentes y bloqueo CAN-Bus con conectores originales OEM.
-   - **Equipo de Reacción & Recuperación 24/7 (`#00f0ff` + `#ff2a55`):** Posicionamiento satelital cada 10 s, corte de motor remoto seguro a `[0 KM/H]` en 1.1 s y despliegue táctico en campo con enlace policial.
-   - **Mecánica Básica Express a Domicilio (`#f59e0b` + `#10b981`):** Batería y corriente, cambio de llantas, aceite y filtros, pastillas de freno, kit de arrastre y luces en casa, oficina o vía.
-3. **Estándar humano exclusivo:** Todos los especialistas se denominan únicamente **técnicos certificados** (con validación de identidad, antecedentes e idoneidad técnica; nunca se mencionan instituciones terceras).
-4. **Precisión tipográfica de tres voces:** Titulares editoriales en `Archivo` de doble luminancia con énfasis `[ENTRE CORCHETES]`, lectura limpia en `Geist` y datos vivos en `Geist Mono` (`tabular-nums`).
+- **Hero con Trío de Vehículos (`hero-fleet-trio-v4.png`):** Fotografía de estudio en clave baja (`#0B0B0D`) que reúne simultáneamente una **SUV blindada**, un **camión de carga pesada B2B** y una **motocicleta**, comunicando de inmediato los tres segmentos de cobertura sin texto explicativo adicional.
+- **Transición Suave Oscuro ↔ Monolito Claro (`PolarityBridge`):** En lugar de un corte horizontal brusco de extremo a extremo, el bloque claro *Arquitectura de Protección* se presenta como un **monolito gris plata encapsulado (`#D8DEE9`, borde `1.5px solid #64748B`, radio `16px` Desktop / `14px` Mobile, margen lateral continuo `#0B0B0D` de `24px` Desktop / `10px` Mobile)** precedido y cerrado por **bandas cromáticas de descompresión (`#0B0B0D → #16181D → #323642 → #64748B → #D8DEE9`)**. En el umbral superior flota la barra puente de telemetría (`#16181D`, `8px`, sombra `0 8px 16px #07080ACC`), mientras las 3 líneas de servicio viven dentro de tarjetas neumórficas blancas elevadas (`#FFFFFF`, `8px`, sombra `#8C98AD`). En web (`globals.css`), se potencia con `animation-timeline: view()` y `@media (prefers-reduced-motion: no-preference)`.
+- **Neumorfismo Monocromático en lo Operacional:** Todos los controles operativos entre Landing (`03`), Consola Web (`03`) y App Móvil (`04`, `05`) emplean contraste blanco/gris (`#FFFFFF` sobre `#D8DEE9` en claro; `#232429` sobre `#16181D` en oscuro) con perímetro neutro `1px solid #64748B` y colores auxiliares confinados a micro-LEDs internos (más el botón `+` `#5A29E4` del dock móvil `MobilePillNavbar`).
+- **Estándar Humano Inmutable:** Exclusivamente **técnicos certificados** (cero menciones a instituciones educativas externas).
 
-## Brand Mark — Lockup Oficial Tec360 Seguridad (v3.1)
+## 2. Marca Madre ORVA, Sub-Marcas Modulares e Isotipo Monocromático Plano
 
-- **Activo Oficial Único:** `brand-workspace/assets-in/logo/tec360-logo-oficial.png` (servido en web como `/brand/tec360-logo.png` y sincronizado en `brand-workspace/deliverables/logo/tec360-logo-oficial.png`). Contiene el radar orbital 360° dentro de su contenedor *squircle* oscuro original.
-- **Regla Estricta de Integridad:** Usar siempre el archivo PNG oficial tal cual. **Prohibido** redibujarlo en SVG suelto en cabeceras/tarjetas, aislar el isotipo sin su contenedor *squircle*, o añadir el antiguo subtítulo `TELEMETRÍA & SEGURIDAD` encima o debajo de las letras.
-- **Lockup Horizontal Oficial:** Imagen oficial del logo + texto **"Tec360 Seguridad"** alineado horizontalmente a su derecha en `Archivo` (`--font-display`, `tracking: -0.025em`): **`Tec360`** en peso `700` (`#f8fafc` en modo oscuro / `#0f172a` en modo claro) + **`Seguridad`** en peso `500` de segunda luminancia (`#b4b0c8` en modo oscuro / `#475569` en modo claro).
-- **Definición sobre Lienzos Oscuros:** Dado que el contenedor *squircle* del logo es obsidiana profunda, en superficies `#050810` / `#0b0f19` se enmarca con un borde capilar `1px` (`rgba(139, 92, 246, 0.22)` / `rgba(255, 255, 255, 0.10)`) con radio proporcional `22%` para preservar su silueta exacta.
-- **Escalas Normalizadas UI:** `sm` (`32px` icono + `17px` texto en Navbar), `md` (`40px` icono + `20px` texto en tarjetas Auth/Onboarding), `lg` (`48px` icono + `24px` texto en cabeceras destacadas y cierres).
-- **Zona de Exclusión:** Mínimo `0.25W` del *squircle* libre de bordes o elementos ajenos al lockup.
+El isotipo **Orbital Radar (`278°` en `viewBox="0 0 64 64"`)** y el wordmark **`ORVA`** (evolución de *Tec360 Seguridad*, descriptor opcional `CONTROL & ASISTENCIA VEHICULAR`) se usan siempre planos y monocromáticos (`#E2E8F0` sobre oscuro, `#0B0B0D` sobre claro), sin degradados, brillos ni subtítulos heredados. Lockups oficiales: `orva-v4-lockup-platinum.svg/.png` y `orva-v4-lockup-obsidian.svg/.png` (junto con el respaldo de transición `tec360-v4-*`).
 
-## Colors
+### Arquitectura de Marca Modular (ORVA)
+El ecosistema se ordena bajo un único nombre madre (**`ORVA`**) escalable a vehículos, flotas, talleres, uniformes, web, app y piezas sociales:
 
-La paleta parte del lienzo aeroespacial `#050810` bañado por auroras sedosas de baja opacidad y textos secundarios teñidos desde la gama lavanda-violeta (jamás grises neutros apagados):
+| Sub-Marca | Módulo / Ámbito Operativo | Micro-LED / Acento | Canales Principales |
+| :--- | :--- | :--- | :--- |
+| **`ORVA`** | Marca madre: Hero, app cliente y respaldo institucional | `#5A29E4` / `#E2E8F0` | Web, App Cliente, Institucional |
+| **`ORVA Live`** | `01 / INSTALACIONES` OEM GPS/dashcam y telemetría Traccar cada 10s | `#5A29E4` | Consola `/gps`, App Rastreo |
+| **`ORVA Campo`** | `02 / MECÁNICA` preventiva, escáner OBD-II y despacho `< 30 min` en sitio | `#E9A100` | Solicitud 1 Vista, Visitas en Sitio |
+| **`ORVA 24/7`** | Recuperación vehicular, corte seguro `0 km/h` y `TOKEN 24H` | `#D91E36` | Despacho Crítico, Enlace Policial |
+| **`ORVA Flotas`** | Gestión corporativa B2B (carga pesada, SUVs, motocicletas) | `#5A29E4` | Portal B2B, Flotas Pesadas |
+| **`ORVA Pro`** | Red de técnicos certificados, talleres y billetera (`RECAUDO DIRECTO · CERO DISPERSIONES`) | `#E9A100` | App Técnico, Academia, Talleres |
 
-- **Superficies Oscuras (Experiencia Principal):**
-  - `void-bg` (`#050810`, `19.3:1` AAA con `#f8fafc`): Lienzo global e inmersivo.
-  - `obsidian-surface` (`#0b0f19`, `17.8:1` AAA): Tarjetas operativas, marcos de video y consolas.
-  - `slate-elevated` (`#111827`, `15.6:1` AAA): Controles internos, píldoras numéricas y selectores.
-- **Acentos de Marca y Líneas de Servicio:**
-  - `violet-core` (`#7c3aed`, `5.7:1` AA con texto `#f8fafc`) y `electric-violet` (`#8b5cf6`): Acción principal corporativa y línea de **Instalaciones Vehiculares**.
-  - `telemetry-cyan` (`#00f0ff`, `14.2:1` AAA sobre `#050810` y con texto `#050810`): Señal satelital 4G, énfasis `[ENTRE CORCHETES]` y línea de **Equipo de Reacción 24/7**.
-  - `tactical-amber` (`#f59e0b`, `8.9:1` AAA sobre `#050810` y `10.1:1` con texto `#050810`): Línea de **Mecánica Básica Express a Domicilio** y calificación verificada.
-  - `armed-emerald` (`#10b981`, `8.4:1` AAA sobre `#050810`): Red 4G activa, ignición nominal y técnico certificado auditado.
-  - `crimson-alert` (`#ff2a55`, `5.9:1` AA sobre `#050810`): Corte de motor remoto activo (`LOCKED`) y emergencia.
-- **Jerarquía de Texto Teñido (Dark World):**
-  - `text-primary` (`#f8fafc`, `19.3:1` AAA): Titulares primarios y métricas clave.
-  - `text-body-tinted` (`#b4b0c8`, `9.4:1` AAA): Cuerpo de lectura y subtítulos operativos.
-  - `text-display-dual` (`#a39eb8`, `7.8:1` AAA): Segunda voz de contraste suave dentro de titulares `Archivo`.
-- **Soporte Modo Claro (Impresos, Documentos Legales y Papelería):**
-  - Lienzo `#f8fafc` / `#ffffff`, tinta `#0f172a` (`17.4:1`), violeta `#7c3aed` y cian adaptado `#0284c7` / `#0369a1` (`>= 4.6:1` AA).
+## 3. Paleta Dual en Grises de Alto Contraste + WCAG 2.2 AA/AAA (sRGB Exacto)
 
-## Typography
+### A. Tema Oscuro Operacional (*Gunmetal / Carbón*)
+- **Chasis base:** `#16181D` (`#E2E8F0` encima: **`14.41:1` AAA**). Hero editorial: `#0B0B0D` (**`15.95:1` AAA**).
+- **Control elevado:** `#232429` (`#E2E8F0` encima: **`12.56:1` AAA**) con luz `-6 -6 12 #323642` + sombra `6 6 12 #07080A`. Píldora activa dock: `#2B2E38` (**`10.99:1` AAA**).
+- **Pozo *inset* y carril dock:** `#121317` (`#E2E8F0` encima: **`15.06:1` AAA**).
 
-Escala modular **1.250 (Major Third)** sobre tres familias con funciones estrictamente separadas:
+### B. Tema Claro de Alto Contraste (*Gris Plata vs Blanco Puro*)
+- **Monolito y chasis base:** `#D8DEE9` (`#0B0B0D` encima: **`14.56:1` AAA**).
+- **Lectura plana (`0px`):** `#E8ECF4` con `1px solid #0B0B0D` (**`16.61:1` AAA**).
+- **Control elevado, píldora dock y tarjetas Arquitectura:** `#FFFFFF` (`#0B0B0D` encima: **`19.66:1` AAA**) con luz `-6 -6 12 #FFFFFF` + sombra `#8C98AD`.
+- **Pozo *inset* y carril dock:** `#C8D0DF` (`#0B0B0D` encima: **`12.68:1` AAA**).
+- **Perímetro neutro SC 1.4.11:** `1px solid #64748B` (**`3.07:1`–`4.76:1`** en todas las superficies claras y oscuras).
 
-1. **Archivo (`--font-display`, `wdth 106–122`, `wght 400 / 600 / 800`):**
-   - Reservada para titulares de impacto (`h1`, `h2` de sección y cierre monumental).
-   - **Regla de Doble Luminancia + Corchetes:** La afirmación principal va en `#f8fafc` (`font-semibold`), la frase complementaria en `#a39eb8` (`font-normal`) y el concepto clave entre corchetes indivisibles (`whitespace-nowrap`) en `#00f0ff` (`[0 KM/H]`, `[MECÁNICA EXPRESS]`, `[PROTECCIÓN]`, `[SERVICIO]`, `[24/7]`).
-   - **Cero eyebrows:** Prohibido colocar etiquetas pequeñas (kickers) encima de un titular; el titular lidera por sí mismo.
-2. **Geist / Inter (`--font-sans`, `wght 400–600`):**
-   - Cuerpo de texto (`1rem`, `line-height: 1.62`, medida `54–65ch`), botones, navegación con subrayado deslizante de `1px` y etiquetas descriptivas.
-3. **Geist Mono / JetBrains Mono (`--font-mono`, `tabular-nums`, `wght 600–700`):**
-   - Exclusivamente para datos numéricos, coordenadas (`6.2088° N, 75.5659° W`), velocidades (`0 KM/H`), voltajes (`13.8V`), duraciones de video (`00:18`), tiempos (`< 30 MIN`) y líneas de contacto (`+57 305 215 6601`). Nunca usar monoespaciada como disfraz estético sobre oraciones comunes.
+### C. Micro-Detalles LED Semánticos (Prohibido Usar como Relleno de Botón Operacional)
+- **#5A29E4** (`01 Instalaciones / Solicitar / + Dock`): `7.31:1` en `#FFFFFF` (`+` `#FFFFFF`: `7.31:1` AAA); en `#232429` (`2.12:1`) exige bisel `1px solid #E2E8F0`. En badge editorial `01 / INSTALACIONES` usa tinta `#FFFFFF` (`7.31:1` AAA).
+- **#E9A100** (`02 Mecánica / Técnico`): `7.05:1` en `#232429`; en `#FFFFFF` (`2.20:1`) exige bisel `1px solid #0B0B0D`.
+- **#D91E36** (`03 Recuperación / Corte / Token`): `3.09:1` en `#232429` y `5.01:1` en `#FFFFFF` (`>= 3.0:1` SC 1.4.11).
 
-## Layout & Signature Motifs
+## 4. Tipografía, Controles Clonados y CSS Moderno
 
-- **Cuadrícula Espacial de 8pt:** Separaciones y rellenos en múltiplos de `8px` (`8, 16, 24, 32, 48, 64, 96px`).
-- **Offset de Navegación Web (`pt-24`):** En Next.js App Router, todo contenedor raíz de página respeta `96px` superiores para despejar la barra fija de `64px`.
-- **Auroras de Seda y Luz Reactiva (`Silk Stage`):** Fondos hero y de cierre con brumas lentas violeta/azul/cian (`mix-blend-mode: screen`) y halo sutil que acompaña al cursor.
-- **Muescas Esculpidas (`Interlocking Notches`):** En reproductores de video `16:10` / `16:9` y marcos destacados, la esquina superior derecha aloja una muesca invertida en `#050810` (`rounded-bl-2xl border-l border-b`) con el formato y duración (`REEL 16:9 · 00:18`).
-- **Circuito Radial de `1px`:** Nodos del ecosistema conectados al isotipo central mediante trazos ortogonales SVG con pulso luminoso cian.
-
-## Elevation, Shapes & Imagery
-
-- **Elevación Declarada una Sola Vez:** En web oscura, separación por luminancia (`#050810` -> `#0b0f19` -> `#111827`) y borde de `1px` (`rgba(139,92,246,0.20)` o `rgba(255,255,255,0.08)`), sin sombras difusas redundantes bajo tarjetas con borde.
-- **Radios:** Contenedores y videos `16px` (`rounded-2xl`), botones y sub-tarjetas `12px` (`rounded-xl`), píldoras de estado `9999px` (`rounded-full`).
-- **Dirección Fotográfica y de Video Corto:** Estudio automotriz oscuro obsidiana, iluminación de recorte (*rim light*) violeta, cian o ámbar según la línea de servicio, guantes técnicos negros sobre conectores reales OEM o herramientas digitales de precisión, y cero fotografía corporativa genérica de oficina.
-
-## Do's and Don'ts
-
-- **DO:** Mantener coherencia absoluta entre Web (`Next.js`), App Móvil (`Expo`), videos cortos (`.mp4` `16:9` / `9:16`), tarjetas OpenGraph y documentos PDF usando siempre el isotipo **Orbital Radar 360° V2** y la paleta oficial.
-- **DO:** Verificar contraste mínimo WCAG 2.2 AA (`>= 4.5:1` en texto, `>= 3.0:1` en controles gráficos) mediante auditoría visual multimodal antes de publicar cualquier pieza.
-- **DON'T:** Mencionar instituciones educativas ni entidades terceras externas; el respaldo humano oficial de marca es siempre **técnicos certificados**.
-- **DON'T:** Colocar kickers/eyebrows encima de titulares, usar texto con gradiente, ni emplear `Geist Mono` fuera de métricas, códigos o mediciones reales.
+1. **Display (`Archivo`), Cuerpo (`Geist`), Telemetría (`Geist Mono`):** Coordenadas `LAT 6.2088° N · LON 75.5671° W`, CTAs con flecha Unicode `→` (prohibido `->`).
+2. **Controles Clonados (Web ↔ App):** `SOLICITAR SERVICIO →` (`#5A29E4` LED), `CORTE 0 KM/H →` (`#D91E36` LED), `TOKEN 24H →` (`#D91E36` LED).
+3. **CSS Web Moderno:** `<meta name="color-scheme" content="light dark">`, `light-dark()`, respaldo `@media (prefers-color-scheme: dark)` / `@media (forced-colors: active)` y transición de polaridad por scroll `@supports ((animation-timeline: view()) and (animation-range: entry))` bajo `@media (prefers-reduced-motion: no-preference)`.

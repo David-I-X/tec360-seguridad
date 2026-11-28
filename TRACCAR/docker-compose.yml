@@ -10,35 +10,68 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${TRACCAR_DB_USER:-traccar}
-      POSTGRES_PASSWORD: ${TRACCAR_DB_PASSWORD:-traccar_secret_pass_2026}
+      POSTGRES_PASSWORD: ${TRACCAR_DB_PASSWORD:?Defina TRACCAR_DB_PASSWORD en .env}
       POSTGRES_DB: ${TRACCAR_DB_NAME:-traccar}
     volumes:
       - traccar_db_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${TRACCAR_DB_USER:-traccar}"]
+      test: ["CMD-SHELL", "pg_isready -U ${TRACCAR_DB_USER:-traccar} -d ${TRACCAR_DB_NAME:-traccar}"]
       interval: 10s
       timeout: 5s
       retries: 5
     networks:
       - traccar_net
 
-  # --- Servidor Traccar ---
+  # --- Servidor Traccar 6.6 (Multimarca + Alto Rendimiento) ---
   traccar:
-    image: traccar/traccar:latest
+    image: traccar/traccar:6.6
     container_name: traccar_server
     restart: unless-stopped
     depends_on:
       traccar_db:
         condition: service_healthy
+    environment:
+      CONFIG_USE_ENVIRONMENT_VARIABLES: "true"
+      DATABASE_DRIVER: "org.postgresql.Driver"
+      DATABASE_URL: "jdbc:postgresql://traccar_db:5432/${TRACCAR_DB_NAME:-traccar}"
+      DATABASE_USER: "${TRACCAR_DB_USER:-traccar}"
+      DATABASE_PASSWORD: "${TRACCAR_DB_PASSWORD:?Defina TRACCAR_DB_PASSWORD en .env}"
+      FORWARD_URL: "${TRACCAR_FORWARD_URL:-http://10.0.0.180:8000/api/webhooks/traccar/positions}"
+      FORWARD_HEADER: "X-Traccar-Secret: ${TRACCAR_WEBHOOK_SECRET:-tec360-traccar-webhook-secret}"
+      EVENT_FORWARD_URL: "${TRACCAR_EVENT_FORWARD_URL:-http://10.0.0.180:8000/api/webhooks/traccar/events}"
+      EVENT_FORWARD_HEADER: "X-Traccar-Secret: ${TRACCAR_WEBHOOK_SECRET:-tec360-traccar-webhook-secret}"
+      WEB_ORIGIN: "${TRACCAR_WEB_ORIGIN:-http://10.0.0.180:8000}"
     volumes:
       - ./traccar.xml:/opt/traccar/conf/traccar.xml:ro
       - traccar_logs:/opt/traccar/logs
     ports:
-      # Puerto Web / API REST de Traccar (accesible desde Rose Diamond 10.0.0.180)
+      # API REST privada (solo accesible desde Rose Diamond 10.0.0.180)
       - "8082:8082"
-      # Puertos comunes para protocolos GPS de hardware (TCP / UDP)
-      - "5000-5150:5000-5150"
-      - "5000-5150:5000-5150/udp"
+      # 12 Puertos de protocolos homologados (TCP + UDP)
+      - "5001:5001"
+      - "5001:5001/udp"
+      - "5002:5002"
+      - "5002:5002/udp"
+      - "5004:5004"
+      - "5004:5004/udp"
+      - "5006:5006"
+      - "5006:5006/udp"
+      - "5011:5011"
+      - "5011:5011/udp"
+      - "5013:5013"
+      - "5013:5013/udp"
+      - "5015:5015"
+      - "5015:5015/udp"
+      - "5016:5016"
+      - "5016:5016/udp"
+      - "5020:5020"
+      - "5020:5020/udp"
+      - "5023:5023"
+      - "5023:5023/udp"
+      - "5027:5027"
+      - "5027:5027/udp"
+      - "5055:5055"
+      - "5055:5055/udp"
     networks:
       - traccar_net
 

@@ -1,7 +1,17 @@
 from typing import Optional, List
 from datetime import datetime
+from urllib.parse import urlparse
 from uuid import UUID
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
+
+
+def _validate_https_video_url(value: Optional[str]) -> Optional[str]:
+    if value is None or value == "":
+        return None if value == "" else value
+    parsed = urlparse(value.strip())
+    if parsed.scheme.lower() != "https" or not parsed.netloc:
+        raise ValueError("video_url debe usar el esquema https:// con un dominio válido.")
+    return value.strip()
 
 
 class LessonSummary(BaseModel):
@@ -45,6 +55,11 @@ class LessonCreate(BaseModel):
     sort_order: int = 0
     is_free_preview: bool = False
 
+    @field_validator("video_url")
+    @classmethod
+    def check_video_url(cls, v: Optional[str]) -> Optional[str]:
+        return _validate_https_video_url(v)
+
 
 class LessonUpdate(BaseModel):
     title: Optional[str] = None
@@ -55,6 +70,11 @@ class LessonUpdate(BaseModel):
     sort_order: Optional[int] = None
     is_published: Optional[bool] = None
     is_free_preview: Optional[bool] = None
+
+    @field_validator("video_url")
+    @classmethod
+    def check_video_url(cls, v: Optional[str]) -> Optional[str]:
+        return _validate_https_video_url(v)
 
 
 class CourseBaseSchema(BaseModel):

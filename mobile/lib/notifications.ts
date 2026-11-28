@@ -1,5 +1,5 @@
 /**
- * Push Notification Service for Expo
+ * Push Notification Service for Expo (ORVA v4.5)
  * Handles: registration, permission requests, token storage, and notification handling
  * Safe for both Expo Go and Development / Production Builds
  */
@@ -7,6 +7,7 @@ import { isRunningInExpoGo } from 'expo';
 import * as Device from 'expo-device';
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
+import type * as ExpoNotifications from 'expo-notifications';
 import { fetchWithAuth } from './api';
 
 export type NotificationSubscription = {
@@ -16,11 +17,12 @@ export type NotificationSubscription = {
 // Expo Go on Android removed push notifications in SDK 53+ and throws an uncatchable Error if loaded
 const isExpoGoAndroid = isRunningInExpoGo() && Platform.OS === 'android';
 
-let Notifications: any = null;
+let Notifications: typeof ExpoNotifications | null = null;
 
 if (!isExpoGoAndroid) {
   try {
-    Notifications = require('expo-notifications');
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    Notifications = require('expo-notifications') as typeof ExpoNotifications;
     if (Notifications?.setNotificationHandler) {
       Notifications.setNotificationHandler({
         handleNotification: async () => ({
@@ -49,14 +51,12 @@ export async function registerForPushNotificationsAsync(): Promise<string | null
 
   if (!Notifications) return null;
 
-  // Push notifications only work on physical devices
   if (!Device.isDevice) {
     console.log('[Notifications] Must use physical device for push notifications');
     return null;
   }
 
   try {
-    // Check/request permission
     const { status: existingStatus } = await Notifications.getPermissionsAsync();
     let finalStatus = existingStatus;
 
@@ -81,13 +81,12 @@ export async function registerForPushNotificationsAsync(): Promise<string | null
     const token = tokenData?.data;
     console.log('[Notifications] Push token:', token);
 
-    // Android needs a notification channel
     if (Platform.OS === 'android') {
       await Notifications.setNotificationChannelAsync('default', {
         name: 'General',
         importance: Notifications.AndroidImportance.MAX,
         vibrationPattern: [0, 250, 250, 250],
-        lightColor: '#8b5cf6',
+        lightColor: '#5A29E4',
         sound: 'default',
       });
 
@@ -96,7 +95,7 @@ export async function registerForPushNotificationsAsync(): Promise<string | null
         importance: Notifications.AndroidImportance.HIGH,
         description: 'Notificaciones de servicios y actualizaciones',
         vibrationPattern: [0, 250, 250, 250],
-        lightColor: '#8b5cf6',
+        lightColor: '#5A29E4',
         sound: 'default',
       });
     }
@@ -132,7 +131,7 @@ export async function sendPushTokenToBackend(token: string): Promise<void> {
  * Add listener for incoming notifications (foreground)
  */
 export function addNotificationReceivedListener(
-  callback: (notification: any) => void
+  callback: (notification: ExpoNotifications.Notification) => void
 ): NotificationSubscription {
   if (!Notifications?.addNotificationReceivedListener) {
     return { remove: () => {} };
@@ -144,11 +143,10 @@ export function addNotificationReceivedListener(
  * Add listener for notification interactions (taps)
  */
 export function addNotificationResponseListener(
-  callback: (response: any) => void
+  callback: (response: ExpoNotifications.NotificationResponse) => void
 ): NotificationSubscription {
   if (!Notifications?.addNotificationResponseReceivedListener) {
     return { remove: () => {} };
   }
   return Notifications.addNotificationResponseReceivedListener(callback);
 }
-

@@ -5,18 +5,20 @@ import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "@/lib/utils"
 
 const badgeVariants = cva(
-  "inline-flex items-center justify-center rounded-full border px-2 py-0.5 text-xs font-medium w-fit whitespace-nowrap shrink-0 [&>svg]:size-3 gap-1 [&>svg]:pointer-events-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive transition-[color,box-shadow] overflow-hidden",
+  "inline-flex items-center justify-center rounded-none border px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-[0.12em] w-fit whitespace-nowrap shrink-0 [&>svg]:size-3 gap-1.5 [&>svg]:pointer-events-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B0B0D] dark:focus-visible:outline-[#E2E8F0] transition-colors motion-reduce:transition-none overflow-hidden",
   {
     variants: {
       variant: {
         default:
-          "border-transparent bg-primary text-primary-foreground [a&]:hover:bg-primary/90",
+          "border-[1.5px] border-[#0B0B0D] dark:border-[#E2E8F0] bg-[#5A29E4] text-[#FFFFFF] [a&]:hover:underline",
+        amber:
+          "border-[1.5px] border-[#0B0B0D] bg-[#E9A100] text-[#0B0B0D]",
         secondary:
-          "border-transparent bg-secondary text-secondary-foreground [a&]:hover:bg-secondary/90",
+          "border-[#64748B] bg-[#E8ECF4] text-[#0B0B0D] dark:bg-[#232429] dark:text-[#E2E8F0] [a&]:hover:bg-[#C8D0DF] dark:[a&]:hover:bg-[#2B2E38]",
         destructive:
-          "border-transparent bg-destructive text-white [a&]:hover:bg-destructive/90 focus-visible:ring-destructive/20 dark:focus-visible:ring-destructive/40 dark:bg-destructive/60",
+          "border-[1.5px] border-[#0B0B0D] dark:border-[#E2E8F0] bg-[#D91E36] text-[#FFFFFF] [a&]:hover:underline",
         outline:
-          "text-foreground [a&]:hover:bg-accent [a&]:hover:text-accent-foreground",
+          "border-[#64748B] bg-transparent text-[#0B0B0D] dark:text-[#E2E8F0] [a&]:hover:bg-[#C8D0DF] dark:[a&]:hover:bg-[#232429]",
       },
     },
     defaultVariants: {

@@ -1,12 +1,22 @@
 import React from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { COLORS, LIGHT_COLORS, MONO_FONT, RADIUS, TABULAR_NUMS, type ThemePolarity } from '@/constants/theme';
+import { useAppTheme } from '@/lib/theme-context';
 
-const RANK_CONFIG: Record<string, { label: string; emoji: string; color: string; bg: string; border: string }> = {
-  bronze: { label: 'Bronce', emoji: '🥉', color: '#cd7f32', bg: 'rgba(205,127,50,0.12)', border: 'rgba(205,127,50,0.3)' },
-  silver: { label: 'Plata', emoji: '🥈', color: '#94a3b8', bg: 'rgba(148,163,184,0.12)', border: 'rgba(148,163,184,0.3)' },
-  gold:   { label: 'Oro',   emoji: '🥇', color: '#eab308', bg: 'rgba(234,179,8,0.12)', border: 'rgba(234,179,8,0.3)' },
-  elite:  { label: 'Élite', emoji: '👑', color: '#8b5cf6', bg: 'rgba(139,92,246,0.12)', border: 'rgba(139,92,246,0.3)' },
+type IconName = keyof typeof Ionicons.glyphMap;
+
+interface RankConfigItem {
+  label: string;
+  icon: IconName;
+  variant: 'primary' | 'amber' | 'neutral';
+}
+
+const RANK_CONFIG: Record<string, RankConfigItem> = {
+  bronze: { label: 'BRONCE', icon: 'shield-outline', variant: 'neutral' },
+  silver: { label: 'PLATA', icon: 'ribbon-outline', variant: 'neutral' },
+  gold: { label: 'ORO', icon: 'medal-outline', variant: 'amber' },
+  elite: { label: 'ÉLITE', icon: 'diamond-outline', variant: 'primary' },
 };
 
 interface TechLevelProps {
@@ -28,44 +38,96 @@ export default function TechLevel({
   showPoints = false,
   showStars = true,
 }: TechLevelProps) {
+  const { palette, isDark } = useAppTheme();
   const config = RANK_CONFIG[rank] || RANK_CONFIG.bronze;
-  const fontSize = size === 'sm' ? 10 : 12;
+  const fontSize = size === 'sm' ? 10 : 11;
+  const iconSize = size === 'sm' ? 11 : 13;
+
+  const badgeBg =
+    config.variant === 'primary'
+      ? COLORS.primary
+      : config.variant === 'amber'
+        ? COLORS.amber
+        : palette.bgFlat;
+  const badgeFg =
+    config.variant === 'primary'
+      ? COLORS.onPrimary
+      : config.variant === 'amber'
+        ? COLORS.onAmber
+        : palette.text;
+  const badgeBorder =
+    config.variant === 'primary'
+      ? isDark
+        ? '#E2E8F0'
+        : '#0B0B0D'
+      : config.variant === 'amber'
+        ? '#0B0B0D'
+        : palette.border;
+
+  const starActiveColor = isDark ? COLORS.amber : COLORS.primary;
+  const filledStars = Math.round(rating);
 
   return (
-    <View style={styles.container}>
-      {/* Rank badge */}
-      <View style={[styles.badge, { backgroundColor: config.bg, borderColor: config.border }]}>
-        <Text style={{ fontSize: fontSize }}>{config.emoji}</Text>
-        <Text style={[styles.badgeLabel, { color: config.color, fontSize }]}>{config.label}</Text>
+    <View
+      style={styles.container}
+      accessible
+      accessibilityLabel={`Nivel ${config.label}${rating > 0 ? `, calificación ${rating.toFixed(1)} de 5` : ''}${showPoints ? `, ${points} puntos` : ''}`}
+    >
+      <View
+        style={[
+          styles.badge,
+          {
+            backgroundColor: badgeBg,
+            borderColor: badgeBorder,
+          },
+        ]}
+      >
+        <Ionicons name={config.icon} size={iconSize} color={badgeFg} />
+        <Text style={[styles.badgeLabel, { color: badgeFg, fontSize }]}>{config.label}</Text>
       </View>
 
-      {/* Stars */}
       {showStars && rating > 0 && (
         <View style={styles.starsRow}>
-          {[1, 2, 3, 4, 5].map(s => (
+          {[1, 2, 3, 4, 5].map((s) => (
             <Ionicons
               key={s}
-              name={s <= Math.round(rating) ? 'star' : 'star-outline'}
+              name={s <= filledStars ? 'star' : 'star-outline'}
               size={size === 'sm' ? 10 : 12}
-              color={s <= Math.round(rating) ? '#eab308' : '#334155'}
+              color={s <= filledStars ? starActiveColor : palette.border}
             />
           ))}
-          <Text style={[styles.ratingNum, { fontSize: size === 'sm' ? 9 : 11 }]}>
+          <Text
+            style={[
+              styles.ratingNum,
+              TABULAR_NUMS,
+              { color: palette.textSecondary, fontSize: size === 'sm' ? 10 : 11 },
+            ]}
+          >
             {rating.toFixed(1)}
           </Text>
         </View>
       )}
 
-      {/* Points */}
       {showPoints && (
-        <Text style={[styles.points, { color: config.color, fontSize: size === 'sm' ? 9 : 11 }]}>
-          {points} pts
+        <Text
+          style={[
+            styles.points,
+            TABULAR_NUMS,
+            { color: isDark ? palette.text : palette.primary, fontSize: size === 'sm' ? 10 : 11 },
+          ]}
+        >
+          {points} PTS
         </Text>
       )}
 
-      {/* Services */}
       {totalServices > 0 && (
-        <Text style={[styles.services, { fontSize: size === 'sm' ? 9 : 11 }]}>
+        <Text
+          style={[
+            styles.services,
+            TABULAR_NUMS,
+            { color: palette.textSecondary, fontSize: size === 'sm' ? 10 : 11 },
+          ]}
+        >
           · {totalServices} serv.
         </Text>
       )}
@@ -73,22 +135,55 @@ export default function TechLevel({
   );
 }
 
-/** Returns the border color for avatar ring based on rank */
-export function getRankBorderColor(rank?: string): string {
+/** Returns the ORVA v4.5 architectural border color for avatar ring based on rank and polarity. */
+export function getRankBorderColor(rank?: string, polarity: ThemePolarity = 'dark'): string {
   switch (rank) {
-    case 'elite': return '#8b5cf6';
-    case 'gold': return '#eab308';
-    case 'silver': return '#94a3b8';
-    default: return '#cd7f32';
+    case 'elite':
+      return polarity === 'light' ? LIGHT_COLORS.primary : COLORS.text;
+    case 'gold':
+      return polarity === 'light' ? '#0B0B0D' : COLORS.amber;
+    case 'silver':
+      return polarity === 'light' ? '#334155' : '#CBD5E1';
+    default:
+      return COLORS.borderNeutral;
   }
 }
 
 const styles = StyleSheet.create({
-  container: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 },
-  badge: { flexDirection: 'row', alignItems: 'center', gap: 3, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 20, borderWidth: 1 },
-  badgeLabel: { fontWeight: '700' },
-  starsRow: { flexDirection: 'row', alignItems: 'center', gap: 1 },
-  ratingNum: { color: '#8b8fa3', fontWeight: '600', marginLeft: 3 },
-  points: { fontWeight: '700', fontFamily: 'monospace' },
-  services: { color: '#555872' },
+  container: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 6,
+  },
+  badge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: RADIUS.sharp,
+    borderWidth: 1,
+  },
+  badgeLabel: {
+    fontWeight: '700',
+    letterSpacing: 0.6,
+  },
+  starsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+  },
+  ratingNum: {
+    fontWeight: '700',
+    fontFamily: MONO_FONT,
+    marginLeft: 3,
+  },
+  points: {
+    fontWeight: '700',
+    fontFamily: MONO_FONT,
+  },
+  services: {
+    fontWeight: '600',
+  },
 });

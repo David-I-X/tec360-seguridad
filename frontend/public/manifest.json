@@ -1,13 +1,13 @@
 {
-  "name": "Tec360 Seguridad",
-  "short_name": "Tec360",
-  "description": "Instalaciones vehiculares de GPS 4G y dashcams HD, equipo de reacción 24/7 y mecánica básica a domicilio con técnicos certificados en Colombia.",
+  "name": "ORVA — Control & Asistencia Vehicular",
+  "short_name": "ORVA",
+  "description": "Telemetría Traccar 10s, instalación OEM oculta de GPS 4G y dashcams, corte seguro 24/7 y mecánica preventiva en sitio con técnicos certificados en Colombia.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait",
-  "theme_color": "#050810",
-  "background_color": "#050810",
+  "theme_color": "#0B0B0D",
+  "background_color": "#0B0B0D",
   "categories": [
     "business",
     "utilities",

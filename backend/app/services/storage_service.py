@@ -82,8 +82,11 @@ class LocalStorageBackend(StorageBackend):
     BASE_DIR = "/opt/tec360-seguridad/uploads"
 
     def __init__(self):
-        # On Windows dev machines, use a relative path if needed
-        if os.name == "nt":
+        # Allow explicit override via UPLOAD_DIR; use local cwd on Windows or in test mode
+        configured_dir = os.getenv("UPLOAD_DIR")
+        if configured_dir:
+            self.BASE_DIR = configured_dir
+        elif os.name == "nt" or settings.ENVIRONMENT == "test":
             self.BASE_DIR = os.path.join(os.getcwd(), "uploads")
         os.makedirs(self.BASE_DIR, exist_ok=True)
 

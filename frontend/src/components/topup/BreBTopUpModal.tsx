@@ -7,6 +7,7 @@ import {
   CheckCircle2,
   Clock,
   Copy,
+  Loader2,
   QrCode,
   ShieldAlert,
   Upload,
@@ -20,6 +21,16 @@ import {
   type TopUpConfig,
   type TopUpRequestItem,
 } from "@/lib/api"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
 
 function resolveTopUpQrUrl(rawUrl?: string | null): string {
   const trimmed = (rawUrl || "").trim()
@@ -51,9 +62,6 @@ function formatCOP(amount: number): string {
   }).format(amount || 0)
 }
 
-/**
- * Comprime la captura en el navegador vía Canvas para ahorrar ancho de banda y CPU en backend.
- */
 async function compressReceiptOnClient(file: File): Promise<File> {
   if (typeof window === "undefined" || file.size <= 350_000) {
     return file
@@ -152,8 +160,6 @@ export function BreBTopUpModal({
     }
   }, [previewUrl])
 
-  if (!open && !submittedReq) return null
-
   const handleClose = () => {
     if (submitting) return
     if (previewUrl) URL.revokeObjectURL(previewUrl)
@@ -225,247 +231,335 @@ export function BreBTopUpModal({
   }
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center px-4 overflow-y-auto py-8 font-mono">
-      <div className="fixed inset-0 bg-black/80 backdrop-blur-sm" onClick={handleClose} />
-      <div className="bg-[#080F24] border border-slate-800 rounded-3xl p-6 w-full max-w-lg relative z-10 space-y-5 my-auto shadow-2xl">
+    <Dialog
+      open={open || Boolean(submittedReq)}
+      onOpenChange={(isOpen) => {
+        if (!isOpen) handleClose()
+      }}
+    >
+      <DialogContent
+        showCloseButton={false}
+        className="sm:max-w-lg max-h-[90vh] flex flex-col p-0 gap-0 overflow-hidden"
+      >
         {submittedReq ? (
-          <div className="py-5 text-center space-y-4">
-            <div className="w-14 h-14 rounded-full bg-amber-500/15 border border-amber-500/30 flex items-center justify-center mx-auto text-amber-400">
-              <Clock className="w-8 h-8" />
+          <div className="flex-1 overflow-y-auto overscroll-contain p-6 sm:p-8 text-center space-y-5">
+            <div className="w-14 h-14 rounded-none bg-[#E8ECF4] dark:bg-[#121317] border border-[#64748B] border-l-[3px] border-l-[#E9A100] dark:border-l-[#E9A100] flex items-center justify-center mx-auto text-[#0B0B0D] dark:text-[#E9A100]">
+              <Clock className="w-7 h-7" aria-hidden="true" />
             </div>
-            <div className="space-y-1">
-              <h3 className="text-lg font-bold text-slate-100">Comprobante en revisión</h3>
-              <p className="text-xs text-slate-300 leading-relaxed">
+            <DialogHeader className="text-center sm:text-center space-y-1">
+              <DialogTitle className="font-display text-lg font-bold text-[#0B0B0D] dark:text-[#E2E8F0]">
+                Comprobante en revisión
+              </DialogTitle>
+              <DialogDescription className="text-xs text-[#334155] dark:text-[#CBD5E1] leading-relaxed">
                 Recibimos tu solicitud por{" "}
-                <span className="font-bold text-emerald-400">
+                <strong className="font-mono text-[#0B0B0D] dark:text-[#E2E8F0] tabular-telemetry">
                   {formatCOP(submittedReq.amount)} COP
-                </span>
-                . Apenas validemos la transferencia verás el saldo acreditado automáticamente.
-              </p>
-            </div>
-            <div className="bg-[#0B132B] border border-slate-800 rounded-xl p-3 text-[11px] text-slate-400 space-y-1">
+                </strong>
+                . Al validar la transferencia se acreditará el saldo automáticamente.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="bg-[#E8ECF4] dark:bg-[#121317] border border-[#64748B] rounded-none p-3 text-[11px] font-mono text-[#334155] dark:text-[#CBD5E1] space-y-1 tabular-telemetry">
               <p>
                 ID solicitud:{" "}
-                <span className="text-slate-200 font-bold">{submittedReq.id.slice(0, 12)}</span>
+                <span className="text-[#0B0B0D] dark:text-[#E2E8F0] font-bold">
+                  {submittedReq.id.slice(0, 12)}
+                </span>
               </p>
               {submittedReq.reference_hint && (
                 <p>
                   Ref. indicada:{" "}
-                  <span className="text-slate-200 font-bold">{submittedReq.reference_hint}</span>
+                  <span className="text-[#0B0B0D] dark:text-[#E2E8F0] font-bold">
+                    {submittedReq.reference_hint}
+                  </span>
                 </p>
               )}
             </div>
-            <button
-              type="button"
-              onClick={handleClose}
-              className="w-full py-3 rounded-xl bg-blue-600 hover:bg-blue-500 font-bold text-white text-xs transition-all"
-            >
+            <Button type="button" onClick={handleClose} className="w-full">
               Entendido
-            </button>
+            </Button>
           </div>
         ) : (
           <>
-            <div className="flex items-start justify-between pb-3 border-b border-slate-800 gap-3">
-              <div>
-                <h3 className="text-sm font-bold text-slate-100 flex items-center gap-2">
-                  <Wallet className="w-4 h-4 text-blue-400" />
-                  <span>{title}</span>
-                </h3>
-                <p className="text-[11px] text-slate-400 mt-0.5">{subtitle}</p>
+            <DialogHeader className="shrink-0 p-5 border-b border-[#64748B] bg-[#E8ECF4] dark:bg-[#121317] flex-row items-start justify-between gap-3 space-y-0 text-left">
+              <div className="flex items-start gap-3 min-w-0">
+                <div className="w-9 h-9 rounded-none border border-[#64748B] bg-[#FFFFFF] dark:bg-[#16181D] text-[#0B0B0D] dark:text-[#E2E8F0] flex items-center justify-center shrink-0">
+                  <Wallet className="w-4 h-4" aria-hidden="true" />
+                </div>
+                <div className="min-w-0">
+                  <DialogTitle className="font-display text-sm sm:text-base font-bold text-[#0B0B0D] dark:text-[#E2E8F0]">
+                    {title}
+                  </DialogTitle>
+                  <DialogDescription className="text-[11px] sm:text-xs text-[#334155] dark:text-[#CBD5E1] mt-0.5">
+                    {subtitle}
+                  </DialogDescription>
+                </div>
               </div>
               <button
                 type="button"
                 onClick={handleClose}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800"
+                disabled={submitting}
+                aria-label="Cerrar recarga Bre-B"
+                className="h-8 w-8 rounded-none border border-[#64748B] bg-[#FFFFFF] dark:bg-[#16181D] text-[#0B0B0D] dark:text-[#E2E8F0] hover:bg-[#C8D0DF] dark:hover:bg-[#232429] inline-flex items-center justify-center shrink-0 cursor-pointer transition-colors motion-reduce:transition-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B0B0D] dark:focus-visible:outline-[#E2E8F0] disabled:opacity-50"
               >
-                <X className="w-4 h-4" />
+                <X className="w-4 h-4" aria-hidden="true" />
               </button>
-            </div>
+            </DialogHeader>
 
             {loadingConfig ? (
-              <div className="py-10 text-center text-xs text-slate-400">
-                Cargando datos Bre-B...
+              <div
+                className="py-12 flex flex-col items-center justify-center gap-3 text-xs font-mono text-[#334155] dark:text-[#CBD5E1]"
+                role="status"
+                aria-live="polite"
+              >
+                <Loader2 className="h-6 w-6 motion-safe:animate-spin text-[#0B0B0D] dark:text-[#E2E8F0]" aria-hidden="true" />
+                <span>Cargando datos Bre-B...</span>
               </div>
             ) : config && !config.can_request ? (
-              <div className="rounded-2xl bg-amber-500/10 border border-amber-500/30 p-4 text-center space-y-2">
-                <ShieldAlert className="w-8 h-8 text-amber-400 mx-auto" />
-                <p className="text-xs font-bold text-amber-200">Recarga gestionada por tu Taller</p>
-                <p className="text-[11px] text-slate-300">
-                  {config.blocked_reason ||
-                    "Solo el dueño o gerente del taller puede solicitar recargas."}
-                </p>
+              <div className="p-5">
+                <div className="rounded-none bg-[#E8ECF4] dark:bg-[#121317] border border-[#64748B] border-l-[3px] border-l-[#E9A100] dark:border-l-[#E9A100] p-4 text-center space-y-2">
+                  <ShieldAlert
+                    className="w-8 h-8 text-[#0B0B0D] dark:text-[#E9A100] mx-auto"
+                    aria-hidden="true"
+                  />
+                  <p className="text-xs font-bold text-[#0B0B0D] dark:text-[#E2E8F0]">
+                    Recarga gestionada por tu Taller
+                  </p>
+                  <p className="text-[11px] text-[#334155] dark:text-[#CBD5E1]">
+                    {config.blocked_reason ||
+                      "Solo el dueño o gerente del taller puede solicitar recargas."}
+                  </p>
+                </div>
               </div>
             ) : (
-              <form onSubmit={handleSubmit} className="space-y-4">
-                {/* Datos Bre-B */}
-                <div className="rounded-2xl bg-[#0B132B] border border-slate-800 p-4 flex items-center gap-4">
-                  <div className="flex-1 space-y-1.5 min-w-0">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-blue-400 block">
-                      Llave Bre-B / Nequi / Bancolombia
-                    </span>
-                    <p className="text-xs text-slate-300">
-                      {config?.payee_name || "Tec360 Seguridad"}
-                    </p>
-                    <p className="text-base font-black text-white select-all truncate">
-                      {config?.payee_key || "Llave por configurar"}
-                    </p>
-                    {config?.payee_key && (
-                      <button
-                        type="button"
-                        onClick={handleCopyKey}
-                        className="inline-flex items-center gap-1.5 text-[11px] px-2.5 py-1 rounded-lg bg-blue-600/20 border border-blue-500/30 text-blue-300 hover:bg-blue-600/30 transition-colors"
-                      >
-                        {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                        <span>{copied ? "Llave copiada" : "Copiar llave"}</span>
-                      </button>
+              <form onSubmit={handleSubmit} className="flex-1 flex flex-col min-h-0">
+                <div className="flex-1 overflow-y-auto overscroll-contain p-5 space-y-4">
+                  {/* Datos Bre-B */}
+                  <div className="rounded-none bg-[#E8ECF4] dark:bg-[#121317] border border-[#64748B] border-l-[3px] border-l-[#5A29E4] dark:border-l-[3px] dark:border-l-[#5A29E4] p-4 flex items-center gap-4">
+                    <div className="flex-1 space-y-1.5 min-w-0">
+                      <span className="text-[10px] font-mono font-bold uppercase tracking-[0.12em] text-[#334155] dark:text-[#CBD5E1] block">
+                        Llave Bre-B / Nequi / Bancolombia
+                      </span>
+                      <p className="text-xs font-semibold text-[#0B0B0D] dark:text-[#E2E8F0]">
+                        {config?.payee_name || "ORVA Seguridad"}
+                      </p>
+                      <p className="text-base font-mono font-black text-[#0B0B0D] dark:text-[#E2E8F0] select-all truncate tabular-telemetry">
+                        {config?.payee_key || "Llave por configurar"}
+                      </p>
+                      {config?.payee_key && (
+                        <button
+                          type="button"
+                          onClick={handleCopyKey}
+                          className="inline-flex items-center gap-1.5 text-[11px] font-mono font-semibold px-2.5 py-1 rounded-none bg-[#FFFFFF] dark:bg-[#16181D] border border-[#64748B] text-[#0B0B0D] dark:text-[#E2E8F0] hover:bg-[#D8DEE9] dark:hover:bg-[#232429] transition-colors motion-reduce:transition-none cursor-pointer focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B0B0D] dark:focus-visible:outline-[#E2E8F0]"
+                        >
+                          {copied ? (
+                            <Check className="w-3.5 h-3.5 text-[#5A29E4] dark:text-[#E2E8F0]" aria-hidden="true" />
+                          ) : (
+                            <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+                          )}
+                          <span>{copied ? "Llave copiada" : "Copiar llave"}</span>
+                        </button>
+                      )}
+                    </div>
+
+                    {config?.qr_url ? (
+                      /* eslint-disable-next-line @next/next/no-img-element */
+                      <img
+                        src={resolveTopUpQrUrl(config.qr_url)}
+                        alt="QR Bre-B ORVA"
+                        width={96}
+                        height={96}
+                        className="w-24 h-24 rounded-none border border-[#64748B] bg-[#FFFFFF] p-1 object-contain shrink-0"
+                      />
+                    ) : (
+                      <div className="w-24 h-24 rounded-none bg-[#FFFFFF] dark:bg-[#16181D] border border-[#64748B] flex items-center justify-center shrink-0 text-[#334155] dark:text-[#CBD5E1]">
+                        <QrCode className="w-9 h-9" aria-hidden="true" />
+                      </div>
                     )}
                   </div>
 
-                  {config?.qr_url ? (
-                    /* eslint-disable-next-line @next/next/no-img-element */
-                    <img
-                      src={resolveTopUpQrUrl(config.qr_url)}
-                      alt="QR Bre-B Tec360"
-                      className="w-24 h-24 rounded-xl bg-white p-1 object-contain shrink-0"
+                  {/* Montos */}
+                  <div className="space-y-2">
+                    <Label
+                      htmlFor="breb-amount"
+                      className="text-xs font-mono uppercase tracking-[0.06em] font-bold text-[#0B0B0D] dark:text-[#E2E8F0]"
+                    >
+                      Monto transferido (COP)
+                    </Label>
+                    <div
+                      role="group"
+                      aria-label="Montos sugeridos"
+                      className="grid grid-cols-2 sm:grid-cols-4 gap-2"
+                    >
+                      {presetAmounts.map((preset) => {
+                        const isSelected = Number(amountInput) === preset
+                        return (
+                          <button
+                            key={preset}
+                            type="button"
+                            aria-pressed={isSelected}
+                            onClick={() => setAmountInput(String(preset))}
+                            className={`py-2 rounded-none font-mono font-bold text-xs border transition-colors motion-reduce:transition-none cursor-pointer tabular-telemetry focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B0B0D] dark:focus-visible:outline-[#E2E8F0] ${
+                              isSelected
+                                ? "bg-[#E8ECF4] dark:bg-[#121317] text-[#0B0B0D] dark:text-[#E2E8F0] border-[#0B0B0D] dark:border-[#E2E8F0] border-l-[3px] border-l-[#5A29E4] dark:border-l-[#E2E8F0]"
+                                : "bg-[#FFFFFF] dark:bg-[#16181D] border-[#64748B] text-[#0B0B0D] dark:text-[#E2E8F0] hover:bg-[#E8ECF4] dark:hover:bg-[#232429]"
+                            }`}
+                          >
+                            {formatCOP(preset)}
+                          </button>
+                        )
+                      })}
+                    </div>
+                    <div className="relative">
+                      <span
+                        aria-hidden="true"
+                        className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 font-mono text-xs font-bold text-[#334155] dark:text-[#CBD5E1]"
+                      >
+                        $
+                      </span>
+                      <Input
+                        id="breb-amount"
+                        name="amount"
+                        type="text"
+                        inputMode="numeric"
+                        value={amountInput}
+                        onChange={(e) => setAmountInput(e.target.value.replace(/[^0-9]/g, ""))}
+                        placeholder="50000"
+                        className="pl-7 rounded-none font-mono tabular-telemetry"
+                        required
+                      />
+                    </div>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label
+                      htmlFor="breb-reference"
+                      className="text-xs font-mono uppercase tracking-[0.06em] font-bold text-[#0B0B0D] dark:text-[#E2E8F0]"
+                    >
+                      Referencia o últimos 4 dígitos (opcional)
+                    </Label>
+                    <Input
+                      id="breb-reference"
+                      name="reference_hint"
+                      type="text"
+                      maxLength={12}
+                      autoComplete="off"
+                      value={referenceHint}
+                      onChange={(e) => setReferenceHint(e.target.value)}
+                      placeholder="Ej: M1234 o 4821"
+                      className="rounded-none font-mono tabular-telemetry"
                     />
-                  ) : (
-                    <div className="w-24 h-24 rounded-xl bg-[#080F24] border border-slate-800 flex items-center justify-center shrink-0 text-slate-500">
-                      <QrCode className="w-9 h-9" />
+                  </div>
+
+                  {/* Comprobante */}
+                  <div className="space-y-1.5">
+                    <Label
+                      htmlFor="breb-receipt-trigger"
+                      className="text-xs font-mono uppercase tracking-[0.06em] font-bold text-[#0B0B0D] dark:text-[#E2E8F0]"
+                    >
+                      Captura del comprobante
+                    </Label>
+                    <input
+                      id="breb-receipt-input"
+                      ref={fileInputRef}
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      tabIndex={-1}
+                      onChange={handleFileChange}
+                      className="hidden"
+                    />
+                    <button
+                      id="breb-receipt-trigger"
+                      type="button"
+                      onClick={() => fileInputRef.current?.click()}
+                      disabled={compressing || submitting}
+                      className="w-full rounded-none border border-dashed border-[#64748B] hover:bg-[#E8ECF4] dark:hover:bg-[#232429] bg-[#FFFFFF] dark:bg-[#16181D] p-3.5 transition-colors motion-reduce:transition-none text-left cursor-pointer focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B0B0D] dark:focus-visible:outline-[#E2E8F0]"
+                    >
+                      {compressing ? (
+                        <p className="text-xs font-mono text-[#0B0B0D] dark:text-[#E2E8F0] text-center">
+                          Optimizando imagen...
+                        </p>
+                      ) : receiptFile && previewUrl ? (
+                        <div className="flex items-center gap-3">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={previewUrl}
+                            alt="Vista previa comprobante"
+                            width={48}
+                            height={48}
+                            className="w-12 h-12 rounded-none object-cover border border-[#64748B] shrink-0"
+                          />
+                          <div className="flex-1 min-w-0">
+                            <p className="text-xs font-bold text-[#0B0B0D] dark:text-[#E2E8F0] truncate">
+                              {receiptFile.name}
+                            </p>
+                            <p className="text-[10px] font-mono text-[#334155] dark:text-[#CBD5E1] tabular-telemetry">
+                              {(receiptFile.size / 1024).toFixed(0)} KB · clic para cambiar
+                            </p>
+                          </div>
+                          <CheckCircle2
+                            className="w-5 h-5 text-[#5A29E4] dark:text-[#E2E8F0] shrink-0"
+                            aria-hidden="true"
+                          />
+                        </div>
+                      ) : (
+                        <div className="flex flex-col items-center gap-1 py-2 text-center">
+                          <Upload
+                            className="w-5 h-5 text-[#0B0B0D] dark:text-[#E2E8F0]"
+                            aria-hidden="true"
+                          />
+                          <span className="text-xs font-bold text-[#0B0B0D] dark:text-[#E2E8F0]">
+                            Subir captura del comprobante
+                          </span>
+                          <span className="text-[10px] font-mono text-[#334155] dark:text-[#CBD5E1]">
+                            JPG, PNG o WEBP · compresión automática
+                          </span>
+                        </div>
+                      )}
+                    </button>
+                  </div>
+
+                  {config && !config.enabled && (
+                    <div className="flex items-center gap-2 text-xs text-[#0B0B0D] dark:text-[#E2E8F0] bg-[#E8ECF4] dark:bg-[#121317] p-2.5 rounded-none border border-[#64748B] border-l-[3px] border-l-[#E9A100] dark:border-l-[#E9A100]">
+                      <ShieldAlert
+                        className="w-4 h-4 text-[#0B0B0D] dark:text-[#E9A100] shrink-0"
+                        aria-hidden="true"
+                      />
+                      <span>Recargas Bre-B en configuración por el administrador.</span>
+                    </div>
+                  )}
+
+                  {error && (
+                    <div className="flex items-center gap-2 text-xs text-[#0B0B0D] dark:text-[#E2E8F0] bg-[#FFFFFF] dark:bg-[#16181D] p-2.5 rounded-none border border-[#64748B] border-l-[3px] border-l-[#D91E36] dark:border-l-[#D91E36]">
+                      <AlertCircle className="w-4 h-4 text-[#D91E36] shrink-0" aria-hidden="true" />
+                      <span>{error}</span>
                     </div>
                   )}
                 </div>
 
-                {/* Montos */}
-                <div className="space-y-2">
-                  <label className="text-[11px] text-slate-400 font-semibold block">
-                    2. Monto transferido (COP)
-                  </label>
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                    {presetAmounts.map((preset) => (
-                      <button
-                        key={preset}
-                        type="button"
-                        onClick={() => setAmountInput(String(preset))}
-                        className={`py-2 rounded-xl font-bold text-xs transition-all ${
-                          Number(amountInput) === preset
-                            ? "bg-[#0B1736] text-[#93C5FD] border border-[#1E3A8A]"
-                            : "bg-[#0B132B] border border-slate-800 text-slate-300 hover:text-white"
-                        }`}
-                      >
-                        {formatCOP(preset)}
-                      </button>
-                    ))}
-                  </div>
-                  <div className="relative">
-                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 font-bold">
-                      $
-                    </span>
-                    <input
-                      type="number"
-                      min={config?.min_amount ?? 10000}
-                      max={config?.max_amount ?? 2000000}
-                      value={amountInput}
-                      onChange={(e) => setAmountInput(e.target.value)}
-                      placeholder="50000"
-                      className="w-full bg-[#0B132B] border border-slate-800 rounded-xl py-2.5 pl-7 pr-4 text-xs text-white outline-none focus:ring-1 focus:ring-blue-500"
-                    />
-                  </div>
-                </div>
-
-                <div className="space-y-1.5">
-                  <label className="text-[11px] text-slate-400 font-semibold block">
-                    Referencia o últimos 4 dígitos (opcional)
-                  </label>
-                  <input
-                    type="text"
-                    maxLength={12}
-                    value={referenceHint}
-                    onChange={(e) => setReferenceHint(e.target.value)}
-                    placeholder="Ej: M1234 o 4821"
-                    className="w-full bg-[#0B132B] border border-slate-800 rounded-xl py-2 px-3 text-xs text-white outline-none focus:ring-1 focus:ring-blue-500"
-                  />
-                </div>
-
-                {/* Comprobante */}
-                <div className="space-y-1.5">
-                  <label className="text-[11px] text-slate-400 font-semibold block">
-                    3. Captura del comprobante
-                  </label>
-                  <input
-                    ref={fileInputRef}
-                    type="file"
-                    accept="image/jpeg,image/png,image/webp"
-                    onChange={handleFileChange}
-                    className="hidden"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => fileInputRef.current?.click()}
-                    disabled={compressing || submitting}
-                    className="w-full rounded-2xl border border-dashed border-slate-700 hover:border-blue-500/60 bg-[#0B132B] p-3.5 transition-colors text-left"
+                <div className="shrink-0 p-5 border-t border-[#64748B] bg-[#E8ECF4] dark:bg-[#121317]">
+                  <Button
+                    type="submit"
+                    size="lg"
+                    disabled={submitting || compressing || config?.enabled === false}
+                    className="w-full tabular-telemetry"
                   >
-                    {compressing ? (
-                      <p className="text-xs text-blue-300 text-center">Optimizando imagen...</p>
-                    ) : receiptFile && previewUrl ? (
-                      <div className="flex items-center gap-3">
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img
-                          src={previewUrl}
-                          alt="Vista previa comprobante"
-                          className="w-12 h-12 rounded-lg object-cover border border-slate-700"
-                        />
-                        <div className="flex-1 min-w-0">
-                          <p className="text-xs font-bold text-slate-100 truncate">
-                            {receiptFile.name}
-                          </p>
-                          <p className="text-[10px] text-slate-400">
-                            {(receiptFile.size / 1024).toFixed(0)} KB · clic para cambiar
-                          </p>
-                        </div>
-                        <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0" />
-                      </div>
+                    {submitting ? (
+                      <>
+                        <Loader2 className="h-4 w-4 motion-safe:animate-spin" aria-hidden="true" />
+                        <span>Enviando comprobante...</span>
+                      </>
                     ) : (
-                      <div className="flex flex-col items-center gap-1 py-2 text-center">
-                        <Upload className="w-5 h-5 text-blue-400" />
-                        <span className="text-xs font-bold text-slate-200">
-                          Subir captura del comprobante
-                        </span>
-                        <span className="text-[10px] text-slate-400">
-                          JPG, PNG o WEBP · compresión automática
-                        </span>
-                      </div>
+                      <span>
+                        Enviar comprobante ({formatCOP(Number(amountInput) || 0)})
+                      </span>
                     )}
-                  </button>
+                  </Button>
                 </div>
-
-                {config && !config.enabled && (
-                  <div className="flex items-center gap-2 text-xs text-amber-300 bg-amber-500/10 p-2.5 rounded-xl border border-amber-500/20">
-                    <ShieldAlert className="w-4 h-4 shrink-0" />
-                    <span>Recargas Bre-B en configuración por el administrador.</span>
-                  </div>
-                )}
-
-                {error && (
-                  <div className="flex items-center gap-2 text-xs text-rose-400 bg-rose-500/10 p-2.5 rounded-xl border border-rose-500/20">
-                    <AlertCircle className="w-4 h-4 shrink-0" />
-                    <span>{error}</span>
-                  </div>
-                )}
-
-                <button
-                  type="submit"
-                  disabled={submitting || compressing || config?.enabled === false}
-                  className="w-full py-3 rounded-xl bg-blue-600 hover:bg-blue-500 font-bold text-white text-xs shadow-lg transition-all disabled:opacity-50"
-                >
-                  {submitting
-                    ? "Enviando comprobante..."
-                    : `Enviar comprobante (${formatCOP(Number(amountInput) || 0)})`}
-                </button>
               </form>
             )}
           </>
         )}
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   )
 }

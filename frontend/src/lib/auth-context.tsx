@@ -7,6 +7,7 @@
 
 import { createContext, useContext, useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
+import { Loader2 } from "lucide-react"
 import {
   requestOTP as apiRequestOTP,
   verifyOTP as apiVerifyOTP,
@@ -248,6 +249,27 @@ export function useAuth() {
 // COMPONENTE PARA PROTEGER RUTAS
 // ============================================
 
+function AuthLoadingFallback() {
+  return (
+    <main className="min-h-[calc(100dvh-3.5rem)] lg:min-h-[calc(100dvh-4rem)] flex flex-col items-center justify-center bg-[#D8DEE9] dark:bg-[#0B0B0D] text-[#0B0B0D] dark:text-[#E2E8F0]">
+      <h1 className="sr-only">Verificando sesión ORVA</h1>
+      <div
+        role="status"
+        aria-live="polite"
+        className="flex flex-col items-center justify-center gap-3"
+      >
+        <Loader2
+          className="h-8 w-8 motion-safe:animate-spin text-[#0B0B0D] dark:text-[#E2E8F0]"
+          aria-hidden="true"
+        />
+        <span className="text-xs font-mono uppercase tracking-[0.14em] text-[#334155] dark:text-[#CBD5E1]">
+          Verificando sesión ORVA...
+        </span>
+      </div>
+    </main>
+  )
+}
+
 interface ProtectedRouteProps {
   children: React.ReactNode
   requireOnboarding?: boolean
@@ -283,16 +305,17 @@ export function ProtectedRoute({
       return
     }
 
-    // Verificar roles permitidos
-    if (allowedRoles && allowedRoles.length > 0 && user?.role) {
-      if (!allowedRoles.includes(user.role)) {
-        // Role-aware redirect when user doesn't have the required role
+    // Verificar roles permitidos (fail-closed si falta user.role)
+    if (allowedRoles && allowedRoles.length > 0) {
+      if (!user?.role || !allowedRoles.includes(user.role)) {
         const fallback =
-          user.role === "company_admin"
+          user?.role === "company_admin"
             ? "/taller/dashboard"
-            : user.role === "technician" || user.role === "reaction_team"
+            : user?.role === "technician" || user?.role === "reaction_team"
             ? "/tecnicos/dashboard"
-            : "/servicios"
+            : user?.role
+            ? "/servicios"
+            : redirectTo
         router.push(fallback)
         return
       }
@@ -310,11 +333,7 @@ export function ProtectedRoute({
 
   // Mostrar loading mientras carga
   if (isLoading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
-      </div>
-    )
+    return <AuthLoadingFallback />
   }
 
   // Si no está autenticado, no mostrar nada (ya redirigió)
@@ -322,8 +341,8 @@ export function ProtectedRoute({
     return null
   }
 
-  // Si no tiene el rol permitido, no mostrar nada
-  if (allowedRoles && allowedRoles.length > 0 && user?.role && !allowedRoles.includes(user.role)) {
+  // Si no tiene el rol permitido (incluyendo user.role ausente), no mostrar nada
+  if (allowedRoles && allowedRoles.length > 0 && (!user?.role || !allowedRoles.includes(user.role))) {
     return null
   }
 
@@ -375,11 +394,7 @@ export function PublicOnlyRoute({
 
   // Mostrar loading mientras carga
   if (isLoading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
-      </div>
-    )
+    return <AuthLoadingFallback />
   }
 
   // Si está autenticado, no mostrar nada (ya redirigió)

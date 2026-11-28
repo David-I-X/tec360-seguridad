@@ -1,24 +1,53 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
-  View, Text, StyleSheet, FlatList, TouchableOpacity,
-  ActivityIndicator, RefreshControl, ScrollView, Linking,
+  ActivityIndicator,
+  FlatList,
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { type Href, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { fetchWithAuth } from '@/lib/api';
-import { COLORS, NEU, RADIUS } from '@/constants/theme';
-import { NeuIcon } from '@/components/neu';
+import { safeOpenHttpsUrl } from '@/lib/safe-url';
+import {
+  COLORS,
+  DOCK_CLEARANCE,
+  MONO_FONT,
+  NEU,
+  RADIUS,
+  SPACING,
+  TABULAR_NUMS,
+} from '@/constants/theme';
+import { useAppTheme } from '@/lib/theme-context';
+import { type LedTone, NeuFlatReadout, NeuIcon, StatusLed } from '@/components/neu';
 
-const statusConfig: Record<string, { label: string; color: string; bg: string }> = {
-  pending:     { label: 'Pendiente',   color: COLORS.yellow,       bg: 'rgba(251,191,36,0.14)' },
-  assigned:    { label: 'Asignado',    color: COLORS.primaryLight, bg: 'rgba(139,92,246,0.16)' },
-  en_route:    { label: 'En camino',   color: COLORS.blue,         bg: 'rgba(96,165,250,0.16)' },
-  arrived:     { label: 'Llegó',       color: COLORS.orange,       bg: 'rgba(251,146,60,0.16)' },
-  in_progress: { label: 'En progreso', color: COLORS.primaryLight, bg: 'rgba(139,92,246,0.22)' },
-  completed:   { label: 'Completado',  color: COLORS.green,        bg: 'rgba(52,211,153,0.16)' },
-  confirmed:   { label: 'Completado',  color: COLORS.green,        bg: 'rgba(52,211,153,0.16)' },
-  cancelled:   { label: 'Cancelado',   color: COLORS.red,          bg: 'rgba(248,113,113,0.16)' },
+interface TechJobItem {
+  id: string;
+  title?: string;
+  status: string;
+  service_city?: string | null;
+  service_address?: string | null;
+  scheduled_date?: string | null;
+  warranty_status?: string | null;
+  warranty_days_left?: number | null;
+  factus_bill_number?: string | number | null;
+  technician_invoice_url?: string | null;
+}
+
+const STATUS_META: Record<string, { label: string; led: LedTone }> = {
+  pending: { label: 'Pendiente', led: 'amber' },
+  assigned: { label: 'Asignado', led: 'violet' },
+  en_route: { label: 'En camino', led: 'violet' },
+  arrived: { label: 'Llegó', led: 'amber' },
+  in_progress: { label: 'En progreso', led: 'violet' },
+  completed: { label: 'Completado', led: 'violet' },
+  confirmed: { label: 'Completado', led: 'violet' },
+  cancelled: { label: 'Cancelado', led: 'red' },
 };
 
 type JobFilter = 'all' | 'active' | 'completed' | 'warranty_active' | 'warranty_expired';
@@ -26,7 +55,14 @@ type JobFilter = 'all' | 'active' | 'completed' | 'warranty_active' | 'warranty_
 export default function TechJobsScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const [services, setServices] = useState<any[]>([]);
+  const { palette, isDark } = useAppTheme();
+  const accentFg = isDark ? palette.text : palette.primary;
+  const accentBorder = isDark ? '#E2E8F0' : '#0B0B0D';
+  const raisedSurface = isDark ? NEU.raised : NEU.raisedLight;
+  const raisedSmSurface = isDark ? NEU.raisedSm : NEU.raisedLight;
+  const insetSurface = isDark ? NEU.inset : NEU.insetLight;
+
+  const [services, setServices] = useState<TechJobItem[]>([]);
   const [filter, setFilter] = useState<JobFilter>('all');
   const [isLoading, setIsLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -34,20 +70,32 @@ export default function TechJobsScreen() {
   const load = useCallback(async () => {
     try {
       const res = await fetchWithAuth('/services?page_size=50');
-      const data = await res.json();
-      const list = data.services || data.items || [];
-      setServices(Array.isArray(list) ? list : []);
-    } catch (e) { console.error(e); }
-    finally { setIsLoading(false); setRefreshing(false); }
+      if (res.ok) {
+        const data = (await res.json()) as
+          | TechJobItem[]
+          | { services?: TechJobItem[]; items?: TechJobItem[] };
+        const list = Array.isArray(data) ? data : data.services || data.items || [];
+        setServices(Array.isArray(list) ? list : []);
+      }
+    } catch (e) {
+      console.error(e);
+    } finally {
+      setIsLoading(false);
+      setRefreshing(false);
+    }
   }, []);
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    load();
+  }, [load]);
 
   const filteredServices = services.filter((item) => {
     const isActive = ['assigned', 'en_route', 'arrived', 'in_progress'].includes(item.status);
     const isCompleted = ['completed', 'confirmed'].includes(item.status);
-    const isWarrantyActive = isCompleted && (item.warranty_status === 'active' || (item.warranty_days_left ?? 30) > 0);
-    const isWarrantyExpired = isCompleted && (item.warranty_status === 'expired' || item.warranty_days_left === 0);
+    const isWarrantyActive =
+      isCompleted && (item.warranty_status === 'active' || (item.warranty_days_left ?? 30) > 0);
+    const isWarrantyExpired =
+      isCompleted && (item.warranty_status === 'expired' || item.warranty_days_left === 0);
 
     if (filter === 'active') return isActive;
     if (filter === 'completed') return isCompleted;
@@ -57,7 +105,11 @@ export default function TechJobsScreen() {
   });
 
   if (isLoading) {
-    return <View style={styles.centered}><ActivityIndicator size="large" color={COLORS.primary} /></View>;
+    return (
+      <View style={[styles.centered, { backgroundColor: palette.bg }]}>
+        <ActivityIndicator size="large" color={accentFg} />
+      </View>
+    );
   }
 
   const filterTabs: { key: JobFilter; label: string }[] = [
@@ -69,16 +121,27 @@ export default function TechJobsScreen() {
   ];
 
   return (
-    <View style={[styles.container, { paddingTop: insets.top + 16 }]}>
+    <View
+      style={[
+        styles.container,
+        { backgroundColor: palette.bg, paddingTop: Math.max(insets.top, 16) + SPACING.sm },
+      ]}
+    >
       <View style={styles.header}>
-        <Text style={styles.headerTitle}>Mis Trabajos</Text>
-        <View style={styles.countWell}>
-          <Text style={styles.headerCount}>{filteredServices.length}</Text>
-        </View>
+        <Text style={[styles.headerTitle, { color: palette.text }]}>Mis Trabajos</Text>
+        <NeuFlatReadout style={styles.countWell}>
+          <Text style={[styles.headerCount, { color: palette.text }]}>
+            {filteredServices.length}
+          </Text>
+        </NeuFlatReadout>
       </View>
 
       {/* Filter Chips */}
-      <View style={{ maxHeight: 44, marginBottom: 16 }}>
+      <View
+        style={styles.filterWrap}
+        accessibilityRole="radiogroup"
+        accessibilityLabel="Filtrar lista de trabajos"
+      >
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
@@ -87,16 +150,29 @@ export default function TechJobsScreen() {
           {filterTabs.map((tab) => {
             const active = filter === tab.key;
             return (
-              <TouchableOpacity
+              <Pressable
                 key={tab.key}
-                style={[styles.filterChip, active ? styles.filterChipActive : NEU.raisedSm]}
+                accessibilityRole="radio"
+                accessibilityState={{ selected: active }}
+                accessibilityLabel={tab.label}
+                style={({ pressed }) => [
+                  styles.filterChip,
+                  active
+                    ? { backgroundColor: COLORS.primary, borderColor: accentBorder }
+                    : [raisedSmSurface, { borderColor: palette.borderNeutral }],
+                  pressed && { opacity: 0.85 },
+                ]}
                 onPress={() => setFilter(tab.key)}
-                activeOpacity={0.8}
               >
-                <Text style={[styles.filterChipText, active && styles.filterChipTextActive]}>
+                <Text
+                  style={[
+                    styles.filterChipText,
+                    { color: active ? COLORS.onPrimary : palette.text },
+                  ]}
+                >
                   {tab.label}
                 </Text>
-              </TouchableOpacity>
+              </Pressable>
             );
           })}
         </ScrollView>
@@ -104,92 +180,149 @@ export default function TechJobsScreen() {
 
       <FlatList
         data={filteredServices}
-        keyExtractor={item => item.id?.toString()}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); load(); }} tintColor={COLORS.primary} colors={[COLORS.primary]} progressBackgroundColor={COLORS.surface} />}
-        contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 110 }}
+        keyExtractor={(item) => String(item.id)}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={() => {
+              setRefreshing(true);
+              load();
+            }}
+            tintColor={palette.text}
+            colors={[accentFg]}
+            progressBackgroundColor={palette.surface}
+          />
+        }
+        contentContainerStyle={styles.listContent}
         renderItem={({ item }) => {
-          const cfg = statusConfig[item.status] || { label: item.status, color: COLORS.textSecondary, bg: 'rgba(255,255,255,0.06)' };
+          const meta = STATUS_META[item.status] || {
+            label: item.status,
+            led: 'neutral' as LedTone,
+          };
           const isActive = ['assigned', 'en_route', 'arrived', 'in_progress'].includes(item.status);
           const isCompleted = ['completed', 'confirmed'].includes(item.status);
-          const hasActiveWarranty = isCompleted && (item.warranty_status === 'active' || (item.warranty_days_left ?? 30) > 0);
+          const hasActiveWarranty =
+            isCompleted &&
+            (item.warranty_status === 'active' || (item.warranty_days_left ?? 30) > 0);
           const daysLeft = item.warranty_days_left ?? 30;
 
           return (
-            <TouchableOpacity
-              style={[styles.card, isActive && styles.cardActive]}
-              onPress={() => router.push(`/(tech)/service/${item.id}` as any)}
-              activeOpacity={0.85}
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`Abrir servicio ${item.title || 'sin título'}, ${meta.label}`}
+              style={({ pressed }) => [
+                raisedSurface,
+                pressed && insetSurface,
+                pressed && styles.cardPressed,
+                styles.card,
+                isActive && { borderColor: accentFg },
+              ]}
+              onPress={() => router.push(`/(tech)/service/${item.id}` as Href)}
             >
               <View style={styles.cardRow}>
-                <View style={[styles.dot, { backgroundColor: cfg.color }]} />
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.cardTitle} numberOfLines={2}>{item.title}</Text>
-                  <Text style={styles.cardMeta} numberOfLines={1}>
-                    {item.service_city || item.service_address || 'Medellín'} · {item.scheduled_date ? new Date(item.scheduled_date).toLocaleDateString('es-CO') : 'Sin fecha'}
+                <StatusLed tone={meta.led} />
+                <View style={styles.cardInfo}>
+                  <Text style={[styles.cardTitle, { color: palette.text }]} numberOfLines={2}>
+                    {item.title || 'Servicio'}
+                  </Text>
+                  <Text
+                    style={[styles.cardMeta, { color: palette.textSecondary }]}
+                    numberOfLines={1}
+                  >
+                    {item.service_city || item.service_address || 'Medellín'} ·{' '}
+                    {item.scheduled_date
+                      ? new Date(item.scheduled_date).toLocaleDateString('es-CO')
+                      : 'Sin fecha'}
                   </Text>
                 </View>
-                <View style={[styles.badge, { backgroundColor: cfg.bg }]}>
-                  <Text style={[styles.badgeText, { color: cfg.color }]}>{cfg.label}</Text>
-                </View>
+                <NeuFlatReadout style={styles.badge}>
+                  <Text style={[styles.badgeText, { color: palette.text }]}>{meta.label}</Text>
+                </NeuFlatReadout>
               </View>
 
               {/* Warranty Info */}
               {isCompleted && (
-                <View style={styles.warrantyRow}>
-                  {hasActiveWarranty ? (
-                    <View style={styles.warrantyBadgeActive}>
-                      <Ionicons name="shield-checkmark" size={13} color={COLORS.green} />
-                      <Text style={styles.warrantyBadgeTextActive}>Garantía activa ({daysLeft}d restantes)</Text>
-                    </View>
-                  ) : (
-                    <View style={styles.warrantyBadgeExpired}>
-                      <Ionicons name="shield-outline" size={13} color={COLORS.textMuted} />
-                      <Text style={styles.warrantyBadgeTextExpired}>Garantía vencida</Text>
-                    </View>
-                  )}
+                <View style={[styles.warrantyRow, { borderTopColor: palette.borderNeutral }]}>
+                  <NeuFlatReadout style={styles.warrantyBadge}>
+                    <Ionicons
+                      name={hasActiveWarranty ? 'shield-checkmark-outline' : 'shield-outline'}
+                      size={13}
+                      color={hasActiveWarranty ? accentFg : palette.textSecondary}
+                    />
+                    <Text
+                      style={[
+                        styles.warrantyBadgeText,
+                        { color: hasActiveWarranty ? palette.text : palette.textSecondary },
+                      ]}
+                    >
+                      {hasActiveWarranty
+                        ? `Garantía activa (${daysLeft}d restantes)`
+                        : 'Garantía vencida'}
+                    </Text>
+                  </NeuFlatReadout>
                 </View>
               )}
 
               {/* Electronic Invoice Buttons */}
               {isCompleted && (item.factus_bill_number || item.technician_invoice_url) && (
                 <View style={styles.invoiceRow}>
-                  {item.technician_invoice_url && (
-                    <TouchableOpacity
-                      style={styles.techInvoiceBtn}
+                  {item.technician_invoice_url ? (
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel="Abrir cuenta de cobro"
+                      style={({ pressed }) => [
+                        raisedSmSurface,
+                        pressed && insetSurface,
+                        styles.invoiceBtn,
+                      ]}
                       onPress={(e) => {
                         e.stopPropagation();
-                        Linking.openURL(item.technician_invoice_url);
+                        safeOpenHttpsUrl(item.technician_invoice_url!);
                       }}
-                      activeOpacity={0.8}
                     >
-                      <Ionicons name="document-text-outline" size={13} color={COLORS.primaryLight} />
-                      <Text style={styles.techInvoiceBtnText}>Cuenta de cobro</Text>
-                    </TouchableOpacity>
-                  )}
-                  {item.factus_bill_number && (
-                    <TouchableOpacity
-                      style={styles.clientInvoiceBtn}
+                      <Ionicons name="document-text-outline" size={14} color={accentFg} />
+                      <Text style={[styles.invoiceBtnText, { color: accentFg }]}>
+                        Cuenta de cobro
+                      </Text>
+                    </Pressable>
+                  ) : null}
+                  {item.factus_bill_number ? (
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={`Descargar factura DIAN ${item.factus_bill_number}`}
+                      style={({ pressed }) => [
+                        raisedSmSurface,
+                        pressed && insetSurface,
+                        styles.invoiceBtn,
+                      ]}
                       onPress={(e) => {
                         e.stopPropagation();
-                        Linking.openURL(`https://api.factus.com.co/v1/bills/download-pdf/${item.factus_bill_number}`);
+                        safeOpenHttpsUrl(
+                          `https://api.factus.com.co/v1/bills/download-pdf/${encodeURIComponent(
+                            String(item.factus_bill_number)
+                          )}`
+                        );
                       }}
-                      activeOpacity={0.8}
                     >
-                      <Ionicons name="receipt-outline" size={13} color={COLORS.green} />
-                      <Text style={styles.clientInvoiceBtnText}>Factura DIAN ({item.factus_bill_number})</Text>
-                    </TouchableOpacity>
-                  )}
+                      <Ionicons name="receipt-outline" size={14} color={accentFg} />
+                      <Text style={[styles.invoiceBtnText, { color: accentFg }]}>
+                        Factura DIAN ({item.factus_bill_number})
+                      </Text>
+                    </Pressable>
+                  ) : null}
                 </View>
               )}
-            </TouchableOpacity>
+            </Pressable>
           );
         }}
         ListEmptyComponent={
-          <View style={styles.emptyContainer}>
-            <NeuIcon name="briefcase-outline" color={COLORS.textSecondary} size={72} inset />
-            <Text style={styles.emptyTitle}>Sin trabajos aquí</Text>
-            <Text style={styles.emptySubtitle}>No hay servicios registrados en este filtro.</Text>
-          </View>
+          <NeuFlatReadout style={styles.emptyContainer}>
+            <NeuIcon name="briefcase-outline" color={accentFg} size={64} inset />
+            <Text style={[styles.emptyTitle, { color: palette.text }]}>Sin trabajos aquí</Text>
+            <Text style={[styles.emptySubtitle, { color: palette.textSecondary }]}>
+              No hay servicios registrados en este filtro.
+            </Text>
+          </NeuFlatReadout>
         }
       />
     </View>
@@ -197,83 +330,152 @@ export default function TechJobsScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: COLORS.bg },
-  centered: { flex: 1, backgroundColor: COLORS.bg, justifyContent: 'center', alignItems: 'center' },
-  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 20, marginBottom: 18 },
-  headerTitle: { color: COLORS.text, fontSize: 26, fontWeight: '800', letterSpacing: -0.5 },
-  countWell: { ...NEU.inset, minWidth: 32, height: 26, borderRadius: 13, paddingHorizontal: 9, alignItems: 'center', justifyContent: 'center' },
-  headerCount: { color: COLORS.primaryLight, fontSize: 13, fontWeight: '800', fontVariant: ['tabular-nums'] },
-  filterScroll: { paddingHorizontal: 20, gap: 10 },
-  filterChip: {
-    paddingHorizontal: 15,
-    paddingVertical: 9,
-    borderRadius: RADIUS.round,
+  container: {
+    flex: 1,
+  },
+  centered: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  header: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: 20,
+    marginBottom: 14,
+  },
+  headerTitle: {
+    fontSize: 26,
+    fontWeight: '800',
+    letterSpacing: -0.5,
+  },
+  countWell: {
+    minWidth: 36,
+    height: 30,
+    paddingHorizontal: 10,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  filterChipActive: {
-    ...NEU.inset,
-    backgroundColor: COLORS.surfaceHigh,
+  headerCount: {
+    fontFamily: MONO_FONT,
+    ...TABULAR_NUMS,
+    fontSize: 13,
+    fontWeight: '800',
   },
-  filterChipText: { color: COLORS.textSecondary, fontSize: 13, fontWeight: '600' },
-  filterChipTextActive: { color: COLORS.primaryLight, fontWeight: '700' },
-  card: { ...NEU.raised, borderRadius: RADIUS.xl, padding: 18, marginBottom: 14 },
-  cardActive: { backgroundColor: COLORS.surfaceHigh },
-  cardRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  dot: { width: 10, height: 10, borderRadius: 5 },
-  cardTitle: { color: COLORS.text, fontSize: 15, fontWeight: '700' },
-  cardMeta: { color: COLORS.textSecondary, fontSize: 12, marginTop: 4 },
-  badge: { borderRadius: 8, paddingHorizontal: 9, paddingVertical: 4 },
-  badgeText: { fontSize: 11, fontWeight: '700' },
+  filterWrap: {
+    marginBottom: 14,
+  },
+  filterScroll: {
+    paddingHorizontal: 20,
+    gap: 8,
+  },
+  filterChip: {
+    minHeight: 44,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: RADIUS.control,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  filterChipText: {
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  listContent: {
+    paddingHorizontal: 20,
+    paddingBottom: DOCK_CLEARANCE,
+    gap: 12,
+  },
+  card: {
+    borderRadius: RADIUS.md,
+    minHeight: 72,
+    padding: 16,
+  },
+  cardPressed: {
+    transform: [{ scale: 0.985 }],
+  },
+  cardRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  cardInfo: {
+    flex: 1,
+  },
+  cardTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+  },
+  cardMeta: {
+    fontFamily: MONO_FONT,
+    ...TABULAR_NUMS,
+    fontSize: 11,
+    marginTop: 4,
+  },
+  badge: {
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+  },
+  badgeText: {
+    fontFamily: MONO_FONT,
+    ...TABULAR_NUMS,
+    fontSize: 10,
+    fontWeight: '700',
+  },
   warrantyRow: {
     marginTop: 12,
     paddingTop: 10,
     borderTopWidth: 1,
-    borderTopColor: COLORS.border,
     flexDirection: 'row',
   },
-  warrantyBadgeActive: {
+  warrantyBadge: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: COLORS.greenMuted,
     paddingHorizontal: 10,
     paddingVertical: 5,
-    borderRadius: 8,
   },
-  warrantyBadgeTextActive: { color: COLORS.green, fontSize: 12, fontWeight: '600' },
-  warrantyBadgeExpired: {
+  warrantyBadgeText: {
+    fontFamily: MONO_FONT,
+    ...TABULAR_NUMS,
+    fontSize: 11,
+    fontWeight: '600',
+  },
+  invoiceRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginTop: 12,
+  },
+  invoiceBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: 'rgba(255,255,255,0.04)',
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 8,
-  },
-  warrantyBadgeTextExpired: { color: COLORS.textMuted, fontSize: 12, fontWeight: '500' },
-  invoiceRow: { flexDirection: 'row', gap: 10, marginTop: 12 },
-  techInvoiceBtn: {
-    ...NEU.raisedSm,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    borderRadius: 10,
+    minHeight: 44,
+    borderRadius: RADIUS.control,
     paddingHorizontal: 12,
-    paddingVertical: 8,
+    paddingVertical: 10,
   },
-  techInvoiceBtnText: { color: COLORS.primaryLight, fontSize: 12, fontWeight: '600' },
-  clientInvoiceBtn: {
-    ...NEU.raisedSm,
-    flexDirection: 'row',
+  invoiceBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  emptyContainer: {
     alignItems: 'center',
-    gap: 6,
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
+    paddingVertical: 36,
+    paddingHorizontal: 20,
+    marginTop: 20,
+    gap: 10,
   },
-  clientInvoiceBtnText: { color: COLORS.green, fontSize: 12, fontWeight: '600' },
-  emptyContainer: { alignItems: 'center', paddingTop: 56, gap: 8 },
-  emptyTitle: { color: COLORS.text, fontSize: 18, fontWeight: '700', marginTop: 14 },
-  emptySubtitle: { color: COLORS.textSecondary, fontSize: 14, textAlign: 'center' },
+  emptyTitle: {
+    fontSize: 17,
+    fontWeight: '700',
+    marginTop: 6,
+  },
+  emptySubtitle: {
+    fontSize: 13,
+    textAlign: 'center',
+  },
 });

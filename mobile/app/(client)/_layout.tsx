@@ -1,39 +1,42 @@
-import { Tabs, useRouter } from 'expo-router';
-import { COLORS } from '@/constants/theme';
-import { NeuTabBar, DockTab } from '@/components/neu';
+import { Tabs, useRouter, type Href } from 'expo-router';
+import { NeuTabBar, type DockTab } from '@/components/neu';
+import { useAppTheme } from '@/lib/theme-context';
 
 const CLIENT_TABS: DockTab[] = [
-  { name: 'services',      label: 'Servicios', icon: 'home-outline',          iconActive: 'home' },
-  { name: 'notifications', label: 'Alertas',   icon: 'notifications-outline', iconActive: 'notifications' },
-  { name: 'history',       label: 'Historial', icon: 'calendar-outline',      iconActive: 'calendar' },
-  { name: 'settings',      label: 'Ajustes',   icon: 'settings-outline',      iconActive: 'settings' },
+  { name: 'services', label: 'Inicio', icon: 'home-outline', iconActive: 'home' },
+  { name: 'gps', label: 'GPS', icon: 'locate-outline', iconActive: 'locate' },
+  { name: 'history', label: 'Historial', icon: 'calendar-outline', iconActive: 'calendar' },
+  { name: 'settings', label: 'Ajustes', icon: 'settings-outline', iconActive: 'settings' },
 ];
 
 export default function ClientLayout() {
   const router = useRouter();
+  const { palette } = useAppTheme();
 
   return (
     <Tabs
-      screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: COLORS.bg } }}
+      screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: palette.bg } }}
       tabBar={(props) => (
         <NeuTabBar
           {...props}
           tabs={CLIENT_TABS}
+          showLabels
           action={{
             label: 'Solicitar nuevo servicio',
             icon: 'add',
             activeRoute: 'new-service',
-            onPress: () => router.navigate('/(client)/new-service' as any),
+            onPress: () => router.navigate('/(client)/new-service' as Href),
           }}
         />
       )}
     >
       <Tabs.Screen name="services" options={{ title: 'Servicios' }} />
-      <Tabs.Screen name="notifications" options={{ title: 'Alertas' }} />
+      <Tabs.Screen name="gps" options={{ title: 'GPS' }} />
       <Tabs.Screen name="new-service" options={{ title: 'Nuevo' }} />
       <Tabs.Screen name="history" options={{ title: 'Historial' }} />
       <Tabs.Screen name="settings" options={{ title: 'Ajustes' }} />
       {/* Hidden routes */}
+      <Tabs.Screen name="notifications" options={{ href: null }} />
       <Tabs.Screen name="service/[id]" options={{ href: null }} />
       <Tabs.Screen name="waiting/[id]" options={{ href: null }} />
       <Tabs.Screen name="quotations/[id]" options={{ href: null }} />

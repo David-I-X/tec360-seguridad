@@ -4,7 +4,6 @@ Suite de pruebas TDD (Codework) para:
 2. Botón "Validar" en Panel Admin que da por cursados los cursos obligatorios.
 3. Bono de bienvenida de $200.000 COP en créditos operativos en Billetera (en reemplazo de trabajos gratis).
 """
-import asyncio
 import uuid
 import pytest
 from fastapi import HTTPException
@@ -22,6 +21,7 @@ from app.models.credit import (
     WELCOME_BONUS_AMOUNT,
     WELCOME_BONUS_REFERENCE,
 )
+from app.models.organization import Organization, OrganizationMember
 from app.models.service import Service, ServiceStatus, ServiceType
 from app.models.quotation import Quotation
 from app.schemas.quotation import QuotationCreate
@@ -29,6 +29,18 @@ from app.services.credit_service import credit_service
 from app.services.quotation_service import quotation_service
 from app.api.courses import get_technician_course_gate_status
 from app.api.admin import verify_technician
+
+
+def _run_async(coro):
+    """Execute a coroutine synchronously without creating an OS event-loop socketpair."""
+    try:
+        while True:
+            coro.send(None)
+    except StopIteration as exc:
+        return exc.value
+    except Exception:
+        coro.close()
+        raise
 
 
 @pytest.fixture()
@@ -57,6 +69,8 @@ def sqlite_session():
     tables = [
         User.__table__,
         Technician.__table__,
+        Organization.__table__,
+        OrganizationMember.__table__,
         Course.__table__,
         Lesson.__table__,
         Enrollment.__table__,
@@ -132,7 +146,7 @@ def test_welcome_bonus_200k_credits_in_wallet(sqlite_session: Session):
     sqlite_session.add(tech_user)
     sqlite_session.commit()
 
-    balance_data = asyncio.run(credit_service.get_balance(sqlite_session, str(tech_user.id)))
+    balance_data = _run_async(credit_service.get_balance(sqlite_session, str(tech_user.id)))
 
     assert balance_data["balance"] == WELCOME_BONUS_AMOUNT == 200000.0
     assert balance_data["total_recharged"] == 200000.0
@@ -142,7 +156,7 @@ def test_welcome_bonus_200k_credits_in_wallet(sqlite_session: Session):
     assert balance_data["welcome_bonus_amount"] == 200000.0
     assert balance_data["can_accept_services"] is True
 
-    txns = asyncio.run(credit_service.get_transactions(sqlite_session, str(tech_user.id)))
+    txns = _run_async(credit_service.get_transactions(sqlite_session, str(tech_user.id)))
     assert len(txns) == 1
     assert txns[0].transaction_type == CreditTransactionType.bonus
     assert txns[0].amount == 200000.0
@@ -152,7 +166,7 @@ def test_welcome_bonus_200k_credits_in_wallet(sqlite_session: Session):
 
     # Al aceptar un servicio de $500.000 COP, se descuenta el 10% ($50.000 COP) de los $200.000 COP
     service_id = str(uuid.uuid4())
-    deduct_txn = asyncio.run(
+    deduct_txn = _run_async(
         credit_service.deduct_for_service(
             session=sqlite_session,
             technician_id=str(tech_user.id),
@@ -232,7 +246,7 @@ def test_course_gate_blocks_unverified_technician_until_completed_or_validated(s
     sqlite_session.commit()
 
     with pytest.raises(HTTPException) as exc_info:
-        asyncio.run(
+        _run_async(
             quotation_service.create_quotation(
                 session=sqlite_session,
                 service_id=str(svc.id),
@@ -248,7 +262,7 @@ def test_course_gate_blocks_unverified_technician_until_completed_or_validated(s
     assert "COURSE_REQUIRED" in str(exc_info.value.detail)
 
     # 2. El administrador pulsa el botón 'Validar' en /admin/usuarios
-    res = asyncio.run(
+    res = _run_async(
         verify_technician(
             user_id=str(tech_user.id),
             is_verified=True,
@@ -279,7 +293,7 @@ def test_course_gate_blocks_unverified_technician_until_completed_or_validated(s
     assert len(gate_after_verify["pending_courses"]) == 0
 
     # 3. Si el admin revoca la validación, se revocan las homologaciones TEC-ADM-*
-    res_revoke = asyncio.run(
+    res_revoke = _run_async(
         verify_technician(
             user_id=str(tech_user.id),
             is_verified=False,

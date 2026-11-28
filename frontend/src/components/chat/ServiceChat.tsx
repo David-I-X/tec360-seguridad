@@ -1,14 +1,13 @@
 "use client"
 
-import { useEffect, useState, useRef } from "react"
+import { useEffect, useId, useState, useRef } from "react"
 import { Send, MessageSquare } from "lucide-react"
 import { useAuth } from "@/lib/auth-context"
 import { fetchWithAuth } from "@/lib/api"
 import { serviceWebSocket, WebSocketMessage } from "@/lib/websocket"
 import { format } from "date-fns"
 import { es } from "date-fns/locale"
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
+import { StatusLed } from "@/components/ui/button"
 import { ScrollArea } from "@/components/ui/scroll-area"
 
 interface Message {
@@ -26,6 +25,7 @@ interface ServiceChatProps {
 
 export function ServiceChat({ serviceId }: ServiceChatProps) {
     const { user } = useAuth()
+    const inputId = useId()
     const [token, setToken] = useState<string | null>(null)
     const [messages, setMessages] = useState<Message[]>([])
     const [inputText, setInputText] = useState("")
@@ -113,21 +113,29 @@ export function ServiceChat({ serviceId }: ServiceChatProps) {
 
     if (isLoading) {
         return (
-            <div className="flex items-center justify-center h-full min-h-[300px]">
-                <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-brand-light"></div>
+            <div
+                role="status"
+                aria-label="Cargando mensajes"
+                className="flex items-center justify-center h-full min-h-[300px] bg-[#D8DEE9] dark:bg-[#16181D] border border-[#64748B]"
+            >
+                <div
+                    aria-hidden="true"
+                    className="animate-spin motion-reduce:animate-none rounded-none h-8 w-8 border-2 border-[#64748B] border-b-[#0B0B0D] dark:border-b-[#E2E8F0]"
+                />
+                <span className="sr-only">Cargando mensajes</span>
             </div>
         )
     }
 
     return (
-        <div className="flex flex-col h-full bg-slate-50 dark:bg-slate-900 rounded-lg overflow-hidden border border-slate-200 dark:border-slate-800">
-            <ScrollArea className="flex-1 p-4" ref={scrollRef}>
-                <div className="space-y-4 pb-4">
+        <div className="flex flex-col h-full bg-[#D8DEE9] dark:bg-[#16181D] text-[#0B0B0D] dark:text-[#E2E8F0] rounded-none overflow-hidden border border-[#64748B]">
+            <ScrollArea className="flex-1 min-h-0" ref={scrollRef}>
+                <div className="space-y-4 p-4">
                     {messages.length === 0 ? (
-                        <div className="text-center text-muted-foreground my-8 flex flex-col items-center">
-                            <MessageSquare className="h-10 w-10 mb-2 opacity-20" />
-                            <p>No hay mensajes aún.</p>
-                            <p className="text-sm">Envía el primer mensaje para empezar.</p>
+                        <div className="text-center text-[#334155] dark:text-[#CBD5E1] my-8 flex flex-col items-center font-mono text-xs">
+                            <MessageSquare className="h-9 w-9 mb-2 opacity-60" aria-hidden="true" />
+                            <p className="font-bold uppercase tracking-[0.08em] text-[#0B0B0D] dark:text-[#E2E8F0]">No hay mensajes aún.</p>
+                            <p className="text-xs mt-1">Envía el primer mensaje para coordinar tu servicio.</p>
                         </div>
                     ) : (
                         messages.map((msg) => {
@@ -139,15 +147,15 @@ export function ServiceChat({ serviceId }: ServiceChatProps) {
                                     className={`flex flex-col max-w-[80%] ${isMe ? 'ml-auto' : 'mr-auto'}`}
                                 >
                                     <div
-                                        className={`px-4 py-2 rounded-2xl ${
+                                        className={`px-4 py-2.5 rounded-none ${
                                             isMe 
-                                                ? 'bg-brand text-white rounded-br-sm' 
-                                                : 'bg-white dark:bg-slate-800 border border-slate-100 dark:border-slate-700 rounded-bl-sm shadow-sm'
+                                                ? 'flat-readout-light dark:flat-readout-dark border-l-[3px] border-l-[#5A29E4] dark:border-l-[3px] dark:border-l-[#5A29E4] bg-[#FFFFFF] dark:bg-[#232429] text-[#0B0B0D] dark:text-[#E2E8F0]' 
+                                                : 'flat-readout-light dark:flat-readout-dark bg-[#E8ECF4] dark:bg-[#121317] text-[#0B0B0D] dark:text-[#E2E8F0]'
                                         }`}
                                     >
                                         <p className="text-sm break-words whitespace-pre-wrap">{msg.text}</p>
                                     </div>
-                                    <span className={`text-[10px] text-muted-foreground mt-1 ${isMe ? 'text-right' : 'text-left'}`}>
+                                    <span className={`font-mono text-[10px] text-[#334155] dark:text-[#CBD5E1] mt-1 ${isMe ? 'text-right' : 'text-left'}`}>
                                         {format(new Date(msg.created_at), "h:mm a", { locale: es })}
                                     </span>
                                 </div>
@@ -157,29 +165,40 @@ export function ServiceChat({ serviceId }: ServiceChatProps) {
                 </div>
             </ScrollArea>
             
-            <div className="p-3 bg-white dark:bg-slate-950 border-t border-slate-100 dark:border-slate-800">
-                <div className="flex gap-2">
-                    <Input
+            <div className="p-3 bg-[#D8DEE9] dark:bg-[#16181D] border-t border-[#64748B]">
+                <form
+                    onSubmit={(e) => {
+                        e.preventDefault()
+                        handleSend()
+                    }}
+                    className="flex gap-2"
+                >
+                    <label htmlFor={inputId} className="sr-only">
+                        Escribe un mensaje
+                    </label>
+                    <input
+                        id={inputId}
+                        type="text"
                         value={inputText}
                         onChange={(e) => setInputText(e.target.value)}
                         placeholder="Escribe un mensaje..."
-                        className="rounded-full bg-slate-50 dark:bg-slate-900 border-none focus-visible:ring-1 focus-visible:ring-brand"
+                        className="flex-1 h-10 px-3 rounded-[6px] neu-inset-light dark:neu-inset-dark text-sm text-[#0B0B0D] dark:text-[#E2E8F0] placeholder:text-[#334155] dark:placeholder:text-[#CBD5E1] focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-[#0B0B0D] dark:focus-visible:outline-[#E2E8F0] focus-visible:outline-offset-[-3px]"
                         onKeyDown={(e) => {
-                            if (e.key === 'Enter' && !e.shiftKey) {
+                            if (e.key === 'Enter' && (e.nativeEvent.isComposing || e.keyCode === 229)) {
                                 e.preventDefault()
-                                handleSend()
                             }
                         }}
                     />
-                    <Button 
-                        size="icon" 
-                        onClick={handleSend}
+                    <button
+                        type="submit"
                         disabled={!inputText.trim()}
-                        className="rounded-full h-10 w-10 shrink-0 bg-brand hover:bg-brand-dark"
+                        aria-label="Enviar mensaje"
+                        className="neu-raised-light dark:neu-raised-dark rounded-[6px] h-10 px-3 shrink-0 inline-flex items-center justify-center gap-2 text-[#0B0B0D] dark:text-[#E2E8F0] cursor-pointer focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-[#0B0B0D] dark:focus-visible:outline-[#E2E8F0] focus-visible:outline-offset-[-3px] disabled:opacity-50 disabled:pointer-events-none"
                     >
-                        <Send className="h-4 w-4" />
-                    </Button>
-                </div>
+                        <StatusLed tone="violet" polarity="light" className="h-4 w-1 dark:border-[#E2E8F0]" />
+                        <Send className="h-4 w-4" aria-hidden="true" />
+                    </button>
+                </form>
             </div>
         </div>
     )

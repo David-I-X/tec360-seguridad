@@ -1,163 +1,157 @@
 {
   "$schema": "https://tr.designtokens.org/format/",
   "meta": {
-    "brand": "Tec360 Seguridad",
-    "version": "3.1.0",
-    "codename": "Official Squircle Radar Lockup & Dark Silk Telemetry (brandingwork v3)",
-    "generatedBy": "brandingwork + brand-architect + brand-style-agent + impeccable",
-    "generativeEngine": "Google Stitch MCP (https://stitch.withgoogle.com/)",
+    "brand": "ORVA",
+    "legacyBrand": "Tec360 Seguridad",
+    "descriptor": "CONTROL & ASISTENCIA VEHICULAR",
+    "version": "4.5.0",
+    "codename": "Swiss Architectural Security x Progressive Polarity Transition",
+    "principle": "Hero Fleet Trio (SUV + Carga + Moto) + Monolito Claro Encapsulado con Descompresión Cromática + Neumorfismo Blanco/Gris de Alto Contraste + Cápsula Dock Flotante",
+    "generatedBy": "brandingwork + brand-style-agent + impeccable",
     "deterministicEngines": [
       "vectorcraft v0.13.1",
-      "photocraft v0.10.0",
-      "figcraft v0.7.0",
-      "designcraft v0.9.0",
-      "pdfcraft v0.9.0",
-      "deckcraft v0.8.0",
-      "wordcraft v0.8.0",
-      "effectcraft v0.11.1",
-      "filmcraft v0.9.0",
-      "soundcraft v0.8.0",
-      "lightcraft v0.9.1"
+      "figcraft v0.7.0"
     ]
   },
+  "brandArchitecture": {
+    "motherBrand": "ORVA",
+    "descriptor": "CONTROL & ASISTENCIA VEHICULAR",
+    "legacyBrand": "Tec360 Seguridad",
+    "subBrands": {
+      "core": { "name": "ORVA", "scope": "Marca madre (Hero, App cliente, identidad institucional)", "ledToken": "digitalViolet", "accentHex": "#5A29E4", "channels": ["web", "mobile-client", "brand-collateral"] },
+      "live": { "name": "ORVA Live", "scope": "01 / INSTALACIONES OEM GPS/dashcam y telemetría Traccar cada 10s", "ledToken": "digitalViolet", "accentHex": "#5A29E4", "channels": ["web-gps", "mobile-tracking", "social-macro-ui"] },
+      "campo": { "name": "ORVA Campo", "scope": "02 / MECÁNICA preventiva, diagnóstico OBD-II y despacho < 30 min en sitio", "ledToken": "industrialAmber", "accentHex": "#E9A100", "channels": ["service-request", "field-ops", "social-split"] },
+      "reaction": { "name": "ORVA 24/7", "scope": "Equipo de reacción, corte seguro 0 km/h y TOKEN 24H", "ledToken": "regenerativeRed", "accentHex": "#D91E36", "channels": ["emergency-console", "police-link", "social-reaccion"] },
+      "flotas": { "name": "ORVA Flotas", "scope": "Gestión corporativa B2B (carga pesada, SUVs, motocicletas)", "ledToken": "digitalViolet", "accentHex": "#5A29E4", "channels": ["b2b-portal", "fleet-telemetry", "commercial-decks"] },
+      "pro": { "name": "ORVA Pro", "scope": "Técnicos certificados, talleres, subcuentas y billetera directa (RECAUDO DIRECTO · CERO DISPERSIONES)", "ledToken": "industrialAmber", "accentHex": "#E9A100", "channels": ["mobile-tech", "workshop-panel", "uniforms-credentials"] }
+    }
+  },
   "brandMark": {
-    "masterAsset": "brand-workspace/assets-in/logo/tec360-logo-oficial.png",
-    "deliverableCopy": "brand-workspace/deliverables/logo/tec360-logo-oficial.png",
-    "webPublicPath": "/brand/tec360-logo.png",
-    "lockupText": "Tec360 Seguridad",
-    "primaryWord": { "text": "Tec360", "fontFamily": "Archivo", "fontWeight": 700, "colorDark": "#F8FAFC", "colorLight": "#0F172A" },
-    "secondaryWord": { "text": "Seguridad", "fontFamily": "Archivo", "fontWeight": 500, "colorDark": "#B4B0C8", "colorLight": "#475569" },
-    "forbidRedrawnSvg": true,
-    "forbidLooseIsotipo": true,
-    "forbidSubtitle": true,
-    "scales": {
-      "sm": { "iconPx": 32, "fontSizePx": 17, "gapPx": 10 },
-      "md": { "iconPx": 40, "fontSizePx": 20, "gapPx": 12 },
-      "lg": { "iconPx": 48, "fontSizePx": 24, "gapPx": 14 }
-    }
+    "orvaLockupPlatinumSvg": "brand-workspace/deliverables/logo/orva-v4-lockup-platinum.svg",
+    "orvaLockupPlatinumPng": "brand-workspace/deliverables/logo/orva-v4-lockup-platinum.png",
+    "orvaLockupObsidianSvg": "brand-workspace/deliverables/logo/orva-v4-lockup-obsidian.svg",
+    "orvaLockupObsidianPng": "brand-workspace/deliverables/logo/orva-v4-lockup-obsidian.png",
+    "isotypeMonoSvg": "brand-workspace/deliverables/logo/tec360-v4-isotype-mono.svg",
+    "isotypeMonoPng": "brand-workspace/deliverables/logo/tec360-v4-isotype-mono.png",
+    "lockupPlatinumSvg": "brand-workspace/deliverables/logo/tec360-v4-lockup-platinum.svg",
+    "lockupPlatinumPng": "brand-workspace/deliverables/logo/tec360-v4-lockup-platinum.png",
+    "lockupObsidianSvg": "brand-workspace/deliverables/logo/tec360-v4-lockup-obsidian.svg",
+    "lockupObsidianPng": "brand-workspace/deliverables/logo/tec360-v4-lockup-obsidian.png",
+    "outerOrbitalArcDegrees": 278,
+    "wordmarkText": "ORVA",
+    "legacyWordmarkText": "TEC 360",
+    "forbidGlow": true,
+    "forbidGradients": true,
+    "forbidSubtitle": true
   },
-  "brandIdentityPrism": {
-    "archetype": "El Guardián Táctico & Arquitecto de Telemetría Vehicular 360°",
-    "physique": "Lienzo obsidiana #050810 con auroras de seda, isotipo Orbital Radar 360° V2, muescas esculpidas, consolas de telemetría 4G L1/L5 y fotografía automotriz de estudio oscuro",
-    "personality": ["Vanguardista", "Táctico", "Preciso", "Ágil", "Confiable"],
-    "culture": "Ingeniería colombiana de protección electrónica, reacción inmediata 24/7 y mecánica básica express a domicilio ejecutada por técnicos certificados",
-    "relationship": "Control directo y transparente en un toque: desde el corte de motor remoto a 0 km/h hasta el seguimiento en vivo del especialista en camino",
-    "reflection": "Conductores de automóviles, motociclistas y gestores de carga que exigen respaldo real en calle y tecnología sin improvisaciones",
-    "selfImage": "Tengo el control total de la seguridad y asistencia de mi vehículo en tiempo real, esté donde esté",
-    "toneOfVoice": {
-      "style": "Directo, técnico-ejecutivo, sereno bajo presión y libre de hipérboles vacías",
-      "headlineFormula": "Afirmación contundente en blanco (#F8FAFC) + contexto fluido en lavanda (#A39EB8) + concepto clave [ENTRE CORCHETES] en cian (#00F0FF)",
-      "humanStandard": "Exclusivamente 'técnicos certificados' (cero alusiones a entidades terceras)"
-    }
+  "hero": {
+    "fleetTrioImage": "brand-workspace/deliverables/ui/hero-fleet-trio-v4.png",
+    "segments": ["Armored SUV", "Heavy Cargo Semi-Truck B2B", "Tactical Motorcycle"],
+    "studioBackdrop": "#0B0B0D"
   },
-  "servicePillars": {
-    "instalacion": {
-      "title": "Instalaciones Vehiculares",
-      "scope": "Motos · Automóviles · Carga Pesada",
-      "accent": "#8B5CF6",
-      "buttonFill": "#7C3AED",
-      "buttonText": "#F8FAFC",
-      "capabilities": ["GPS 4G L1/L5 Anti-Jammer", "Dashcam HD en Nube", "Alarmas Inteligentes", "Bloqueo CAN-Bus OEM"]
-    },
-    "recuperacion": {
-      "title": "Equipo de Reacción & Recuperación 24/7",
-      "scope": "Respuesta Inmediata 24/7 · Cobertura Nacional",
-      "accent": "#00F0FF",
-      "alertAccent": "#FF2A55",
-      "buttonFill": "#00F0FF",
-      "buttonText": "#050810",
-      "capabilities": ["Corte Remoto 0 km/h (1.1s)", "Equipo de Reacción en Campo", "Cerco Satelital 10s", "Enlace Policía Nacional"]
-    },
-    "mecanica": {
-      "title": "Mecánica Básica a Domicilio",
-      "scope": "Asistencia Express · En Casa, Oficina o Vía",
-      "accent": "#F59E0B",
-      "verifiedAccent": "#10B981",
-      "buttonFill": "#F59E0B",
-      "buttonText": "#050810",
-      "capabilities": ["Batería y Corriente (< 30m)", "Cambio de Llantas (< 30m)", "Aceite y Filtros (< 45m)", "Frenos, Kit de Arrastre y Luces"]
-    }
+  "polarityBridge": {
+    "monolithFill": "#D8DEE9",
+    "monolithBorder": "1.5px solid #64748B",
+    "desktopInsetX": 24,
+    "desktopRadius": 16,
+    "mobileInsetX": 10,
+    "mobileRadius": 14,
+    "topGradient": "linear-gradient(180deg, #0B0B0D 0%, #16181D 45%, #323642 78%, #64748B 100%)",
+    "bottomGradient": "linear-gradient(180deg, #64748B 0%, #323642 30%, #16181D 65%, #0B0B0D 100%)",
+    "bridgeBar": { "fill": "#16181D", "border": "1.5px solid #64748B", "radius": 8, "overlapY": -22 },
+    "serviceCard": { "fill": "#FFFFFF", "border": "1px solid #64748B", "radius": 8, "shadow": "-6px -6px 12px #FFFFFF, 6px 6px 12px #8C98AD" },
+    "scrollDrivenCss": { "timeline": "view()", "keyframes": "polarity-decompress", "reducedMotionFallback": "static inset monolith" }
   },
   "color": {
-    "background": {
-      "void": { "$type": "color", "$value": "#050810", "wcagWhiteContrast": 19.3 },
-      "obsidian": { "$type": "color", "$value": "#0B0F19", "wcagWhiteContrast": 17.8 },
-      "elevated": { "$type": "color", "$value": "#111827", "wcagWhiteContrast": 15.6 },
-      "alertSurface": { "$type": "color", "$value": "#190812", "wcagWhiteContrast": 16.4 },
-      "light": { "$type": "color", "$value": "#F8FAFC", "wcagDarkContrast": 17.4 },
-      "lightSurface": { "$type": "color", "$value": "#FFFFFF", "wcagDarkContrast": 18.1 }
+    "neutralGray": {
+      "obsidian": { "$type": "color", "$value": "#0B0B0D", "role": "Base Hero continua y rieles laterales del monolito claro (14.56:1..19.66:1 AAA)" },
+      "darkWell": { "$type": "color", "$value": "#121317", "role": "Pozo inset / carril dock Modo Oscuro (15.06:1 AAA)" },
+      "darkChassis": { "$type": "color", "$value": "#16181D", "role": "Lienzo operacional Modo Oscuro y barra puente (#E2E8F0 14.41:1 AAA)" },
+      "darkControl": { "$type": "color", "$value": "#232429", "role": "Superficie de botón neumórfico elevado Modo Oscuro (12.56:1 AAA)" },
+      "darkActivePill": { "$type": "color", "$value": "#2B2E38", "role": "Píldora activa de cápsula dock en Modo Oscuro (10.99:1 AAA)" },
+      "neutralStroke": { "$type": "color", "$value": "#64748B", "role": "Borde estructural neutro 1px SC 1.4.11 (3.07:1..4.76:1 en ambos modos; nunca texto)" },
+      "darkTextSecondary": { "$type": "color", "$value": "#CBD5E1", "role": "Tipografía secundaria AAA sobre chasis oscuro #16181D / #121317" },
+      "lightTextSecondary": { "$type": "color", "$value": "#334155", "role": "Tipografía secundaria AAA sobre monolito claro #D8DEE9 / #FFFFFF" },
+      "lightWell": { "$type": "color", "$value": "#C8D0DF", "role": "Pozo inset / carril dock Modo Claro (12.68:1 AAA)" },
+      "lightChassis": { "$type": "color", "$value": "#D8DEE9", "role": "Lienzo gris monolito Modo Claro (14.56:1 AAA)" },
+      "lightFlat": { "$type": "color", "$value": "#E8ECF4", "role": "Tarjeta plana de lectura 0px en Modo Claro (16.61:1 AAA)" },
+      "lightControl": { "$type": "color", "$value": "#FFFFFF", "role": "Tarjetas Arquitectura, botón elevado y píldora activa (19.66:1 AAA)" },
+      "platinum": { "$type": "color", "$value": "#E2E8F0", "role": "Tipografía principal sobre oscuro" }
     },
-    "brand": {
-      "primary": { "$type": "color", "$value": "#7C3AED", "wcagWhiteContrast": 5.7, "psychology": "Autoridad tecnológica y acción principal" },
-      "primaryVivid": { "$type": "color", "$value": "#8B5CF6", "wcagDarkVoidContrast": 5.4, "psychology": "Pilar de Instalaciones Vehiculares y blindaje 360°" },
-      "primaryDeep": { "$type": "color", "$value": "#5B21B6", "wcagWhiteContrast": 8.4, "psychology": "Superficie institucional invertida" },
-      "secondaryBlue": { "$type": "color", "$value": "#3B82F6", "wcagDarkVoidContrast": 5.8, "psychology": "Confiabilidad satelital y gradiente orbital" },
-      "telemetryCyan": { "$type": "color", "$value": "#00F0FF", "wcagDarkVoidContrast": 14.2, "psychology": "Pulso GPS 4G, énfasis [CORCHETES] y Pilar Reacción 24/7" },
-      "cyanLightMode": { "$type": "color", "$value": "#0284C7", "wcagLightBgContrast": 4.6, "psychology": "Adaptación accesible de cian sobre fondos claros" }
+    "ledDetailsOnly": {
+      "digitalViolet": { "$type": "color", "$value": "#5A29E4", "housingDark": "1px solid #E2E8F0", "wcagLight": 7.31, "editorialBadgeInk": "#FFFFFF", "role": "Micro-LED 01 Instalaciones / Solicitar + botón central '+' dock" },
+      "industrialAmber": { "$type": "color", "$value": "#E9A100", "housingLight": "1px solid #0B0B0D", "wcagDark": 7.05, "role": "Micro-LED 02 Mecánica / Técnico / PIN / En Línea" },
+      "regenerativeRed": { "$type": "color", "$value": "#D91E36", "wcagDark": 3.09, "wcagLight": 5.01, "role": "Micro-LED 03 Recuperación / CORTE 0 KM/H / TOKEN 24H" }
+    }
+  },
+  "neumorphism": {
+    "light": {
+      "chassis": "#D8DEE9",
+      "flat": "#E8ECF4",
+      "control": "#FFFFFF",
+      "well": "#C8D0DF",
+      "highlightColor": "#FFFFFF",
+      "shadowColor": "#8C98AD",
+      "raisedCss": "-6px -6px 12px #FFFFFF, 6px 6px 12px #8C98AD",
+      "insetCss": "inset 4px 4px 8px #8C98AD, inset -4px -4px 8px #FFFFFF",
+      "border": "1px solid #64748B"
     },
-    "semantic": {
-      "armedEmerald": { "$type": "color", "$value": "#10B981", "wcagDarkVoidContrast": 8.4, "role": "Red 4G activa / Ignición OK / Técnico certificado auditado" },
-      "warningAmber": { "$type": "color", "$value": "#F59E0B", "wcagDarkVoidContrast": 8.9, "role": "Pilar Mecánica Básica Express / Estrellas verificadas" },
-      "alertCrimson": { "$type": "color", "$value": "#FF2A55", "wcagDarkVoidContrast": 5.9, "role": "Corte de motor remoto activo (0 km/h LOCKED) / Alerta" }
+    "dark": {
+      "chassis": "#16181D",
+      "control": "#232429",
+      "activePill": "#2B2E38",
+      "well": "#121317",
+      "highlightColor": "#323642",
+      "shadowColor": "#07080A",
+      "insetHighlightColor": "#2C303A",
+      "raisedCss": "-6px -6px 12px #323642, 6px 6px 12px #07080A",
+      "insetCss": "inset 4px 4px 8px #07080A, inset -4px -4px 8px #2C303A",
+      "border": "1px solid #64748B"
+    }
+  },
+  "mobilePillDock": {
+    "width": 310,
+    "height": 56,
+    "trackRadius": 28,
+    "activePillSize": { "width": 58, "height": 42, "radius": 21 },
+    "centerActionSize": { "width": 42, "height": 42, "radius": 21, "fill": "#5A29E4", "ink": "#FFFFFF", "wcag": 7.31 },
+    "light": { "track": "#C8D0DF", "activePill": "#FFFFFF", "activeStroke": "#64748B", "ink": "#0B0B0D", "centerRing": "1.5px solid #0B0B0D" },
+    "dark": { "track": "#121317", "activePill": "#2B2E38", "activeStroke": "#E2E8F0", "ink": "#E2E8F0", "centerRing": "1.5px solid #E2E8F0" }
+  },
+  "clonedOperationalControls": {
+    "solicitarServicio": {
+      "label": "SOLICITAR SERVICIO →",
+      "ledColor": "#5A29E4",
+      "dark": { "surface": "#232429", "border": "1px solid #64748B", "ink": "#E2E8F0", "ledBorder": "1px solid #E2E8F0" },
+      "light": { "surface": "#FFFFFF", "border": "1px solid #64748B", "ink": "#0B0B0D" },
+      "lightAmberVariant": { "ledColor": "#E9A100", "surface": "#FFFFFF", "border": "1px solid #64748B", "ledBorder": "1px solid #0B0B0D", "ink": "#0B0B0D" }
     },
-    "text": {
-      "primaryDark": { "$type": "color", "$value": "#F8FAFC", "wcagDarkVoidContrast": 19.3 },
-      "bodyTintedDark": { "$type": "color", "$value": "#B4B0C8", "wcagDarkVoidContrast": 9.4 },
-      "displayDualDark": { "$type": "color", "$value": "#A39EB8", "wcagDarkVoidContrast": 7.8 },
-      "secondaryDark": { "$type": "color", "$value": "#94A3B8", "wcagDarkVoidContrast": 7.2 },
-      "primaryLight": { "$type": "color", "$value": "#0F172A", "wcagLightBgContrast": 17.4 },
-      "secondaryLight": { "$type": "color", "$value": "#475569", "wcagLightBgContrast": 7.5 }
+    "corteMotor": {
+      "label": "CORTE 0 KM/H →",
+      "ledColor": "#D91E36",
+      "dark": { "surface": "#232429", "border": "1px solid #64748B", "ink": "#E2E8F0" },
+      "light": { "surface": "#FFFFFF", "border": "1px solid #64748B", "ink": "#0B0B0D" }
     },
-    "border": {
-      "violetGlass": { "$type": "color", "$value": "rgba(139, 92, 246, 0.24)" },
-      "subtleHairline": { "$type": "color", "$value": "rgba(255, 255, 255, 0.08)" },
-      "cyanActive": { "$type": "color", "$value": "rgba(0, 240, 255, 0.60)" }
+    "token24h": {
+      "label": "TOKEN 24H →",
+      "ledColor": "#D91E36",
+      "dark": { "surface": "#232429", "border": "1px solid #64748B", "ink": "#E2E8F0" },
+      "light": { "surface": "#FFFFFF", "border": "1px solid #64748B", "ink": "#0B0B0D" }
     }
   },
   "typography": {
-    "scaleRatio": 1.25,
-    "scaleName": "Major Third (1.250)",
     "families": {
-      "display": { "$type": "fontFamily", "$value": ["Archivo", "Geist", "Inter", "system-ui", "sans-serif"] },
-      "body": { "$type": "fontFamily", "$value": ["Geist", "Inter", "system-ui", "sans-serif"] },
-      "mono": { "$type": "fontFamily", "$value": ["Geist Mono", "JetBrains Mono", "monospace"] }
-    },
-    "sizes": {
-      "xs": { "$type": "dimension", "$value": "0.8rem", "px": 12.8 },
-      "sm": { "$type": "dimension", "$value": "0.875rem", "px": 14 },
-      "base": { "$type": "dimension", "$value": "1rem", "px": 16 },
-      "lg": { "$type": "dimension", "$value": "1.25rem", "px": 20 },
-      "xl": { "$type": "dimension", "$value": "1.563rem", "px": 25 },
-      "2xl": { "$type": "dimension", "$value": "1.953rem", "px": 31.25 },
-      "3xl": { "$type": "dimension", "$value": "2.441rem", "px": 39.06 },
-      "4xl": { "$type": "dimension", "$value": "3.052rem", "px": 48.83 },
-      "5xl": { "$type": "dimension", "$value": "3.815rem", "px": 61.04 }
-    }
-  },
-  "spacing": {
-    "baseUnit": 8,
-    "scale": {
-      "1": { "$type": "dimension", "$value": "4px" },
-      "2": { "$type": "dimension", "$value": "8px" },
-      "3": { "$type": "dimension", "$value": "12px" },
-      "4": { "$type": "dimension", "$value": "16px" },
-      "6": { "$type": "dimension", "$value": "24px" },
-      "8": { "$type": "dimension", "$value": "32px" },
-      "12": { "$type": "dimension", "$value": "48px" },
-      "16": { "$type": "dimension", "$value": "64px" },
-      "24": { "$type": "dimension", "$value": "96px" }
+      "monumental": { "$type": "fontFamily", "$value": ["Archivo", "Bahnschrift", "Inter", "sans-serif"] },
+      "body": { "$type": "fontFamily", "$value": ["Geist", "Inter", "sans-serif"] },
+      "mono": { "$type": "fontFamily", "$value": ["Geist Mono", "Liberation Mono", "JetBrains Mono", "monospace"] }
     }
   },
   "radius": {
-    "sm": { "$type": "dimension", "$value": "8px" },
-    "md": { "$type": "dimension", "$value": "12px" },
-    "lg": { "$type": "dimension", "$value": "16px" },
-    "xl": { "$type": "dimension", "$value": "24px" },
-    "pill": { "$type": "dimension", "$value": "9999px" }
-  },
-  "motion": {
-    "easeOutExpo": { "$type": "cubicBezier", "$value": [0.22, 1, 0.36, 1] },
-    "auroraDriftSec": 14,
-    "circuitPulseSec": 3.4
+    "flatReading": "0px",
+    "tactileControl": "6px",
+    "serviceCard": "8px",
+    "lightMonolith": "16px",
+    "mobileDockPill": "21px",
+    "mobileDockTrack": "28px"
   }
 }

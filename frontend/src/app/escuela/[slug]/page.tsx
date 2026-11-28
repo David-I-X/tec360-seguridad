@@ -1,27 +1,24 @@
 "use client"
 
 import { useState, useEffect } from "react"
-import { useParams, useRouter } from "next/navigation"
+import { useParams } from "next/navigation"
 import Link from "next/link"
-import { 
-  GraduationCap, 
-  ArrowLeft, 
-  Clock, 
-  BookOpen, 
-  Award, 
-  CheckCircle2, 
-  PlayCircle, 
-  Lock, 
-  Star, 
-  FileText, 
-  Download, 
-  Sparkles,
-  ShieldCheck,
+import {
+  GraduationCap,
+  ArrowLeft,
+  Clock,
+  BookOpen,
+  Award,
+  CheckCircle2,
+  PlayCircle,
+  Lock,
+  Star,
+  Download,
   ChevronRight,
-  AlertTriangle
+  AlertTriangle,
 } from "lucide-react"
 import api from "@/lib/api"
-import { ProtectedRoute, useAuth } from "@/lib/auth-context"
+import { ProtectedRoute } from "@/lib/auth-context"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 
@@ -73,6 +70,12 @@ const CATEGORY_NAMES: Record<string, string> = {
   proveedor: "Por Proveedor",
 }
 
+const DIFFICULTY_LABELS: Record<string, string> = {
+  beginner: "Principiante",
+  intermediate: "Intermedio",
+  advanced: "Avanzado",
+}
+
 function DetailCourseImage({
   thumbnailUrl,
   title,
@@ -86,10 +89,10 @@ function DetailCourseImage({
 
   if (!thumbnailUrl || hasError) {
     return (
-      <div className="w-full h-full flex flex-col items-center justify-center bg-gradient-to-br from-purple-900/30 to-slate-900 p-4">
-        <GraduationCap className="w-12 h-12 text-purple-400/50 mb-1" />
-        <span className="text-[10px] font-semibold text-slate-400">
-          {CATEGORY_NAMES[category] || "Escuela Tec"}
+      <div className="w-full h-full flex flex-col items-center justify-center bg-[#E8ECF4] dark:bg-[#121317] p-4 text-center">
+        <GraduationCap className="w-10 h-10 text-[#5A29E4] dark:text-[#E2E8F0] mb-1.5" aria-hidden="true" />
+        <span className="font-mono text-[10px] font-bold uppercase tracking-[0.12em] text-[#334155] dark:text-[#CBD5E1]">
+          {CATEGORY_NAMES[category] || "ORVA Academia"}
         </span>
       </div>
     )
@@ -99,6 +102,8 @@ function DetailCourseImage({
     <img
       src={thumbnailUrl}
       alt={title}
+      width={640}
+      height={360}
       onError={() => setHasError(true)}
       loading="lazy"
       referrerPolicy="no-referrer"
@@ -109,23 +114,23 @@ function DetailCourseImage({
 
 export default function CourseDetailPage() {
   const params = useParams()
-  const router = useRouter()
   const slug = params?.slug as string
-  const { user } = useAuth()
 
   const [course, setCourse] = useState<CourseDetail | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [isEnrolling, setIsEnrolling] = useState(false)
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
+  const [enrollError, setEnrollError] = useState<string | null>(null)
 
   useEffect(() => {
     async function loadCourseDetail() {
       if (!slug) return
       try {
         setIsLoading(true)
+        setErrorMsg(null)
         const res = await api.courses.getDetail(slug)
         setCourse(res.data)
-      } catch (err: any) {
+      } catch (err: unknown) {
         console.error("Error al cargar detalle del curso:", err)
         setErrorMsg("No se pudo cargar la información del curso.")
       } finally {
@@ -139,32 +144,36 @@ export default function CourseDetailPage() {
     if (!course) return
     try {
       setIsEnrolling(true)
+      setEnrollError(null)
       await api.courses.enroll(course.slug)
-      // Refresh detail
       const res = await api.courses.getDetail(course.slug)
       setCourse(res.data)
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("Error al inscribirse:", err)
-      alert("No se pudo completar la inscripción. Intenta nuevamente.")
+      setEnrollError("No se pudo completar la inscripción. Intenta nuevamente.")
     } finally {
       setIsEnrolling(false)
     }
   }
 
-  const allLessonsCompleted = course 
+  const allLessonsCompleted = course
     ? course.lessons.length > 0 && course.completed_lessons >= course.lessons.length
     : false
 
   if (isLoading) {
     return (
       <ProtectedRoute>
-        <div className="min-h-screen bg-slate-950 text-slate-100 pt-24 pb-20 px-4 md:px-8">
-          <div className="max-w-5xl mx-auto space-y-6">
-            <div className="h-8 w-40 bg-slate-900 rounded-lg animate-pulse" />
-            <div className="h-72 bg-slate-900 rounded-2xl animate-pulse" />
-            <div className="h-96 bg-slate-900 rounded-2xl animate-pulse" />
+        <main className="min-h-screen bg-[#D8DEE9] dark:bg-[#0B0B0D] text-[#0B0B0D] dark:text-[#E2E8F0] pt-24 pb-20 px-4 md:px-8">
+          <h1 className="sr-only">Cargando curso ORVA Academia</h1>
+          <div role="status" aria-live="polite" className="sr-only">
+            Cargando detalles del curso...
           </div>
-        </div>
+          <div className="max-w-5xl mx-auto space-y-6">
+            <div className="h-6 w-48 bg-[#FFFFFF] dark:bg-[#16181D] border border-[#64748B]" />
+            <div className="h-72 bg-[#FFFFFF] dark:bg-[#16181D] border border-[#64748B]" />
+            <div className="h-80 bg-[#FFFFFF] dark:bg-[#16181D] border border-[#64748B]" />
+          </div>
+        </main>
       </ProtectedRoute>
     )
   }
@@ -172,90 +181,112 @@ export default function CourseDetailPage() {
   if (!course || errorMsg) {
     return (
       <ProtectedRoute>
-        <div className="min-h-screen bg-slate-950 text-slate-100 pt-24 pb-20 px-4 text-center">
-          <div className="max-w-md mx-auto py-20 space-y-4">
-            <AlertTriangle className="w-12 h-12 text-amber-400 mx-auto" />
-            <h2 className="text-xl font-bold">Curso no encontrado</h2>
-            <p className="text-slate-400 text-sm">{errorMsg || "El curso solicitado no existe o fue deshabilitado."}</p>
-            <Link href="/escuela">
-              <Button variant="outline" className="rounded-xl border-slate-700">
-                <ArrowLeft className="w-4 h-4 mr-2" /> Volver al Catálogo
-              </Button>
-            </Link>
+        <main className="min-h-screen bg-[#D8DEE9] dark:bg-[#0B0B0D] text-[#0B0B0D] dark:text-[#E2E8F0] pt-24 pb-20 px-4 text-center">
+          <div className="max-w-md mx-auto py-16 bg-[#FFFFFF] dark:bg-[#16181D] border border-[#64748B] border-l-[3px] border-l-[#E9A100] dark:border-l-[3px] dark:border-l-[#E9A100] p-8 space-y-4">
+            <AlertTriangle className="w-10 h-10 text-[#0B0B0D] dark:text-[#E9A100] mx-auto" aria-hidden="true" />
+            <h1 className="text-xl font-bold text-[#0B0B0D] dark:text-[#E2E8F0]">Curso no encontrado</h1>
+            <p className="text-[#334155] dark:text-[#CBD5E1] text-sm">
+              {errorMsg || "El curso solicitado no existe o fue deshabilitado."}
+            </p>
+            <Button
+              asChild
+              variant="outline"
+              className="rounded-[2px] whitespace-normal text-center h-auto min-h-10 py-2"
+            >
+              <Link href="/escuela">
+                <ArrowLeft className="w-4 h-4 shrink-0" aria-hidden="true" />
+                Volver al Catálogo
+              </Link>
+            </Button>
           </div>
-        </div>
+        </main>
       </ProtectedRoute>
     )
   }
 
+  const progressPct = Math.min(100, Math.max(0, Math.round(course.progress_pct)))
+
   return (
     <ProtectedRoute>
-      <div className="min-h-screen bg-slate-950 text-slate-100 pt-24 pb-24 px-4 md:px-8 relative overflow-hidden">
-        {/* Glow ambient background */}
-        <div className="absolute top-10 left-1/3 w-96 h-96 bg-purple-600/10 rounded-full blur-3xl pointer-events-none" />
-        <div className="absolute top-60 right-1/4 w-96 h-96 bg-blue-600/10 rounded-full blur-3xl pointer-events-none" />
-
-        <div className="max-w-5xl mx-auto space-y-8 relative z-10">
+      <main className="min-h-screen bg-[#D8DEE9] dark:bg-[#0B0B0D] text-[#0B0B0D] dark:text-[#E2E8F0] pt-24 pb-24 px-4 md:px-8">
+        <div className="max-w-5xl mx-auto space-y-8">
           {/* Breadcrumb */}
-          <div className="flex items-center gap-2 text-xs text-slate-400">
-            <Link href="/escuela" className="hover:text-purple-400 transition-colors flex items-center gap-1">
-              <ArrowLeft className="w-3.5 h-3.5" /> Escuela Tec
+          <nav aria-label="Ruta de navegación" className="flex flex-wrap items-center gap-2 text-xs text-[#334155] dark:text-[#CBD5E1]">
+            <Link
+              href="/escuela"
+              className="hover:text-[#5A29E4] dark:hover:text-[#FFFFFF] transition-colors motion-reduce:transition-none flex items-center gap-1 font-bold text-[#0B0B0D] dark:text-[#E2E8F0] focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B0B0D] dark:focus-visible:outline-[#E2E8F0]"
+            >
+              <ArrowLeft className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              ORVA Academia
             </Link>
-            <span>/</span>
-            <span className="text-slate-200 truncate">{course.title}</span>
-          </div>
+            <span aria-hidden="true">/</span>
+            <span className="text-[#334155] dark:text-[#CBD5E1] truncate">{course.title}</span>
+          </nav>
 
           {/* Hero Banner Card */}
-          <div className="relative rounded-3xl p-6 md:p-10 border border-white/10 bg-gradient-to-br from-slate-900/90 via-slate-900/60 to-purple-950/40 backdrop-blur-2xl shadow-2xl overflow-hidden">
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-8 items-center">
+          <section className="rounded-[2px] p-6 md:p-10 border border-[#64748B] border-l-[3px] border-l-[#5A29E4] dark:border-l-[3px] dark:border-l-[#5A29E4] bg-[#FFFFFF] dark:bg-[#16181D]">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-8 items-start">
               {/* Left Details */}
               <div className="md:col-span-2 space-y-4">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="px-3 py-1 rounded-md text-xs font-bold uppercase tracking-wider bg-purple-500/20 text-purple-300 border border-purple-500/30">
+                  <Badge variant="default">
                     {CATEGORY_NAMES[course.category] || course.category}
-                  </span>
-                  <span className="px-3 py-1 rounded-md text-xs font-semibold capitalize bg-slate-800 text-slate-300 border border-slate-700">
-                    {course.difficulty}
-                  </span>
+                  </Badge>
+                  <Badge variant="secondary">
+                    {DIFFICULTY_LABELS[course.difficulty] || course.difficulty}
+                  </Badge>
                   {course.is_required_for_technicians && (
-                    <span className="px-3 py-1 rounded-md text-xs font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30 flex items-center gap-1">
-                      <Star className="w-3 h-3 fill-amber-300" /> Requisito Oficial
-                    </span>
+                    <Badge variant="amber">
+                      <Star className="w-3 h-3" aria-hidden="true" /> Requisito Oficial
+                    </Badge>
                   )}
                 </div>
 
-                <h1 className="text-2xl md:text-4xl font-extrabold text-white leading-tight">
+                <h1 className="text-2xl md:text-4xl font-extrabold text-[#0B0B0D] dark:text-[#E2E8F0] leading-tight">
                   {course.title}
                 </h1>
 
-                <p className="text-slate-300 text-sm md:text-base leading-relaxed">
-                  {course.description}
-                </p>
+                {course.description && (
+                  <p className="text-[#334155] dark:text-[#CBD5E1] text-sm md:text-base leading-relaxed">
+                    {course.description}
+                  </p>
+                )}
 
                 {/* Metadata Pills */}
-                <div className="flex flex-wrap items-center gap-5 text-xs text-slate-400 pt-2">
+                <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-[#334155] dark:text-[#CBD5E1] font-mono tabular-telemetry pt-2">
                   <span className="flex items-center gap-1.5">
-                    <Clock className="w-4 h-4 text-slate-500" /> {course.estimated_hours} horas estimadas
+                    <Clock className="w-4 h-4 shrink-0" aria-hidden="true" />
+                    {course.estimated_hours} horas estimadas
                   </span>
                   <span className="flex items-center gap-1.5">
-                    <BookOpen className="w-4 h-4 text-slate-500" /> {course.lessons.length} lecciones prácticas
+                    <BookOpen className="w-4 h-4 shrink-0" aria-hidden="true" />
+                    {course.lessons.length} lecciones prácticas
                   </span>
-                  <span className="flex items-center gap-1.5 text-purple-400 font-semibold">
-                    <Award className="w-4 h-4" /> +{course.rank_points_reward} puntos de rango
+                  <span className="flex items-center gap-1.5 text-[#5A29E4] dark:text-[#E2E8F0] font-bold">
+                    <Award className="w-4 h-4 shrink-0" aria-hidden="true" />+{course.rank_points_reward} puntos de rango
                   </span>
                 </div>
 
                 {/* Progress if Enrolled */}
                 {course.is_enrolled && (
-                  <div className="pt-3 border-t border-slate-800/80 space-y-2">
+                  <div className="pt-4 border-t border-[#64748B] space-y-2">
                     <div className="flex justify-between text-xs">
-                      <span className="text-slate-400">Progreso del programa:</span>
-                      <span className="font-bold text-white">{course.progress_pct}% completado</span>
+                      <span className="text-[#334155] dark:text-[#CBD5E1]">Progreso del programa:</span>
+                      <span className="font-mono font-bold text-[#0B0B0D] dark:text-[#E2E8F0] tabular-telemetry">
+                        {progressPct}% completado
+                      </span>
                     </div>
-                    <div className="w-full bg-slate-800 h-2.5 rounded-full overflow-hidden">
-                      <div 
-                        className="bg-gradient-to-r from-purple-500 to-blue-500 h-full rounded-full transition-all duration-500"
-                        style={{ width: `${Math.max(course.progress_pct, 4)}%` }}
+                    <div
+                      role="progressbar"
+                      aria-valuenow={progressPct}
+                      aria-valuemin={0}
+                      aria-valuemax={100}
+                      aria-label={`Progreso del curso ${course.title}: ${progressPct}%`}
+                      className="w-full bg-[#E8ECF4] dark:bg-[#121317] border border-[#64748B] h-2.5 overflow-hidden"
+                    >
+                      <div
+                        className="h-full w-full bg-[#5A29E4] dark:border-y dark:border-r-2 dark:border-[#E2E8F0] forced-colors:border-r-2 forced-colors:border-[Highlight] dark:forced-colors:border-[Highlight] transition-transform duration-300 motion-reduce:transition-none"
+                        style={{ transform: `translateX(-${100 - progressPct}%)` }}
                       />
                     </div>
                   </div>
@@ -263,8 +294,8 @@ export default function CourseDetailPage() {
               </div>
 
               {/* Right Action / Thumbnail Card */}
-              <div className="bg-slate-900/90 border border-slate-800 rounded-2xl p-6 text-center space-y-5 shadow-xl">
-                <div className="rounded-xl overflow-hidden h-36 w-full bg-slate-800 relative">
+              <div className="bg-[#E8ECF4] dark:bg-[#121317] border border-[#64748B] rounded-[2px] p-5 text-center space-y-5">
+                <div className="rounded-[2px] overflow-hidden aspect-video w-full bg-[#FFFFFF] dark:bg-[#16181D] border border-[#64748B]">
                   <DetailCourseImage
                     thumbnailUrl={course.thumbnail_url}
                     title={course.title}
@@ -273,47 +304,62 @@ export default function CourseDetailPage() {
                 </div>
 
                 <div>
-                  <span className="text-xs text-slate-400 uppercase tracking-wider block">Acceso</span>
+                  <span className="font-mono text-[10px] text-[#334155] dark:text-[#CBD5E1] uppercase tracking-[0.12em] block font-bold">
+                    Acceso
+                  </span>
                   {course.is_paid ? (
-                    <span className="text-2xl font-black text-transparent bg-clip-text bg-gradient-to-r from-purple-400 to-pink-400">
+                    <span className="text-2xl font-mono font-bold text-[#0B0B0D] dark:text-[#E2E8F0] tabular-telemetry">
                       ${course.price.toLocaleString("es-CO")} COP
                     </span>
                   ) : (
-                    <span className="text-2xl font-black text-emerald-400">
+                    <span className="text-2xl font-mono font-bold text-[#0B0B0D] dark:text-[#E2E8F0]">
                       100% Gratuito
                     </span>
                   )}
                 </div>
 
-                {/* Action Buttons */}
+                {enrollError && (
+                  <div
+                    role="alert"
+                    className="text-left border border-[#64748B] border-l-[3px] border-l-[#D91E36] dark:border-l-[3px] dark:border-l-[#D91E36] bg-[#FFFFFF] dark:bg-[#16181D] p-3 text-xs text-[#0B0B0D] dark:text-[#E2E8F0]"
+                  >
+                    {enrollError}
+                  </div>
+                )}
+
                 {!course.is_enrolled ? (
                   <Button
+                    type="button"
                     onClick={handleEnroll}
                     disabled={isEnrolling}
-                    className="w-full h-11 font-bold rounded-xl bg-gradient-to-r from-purple-600 to-blue-600 hover:from-purple-500 hover:to-blue-500 text-white shadow-lg shadow-purple-600/30"
+                    className="w-full rounded-[2px] font-bold whitespace-normal text-center h-auto min-h-11 py-2.5"
                   >
                     {isEnrolling ? "Inscribiendo..." : "Inscribirme al Curso"}
                   </Button>
                 ) : course.lessons.length > 0 ? (
-                  <Link href={`/escuela/${course.slug}/leccion/${course.lessons[0].slug}`} className="block">
-                    <Button className="w-full h-11 font-bold rounded-xl bg-gradient-to-r from-purple-600 to-blue-600 hover:from-purple-500 hover:to-blue-500 text-white shadow-lg shadow-purple-600/30">
-                      <PlayCircle className="w-5 h-5 mr-2" /> Continuar Aula Virtual
-                    </Button>
-                  </Link>
+                  <Button
+                    asChild
+                    className="w-full rounded-[2px] font-bold whitespace-normal text-center h-auto min-h-11 py-2.5"
+                  >
+                    <Link href={`/escuela/${course.slug}/leccion/${course.lessons[0].slug}`}>
+                      <PlayCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+                      Continuar Aula Virtual
+                    </Link>
+                  </Button>
                 ) : null}
 
-                <p className="text-[11px] text-slate-500">
-                  Acceso 24/7 en plataforma web y app móvil.
+                <p className="text-[11px] text-[#334155] dark:text-[#CBD5E1]">
+                  Acceso 24/7 en plataforma web y app móvil ORVA.
                 </p>
               </div>
             </div>
-          </div>
+          </section>
 
           {/* Temario / Syllabus */}
-          <div className="space-y-4">
-            <div className="flex items-center justify-between">
-              <h2 className="text-xl font-bold text-white flex items-center gap-2">
-                <BookOpen className="w-5 h-5 text-purple-400" />
+          <section className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-xl font-bold text-[#0B0B0D] dark:text-[#E2E8F0] flex items-center gap-2">
+                <BookOpen className="w-5 h-5 text-[#5A29E4] dark:text-[#E2E8F0] shrink-0" aria-hidden="true" />
                 Temario de Formación Técnica ({course.lessons.length} lecciones)
               </h2>
             </div>
@@ -325,124 +371,153 @@ export default function CourseDetailPage() {
                 return (
                   <div
                     key={lesson.id}
-                    className={`flex items-center justify-between p-4 rounded-xl border transition-all ${
+                    className={`flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-[2px] border border-[#64748B] transition-colors motion-reduce:transition-none ${
                       lesson.is_completed
-                        ? "bg-emerald-950/20 border-emerald-500/30 text-white"
-                        : "bg-slate-900/60 hover:bg-slate-900 border-slate-800 hover:border-purple-500/30 text-slate-200"
+                        ? "bg-[#FFFFFF] dark:bg-[#16181D] border-l-[3px] border-l-[#5A29E4] dark:border-l-[3px] dark:border-l-[#5A29E4]"
+                        : "bg-[#FFFFFF] dark:bg-[#16181D] hover:bg-[#E8ECF4] dark:hover:bg-[#121317]"
                     }`}
                   >
-                    <div className="flex items-center gap-4 flex-1">
-                      <div className={`w-8 h-8 rounded-lg flex items-center justify-center font-mono text-xs font-bold ${
-                        lesson.is_completed
-                          ? "bg-emerald-500/20 text-emerald-400 border border-emerald-500/40"
-                          : "bg-slate-800 text-slate-400"
-                      }`}>
+                    <div className="flex items-start sm:items-center gap-3.5 flex-1 min-w-0">
+                      <div
+                        className={`w-8 h-8 rounded-[2px] flex items-center justify-center font-mono text-xs font-bold shrink-0 border ${
+                          lesson.is_completed
+                            ? "bg-[#5A29E4] text-[#FFFFFF] border-[#0B0B0D] dark:border-[#E2E8F0]"
+                            : "bg-[#E8ECF4] dark:bg-[#121317] text-[#0B0B0D] dark:text-[#E2E8F0] border-[#64748B]"
+                        }`}
+                      >
                         {lesson.is_completed ? (
-                          <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+                          <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
                         ) : (
                           idx + 1
                         )}
                       </div>
 
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <h4 className="font-semibold text-sm text-white">
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <h3 className="font-bold text-sm text-[#0B0B0D] dark:text-[#E2E8F0]">
                             {lesson.title}
-                          </h4>
+                          </h3>
                           {lesson.is_free_preview && !course.is_enrolled && (
-                            <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-blue-500/20 text-blue-300">
-                              Vista Gratuita
-                            </span>
+                            <Badge variant="secondary">Vista Gratuita</Badge>
                           )}
                         </div>
-                        <span className="text-xs text-slate-500 flex items-center gap-1 mt-0.5">
-                          <Clock className="w-3 h-3" />
+                        <span className="text-xs text-[#334155] dark:text-[#CBD5E1] font-mono tabular-telemetry flex items-center gap-1 mt-1">
+                          <Clock className="w-3 h-3 shrink-0" aria-hidden="true" />
                           {Math.round(lesson.video_duration_seconds / 60)} min de duración
                         </span>
                       </div>
                     </div>
 
-                    <div>
+                    <div className="shrink-0">
                       {isLocked ? (
-                        <span className="text-xs text-slate-500 flex items-center gap-1 font-medium">
-                          <Lock className="w-3.5 h-3.5" /> Bloqueado
+                        <span className="font-mono text-xs text-[#334155] dark:text-[#CBD5E1] flex items-center gap-1.5 font-semibold px-3 py-2 border border-[#64748B] bg-[#E8ECF4] dark:bg-[#121317] rounded-[2px]">
+                          <Lock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                          Bloqueado
                         </span>
                       ) : (
-                        <Link href={`/escuela/${course.slug}/leccion/${lesson.slug}`}>
-                          <Button 
-                            variant="ghost" 
-                            size="sm"
-                            className="rounded-lg text-xs font-semibold text-purple-400 hover:text-purple-300 hover:bg-purple-500/10"
+                        <Button
+                          asChild
+                          variant="outline"
+                          size="sm"
+                          className="w-full sm:w-auto rounded-[2px] text-xs font-bold whitespace-normal text-center h-auto min-h-10 py-2"
+                        >
+                          <Link
+                            href={`/escuela/${course.slug}/leccion/${lesson.slug}`}
+                            aria-label={`${lesson.is_completed ? "Repasar" : "Ver Lección"}: ${lesson.title}`}
                           >
-                            {lesson.is_completed ? "Repasar" : "Ver Lección"} <ChevronRight className="w-4 h-4 ml-1" />
-                          </Button>
-                        </Link>
+                            {lesson.is_completed ? "Repasar" : "Ver Lección"}
+                            <ChevronRight className="w-4 h-4 shrink-0" aria-hidden="true" />
+                          </Link>
+                        </Button>
                       )}
                     </div>
                   </div>
                 )
               })}
             </div>
-          </div>
+          </section>
 
           {/* Final Certification Exam Card */}
-          <div className="rounded-2xl p-6 md:p-8 border border-purple-500/30 bg-gradient-to-r from-purple-950/40 via-slate-900 to-slate-900 backdrop-blur-xl shadow-xl space-y-4">
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <section className="rounded-[2px] p-6 md:p-8 border border-[#64748B] border-l-[3px] border-l-[#E9A100] dark:border-l-[3px] dark:border-l-[#E9A100] bg-[#FFFFFF] dark:bg-[#16181D]">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
               <div className="space-y-2 max-w-xl">
-                <div className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-amber-400">
-                  <Award className="w-4 h-4 text-amber-400" />
-                  Certificación Oficial con 100% de Rigor
+                <div className="inline-flex items-center gap-1.5 font-mono text-[11px] font-bold uppercase tracking-[0.12em] text-[#5A29E4] dark:text-[#E2E8F0]">
+                  <Award className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  Certificación Oficial · 100% Requerido
                 </div>
-                <h3 className="text-xl font-bold text-white">
+                <h2 className="text-xl font-bold text-[#0B0B0D] dark:text-[#E2E8F0]">
                   Examen de Evaluación Técnica
-                </h3>
-                <p className="text-xs md:text-sm text-slate-400 leading-relaxed">
-                  Para emitir tu diploma con código de validación satelital y sumar los <strong className="text-purple-300">+{course.rank_points_reward} puntos</strong> a tu perfil, debes responder correctamente el 100% del cuestionario.
+                </h2>
+                <p className="text-xs md:text-sm text-[#334155] dark:text-[#CBD5E1] leading-relaxed">
+                  Para emitir tu certificado verificable y acreditar{" "}
+                  <strong className="text-[#0B0B0D] dark:text-[#E2E8F0] font-mono">
+                    +{course.rank_points_reward} puntos
+                  </strong>{" "}
+                  en tu perfil, debes responder correctamente el 100% del cuestionario.
                 </p>
               </div>
 
-              <div>
+              <div className="shrink-0">
                 {course.quiz_passed ? (
-                  <div className="space-y-2 text-right">
-                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/40">
-                      <CheckCircle2 className="w-3.5 h-3.5" /> Aprobado al 100%
-                    </span>
-                    <p className="text-xs text-slate-400 font-mono">
-                      Cód: {course.certificate_code}
-                    </p>
-                    <div className="flex items-center gap-2 justify-end pt-1">
-                      <a 
-                        href={`${process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000"}/api/courses/certificates/${course.certificate_code}/download`}
-                        target="_blank"
-                        rel="noreferrer"
-                      >
-                        <Button size="sm" className="rounded-xl font-semibold bg-emerald-600 hover:bg-emerald-700 text-white gap-1.5">
-                          <Download className="w-3.5 h-3.5" /> Descargar Diploma PDF
+                  <div className="space-y-2.5 md:text-right">
+                    <Badge variant="default">
+                      <CheckCircle2 className="w-3 h-3" aria-hidden="true" /> Aprobado al 100%
+                    </Badge>
+                    {course.certificate_code && (
+                      <p className="text-xs text-[#334155] dark:text-[#CBD5E1] font-mono">
+                        Cód: {course.certificate_code}
+                      </p>
+                    )}
+                    {course.certificate_code && (
+                      <div className="flex md:justify-end pt-1">
+                        <Button
+                          asChild
+                          size="sm"
+                          className="w-full sm:w-auto rounded-[2px] font-bold whitespace-normal text-center h-auto min-h-11 py-2.5"
+                        >
+                          <a
+                            href={api.courses.getCertificateDownloadUrl(course.certificate_code)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                          >
+                            <Download className="w-4 h-4 shrink-0" aria-hidden="true" />
+                            Descargar Certificado PDF
+                          </a>
                         </Button>
-                      </a>
-                    </div>
+                      </div>
+                    )}
                   </div>
                 ) : allLessonsCompleted ? (
-                  <Link href={`/escuela/${course.slug}/quiz`}>
-                    <Button className="rounded-xl font-bold bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 text-slate-950 shadow-lg shadow-amber-500/20">
-                      <Award className="w-4 h-4 mr-2" /> Iniciar Examen de Certificación
-                    </Button>
-                  </Link>
+                  <Button
+                    asChild
+                    className="w-full md:w-auto rounded-[2px] font-bold whitespace-normal text-center h-auto min-h-11 py-2.5"
+                  >
+                    <Link href={`/escuela/${course.slug}/quiz`}>
+                      <Award className="w-4 h-4 shrink-0" aria-hidden="true" />
+                      Iniciar Examen de Certificación
+                    </Link>
+                  </Button>
                 ) : (
-                  <div className="text-right">
-                    <span className="text-xs text-slate-500 block mb-1">
+                  <div className="md:text-right space-y-2">
+                    <span className="font-mono text-xs text-[#334155] dark:text-[#CBD5E1] block tabular-telemetry">
                       {course.completed_lessons} de {course.lessons.length} lecciones vistas
                     </span>
-                    <Button disabled variant="outline" className="rounded-xl border-slate-800 text-slate-500">
-                      <Lock className="w-3.5 h-3.5 mr-2" /> Completa las lecciones primero
+                    <Button
+                      type="button"
+                      disabled
+                      variant="outline"
+                      className="w-full md:w-auto rounded-[2px] whitespace-normal text-center h-auto min-h-11 py-2.5"
+                    >
+                      <Lock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                      Completa las lecciones primero
                     </Button>
                   </div>
                 )}
               </div>
             </div>
-          </div>
+          </section>
         </div>
-      </div>
+      </main>
     </ProtectedRoute>
   )
 }

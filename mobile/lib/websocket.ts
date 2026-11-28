@@ -1,5 +1,5 @@
 /**
- * Tec360 Mobile — WebSocket Client
+ * ORVA Mobile — WebSocket Client
  * Reused from frontend/src/lib/websocket.ts (API is identical in React Native)
  */
 
@@ -7,10 +7,25 @@ const WS_BASE = (process.env.EXPO_PUBLIC_API_URL || "https://tec-360.tech/api")
   .replace(/^http/, "ws")
   .replace(/\/api\/?$/, "");
 
-export interface WebSocketMessage {
-  type: string;
-  data: any;
-}
+export type WebSocketMessage =
+  | { type: "location_update"; data: { lat: number; lng: number; lon: number } }
+  | { type: "status_update"; data: { status: string } }
+  | {
+      type: "inspection_submitted";
+      data: { inspection?: Record<string, unknown>; [key: string]: unknown };
+    }
+  | { type: "inspection_confirmed"; data: Record<string, unknown> }
+  | {
+      type: "chat_message";
+      data: {
+        id: string;
+        service_id: string;
+        sender_id: string;
+        sender_name?: string;
+        text: string;
+        created_at: string;
+      };
+    };
 
 type MessageHandler = (message: WebSocketMessage) => void;
 
@@ -25,7 +40,7 @@ class ServiceWebSocket {
 
   connect(serviceId: string, token: string) {
     if (this.ws?.readyState === WebSocket.OPEN && this.serviceId === serviceId) {
-      return; // Already connected
+      return;
     }
 
     this.disconnect();
@@ -33,7 +48,7 @@ class ServiceWebSocket {
     this.token = token;
 
     const wsUrl = `${WS_BASE}/api/ws/service/${serviceId}?token=${token}`;
-    console.log("[WS] Connecting to:", wsUrl);
+    console.log("[WS] Connecting to service room:", serviceId);
 
     this.ws = new WebSocket(wsUrl);
 
@@ -44,7 +59,7 @@ class ServiceWebSocket {
 
     this.ws.onmessage = (event) => {
       try {
-        const message: WebSocketMessage = JSON.parse(event.data);
+        const message = JSON.parse(String(event.data)) as WebSocketMessage;
         this.handlers.forEach((handler) => handler(message));
       } catch (err) {
         console.error("[WS] Parse error:", err);
@@ -53,7 +68,6 @@ class ServiceWebSocket {
 
     this.ws.onclose = (event) => {
       console.log("[WS] Disconnected:", event.code);
-      // Don't reconnect on auth errors (403 = Forbidden)
       const reason = event.reason || "";
       if (reason.includes("403") || reason.includes("Forbidden") || event.code === 1008) {
         console.log("[WS] Auth error — not reconnecting");
@@ -91,7 +105,7 @@ class ServiceWebSocket {
     this.reconnectAttempts = 0;
   }
 
-  send(data: any) {
+  send(data: Record<string, unknown>) {
     if (this.ws?.readyState === WebSocket.OPEN) {
       this.ws.send(JSON.stringify(data));
     }
@@ -121,5 +135,4 @@ class ServiceWebSocket {
   }
 }
 
-// Single instance for the app
 export const serviceWebSocket = new ServiceWebSocket();

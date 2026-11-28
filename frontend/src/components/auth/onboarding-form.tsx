@@ -157,7 +157,7 @@ export function OnboardingForm() {
     return (
         <GlassCard className="max-w-lg mx-auto p-6 md:p-8" gradient>
             <div className="mb-6 text-center">
-                <h2 className="text-2xl font-bold tracking-tight">Bienvenido a Tec360</h2>
+                <h2 className="text-2xl font-bold tracking-tight">Bienvenido a ORVA</h2>
                 <p className="text-muted-foreground mt-2 text-sm">
                     Selecciona tu tipo de cuenta y completa tu perfil para continuar
                 </p>
@@ -304,16 +304,16 @@ export function OnboardingForm() {
                             control={form.control}
                             name="organization_id"
                             render={({ field }) => (
-                                <FormItem className="rounded-xl border border-emerald-500/25 bg-emerald-950/10 p-4 space-y-2">
-                                    <FormLabel className="flex items-center gap-2 text-xs font-mono uppercase tracking-wider text-emerald-300">
-                                        <Building2 className="h-3.5 w-3.5" />
+                                <FormItem className="rounded-none border border-[#64748B] border-l-[3px] border-l-[#E9A100] bg-[#E8ECF4] dark:bg-[#121317] p-4 space-y-2">
+                                    <FormLabel className="flex items-center gap-2 text-xs font-mono font-bold uppercase tracking-wider text-[#0B0B0D] dark:text-[#E2E8F0]">
+                                        <Building2 className="h-3.5 w-3.5" aria-hidden="true" />
                                         Organización / Taller (Opcional)
                                     </FormLabel>
                                     <FormControl>
                                         <select
                                             value={field.value || ""}
                                             onChange={(e) => field.onChange(e.target.value)}
-                                            className="w-full rounded-lg border border-white/15 bg-background px-3 py-2.5 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
+                                            className="neu-inset-light dark:neu-inset-dark w-full rounded-[6px] border border-[#64748B] px-3 py-2.5 text-sm text-[#0B0B0D] dark:text-[#E2E8F0] focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#0B0B0D] dark:focus-visible:outline-[#E2E8F0]"
                                         >
                                             <option value="">
                                                 Soy Técnico Independiente (Sin organización)

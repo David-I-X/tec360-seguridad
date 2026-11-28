@@ -1,0 +1,59 @@
+{
+  "format": "4:5",
+  "serviceLine": "mecanica",
+  "archetype": "Route Map Minimalista",
+  "caption": "Varado a las 2 AM en carretera sin perder la ruta. Técnicos certificados llegan a tu ubicación en 28 minutos promedio con diagnóstico y herramienta en sitio. Escríbenos por DM para auxilio inmediato.",
+  "nodes": [
+    {
+      "id": "photo-bg",
+      "role": "photo",
+      "type": "image",
+      "text": "",
+      "x": 0,
+      "y": 0,
+      "width": 1080,
+      "height": 1350
+    },
+    {
+      "id": "u-frame",
+      "role": "geometry",
+      "type": "vector",
+      "text": "",
+      "x": 52,
+      "y": 54,
+      "width": 976,
+      "height": 1018
+    },
+    {
+      "id": "telemetry-tag",
+      "role": "telemetry",
+      "type": "text",
+      "text": "28 MIN",
+      "x": 760,
+      "y": 80,
+      "width": 236,
+      "height": 32
+    },
+    {
+      "id": "headline-main",
+      "role": "headline",
+      "type": "text",
+      "text": "Varado a las 2 AM.",
+      "x": 84,
+      "y": 745,
+      "width": 820,
+      "height": 215
+    },
+    {
+      "id": "logo-watermark",
+      "role": "brand-watermark",
+      "type": "image",
+      "assetPath": "brand-workspace/assets-in/logo/tec360-logo-oficial.png",
+      "text": "Tec360 Seguridad",
+      "x": 84,
+      "y": 1004,
+      "width": 256,
+      "height": 42
+    }
+  ]
+}

@@ -416,6 +416,8 @@ class PaymentService:
         self,
         session: Session,
         service_id: str,
+        user_id: Optional[str] = None,
+        user_role: Optional[str] = None,
     ) -> Optional[PaymentResponse]:
         """Get payment info for a specific service"""
         payment = session.exec(
@@ -425,7 +427,14 @@ class PaymentService:
         if not payment:
             return None
 
-        payment = await self.ensure_tech_commission_invoice(session, payment)
+        if user_role != "admin" and str(user_id) not in (
+            str(payment.client_id),
+            str(payment.technician_id),
+        ):
+            raise HTTPException(
+                status_code=403,
+                detail="No autorizado para consultar este pago",
+            )
 
         return self._to_response(payment, session)
 

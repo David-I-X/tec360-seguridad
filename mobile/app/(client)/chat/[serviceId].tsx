@@ -14,7 +14,7 @@ export default function ClientChatPage() {
 
   return (
     <ChatScreen
-      serviceId={serviceId!}
+      serviceId={serviceId ?? ''}
       onBack={() => router.back()}
       otherParticipantName={techName || 'Técnico'}
     />

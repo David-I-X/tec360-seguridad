@@ -3,7 +3,7 @@
 import { useState, useEffect, Suspense } from "react"
 import { useSearchParams, useRouter } from "next/navigation"
 import Link from "next/link"
-import { motion, AnimatePresence } from "framer-motion"
+import { motion, AnimatePresence, useReducedMotion } from "framer-motion"
 import {
   ShieldCheck,
   Search,
@@ -15,15 +15,13 @@ import {
   Download,
   Copy,
   Check,
-  ExternalLink,
   GraduationCap,
-  Sparkles,
   ArrowLeft,
-  AlertTriangle
 } from "lucide-react"
 import api from "@/lib/api"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { Badge } from "@/components/ui/badge"
 
 interface CertificateData {
   certificate_code: string
@@ -39,6 +37,7 @@ interface CertificateData {
 function CertificateVerifierInner() {
   const searchParams = useSearchParams()
   const router = useRouter()
+  const shouldReduceMotion = useReducedMotion()
   const initialCode = searchParams?.get("code") || ""
 
   const [code, setCode] = useState(initialCode)
@@ -60,11 +59,11 @@ function CertificateVerifierInner() {
       if (res && res.data) {
         setCertData(res.data)
       } else {
-        setErrorMsg("Certificado no encontrado en el sistema de Tec360.")
+        setErrorMsg("Certificado no encontrado en el registro de ORVA Academia.")
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("Error verificando certificado:", err)
-      setErrorMsg("El código ingresado no corresponde a ningún certificado válido emitido por Tec360.")
+      setErrorMsg("El código ingresado no corresponde a ningún certificado emitido por ORVA Academia.")
     } finally {
       setIsSearching(false)
     }
@@ -91,133 +90,132 @@ function CertificateVerifierInner() {
     setTimeout(() => setCopiedCode(false), 2000)
   }
 
-  const apiBase = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000"
-
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 pt-24 pb-24 px-4 md:px-8 relative overflow-hidden">
-      {/* Ambient background glows */}
-      <div className="absolute top-10 left-1/3 w-96 h-96 bg-purple-600/10 rounded-full blur-3xl pointer-events-none" />
-      <div className="absolute bottom-20 right-1/4 w-96 h-96 bg-cyan-600/10 rounded-full blur-3xl pointer-events-none" />
-
-      <div className="max-w-3xl mx-auto space-y-8 relative z-10">
-        {/* Navigation Breadcrumb */}
-        <div className="flex items-center gap-2 text-xs text-slate-400">
+    <main className="min-h-screen bg-[#D8DEE9] dark:bg-[#0B0B0D] text-[#0B0B0D] dark:text-[#E2E8F0] pt-24 pb-24 px-4 md:px-8">
+      <div className="max-w-3xl mx-auto space-y-8">
+        {/* Breadcrumb Navigation */}
+        <nav aria-label="Ruta de navegación" className="flex flex-wrap items-center gap-2 text-xs text-[#334155] dark:text-[#CBD5E1]">
           <Link
             href="/escuela"
-            className="hover:text-purple-400 transition-colors flex items-center gap-1 font-semibold text-slate-300"
+            className="hover:text-[#5A29E4] dark:hover:text-[#FFFFFF] transition-colors motion-reduce:transition-none flex items-center gap-1 font-bold text-[#0B0B0D] dark:text-[#E2E8F0] focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B0B0D] dark:focus-visible:outline-[#E2E8F0]"
           >
-            <ArrowLeft className="w-3.5 h-3.5" /> Volver a Escuela Tec
+            <ArrowLeft className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            Volver a ORVA Academia
           </Link>
-          <span>/</span>
-          <span className="text-slate-200">Verificación Oficial de Diplomas</span>
-        </div>
+          <span aria-hidden="true">/</span>
+          <span className="text-[#334155] dark:text-[#CBD5E1]">Verificación de Certificados</span>
+        </nav>
 
         {/* Verification Hero Search Box */}
-        <div className="rounded-3xl p-8 md:p-10 border border-white/10 bg-gradient-to-br from-slate-900/90 via-slate-900/60 to-purple-950/30 backdrop-blur-2xl shadow-2xl text-center space-y-6">
-          <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-purple-500/20 border border-purple-500/30 text-purple-400 mx-auto shadow-inner">
-            <ShieldCheck className="w-8 h-8" />
+        <section className="rounded-[2px] p-6 md:p-10 border border-[#64748B] border-l-[3px] border-l-[#5A29E4] dark:border-l-[3px] dark:border-l-[#5A29E4] bg-[#FFFFFF] dark:bg-[#16181D] text-center space-y-6">
+          <div className="inline-flex items-center justify-center w-14 h-14 rounded-[2px] bg-[#E8ECF4] dark:bg-[#121317] border border-[#64748B] text-[#5A29E4] dark:text-[#E2E8F0] mx-auto">
+            <ShieldCheck className="w-7 h-7" aria-hidden="true" />
           </div>
 
           <div className="space-y-2 max-w-lg mx-auto">
-            <h1 className="text-2xl md:text-4xl font-extrabold text-white tracking-tight">
+            <p className="font-mono text-[11px] font-bold uppercase tracking-[0.14em] text-[#5A29E4] dark:text-[#E2E8F0]">
+              ORVA ACADEMIA · VALIDACIÓN PÚBLICA
+            </p>
+            <h1 className="text-2xl md:text-4xl font-extrabold text-[#0B0B0D] dark:text-[#E2E8F0] tracking-tight">
               Verificador de Certificados
             </h1>
-            <p className="text-slate-400 text-xs md:text-sm leading-relaxed">
-              Consulta pública y validación de autenticidad para clientes, flotas y aseguradoras.
-              Ingresa el código único alfanumérico impreso en el diploma.
+            <p className="text-[#334155] dark:text-[#CBD5E1] text-xs md:text-sm leading-relaxed">
+              Consulta pública de autenticidad para clientes, flotas y aseguradoras. Ingresa el código alfanumérico impreso en el certificado.
             </p>
           </div>
 
           {/* Search Form */}
-          <form onSubmit={handleSearchSubmit} className="max-w-md mx-auto flex items-center gap-2">
+          <form onSubmit={handleSearchSubmit} className="max-w-md mx-auto flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
             <div className="relative flex-1">
-              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+              <label htmlFor="certificate-code-input" className="sr-only">
+                Código del certificado
+              </label>
+              <Search
+                className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[#334155] dark:text-[#CBD5E1] pointer-events-none"
+                aria-hidden="true"
+              />
               <Input
+                id="certificate-code-input"
                 type="text"
                 placeholder="Ej: TEC-GPS-A1B2-C3D4"
                 value={code}
                 onChange={(e) => setCode(e.target.value.toUpperCase())}
-                className="pl-10 font-mono text-sm uppercase bg-slate-900/80 border-slate-800 focus:border-purple-500 text-white placeholder:text-slate-600 rounded-xl"
+                className="pl-10 font-mono text-base md:text-sm uppercase rounded-[2px] bg-[#FFFFFF] dark:bg-[#121317] border-[#64748B] text-[#0B0B0D] dark:text-[#E2E8F0] placeholder:text-[#334155] dark:placeholder:text-[#CBD5E1]"
               />
             </div>
             <Button
               type="submit"
               disabled={isSearching || !code.trim()}
-              className="rounded-xl font-bold bg-gradient-to-r from-purple-600 to-blue-600 hover:from-purple-500 hover:to-blue-500 text-white shadow-lg shadow-purple-600/20 px-5"
+              className="rounded-[2px] font-bold px-5 whitespace-normal text-center h-auto min-h-11 py-2.5"
             >
               {isSearching ? "Consultando..." : "Verificar"}
             </Button>
           </form>
-        </div>
+        </section>
 
-        {/* ============================================================ */}
-        {/* CERTIFICATE RESULT CARD */}
-        {/* ============================================================ */}
+        {/* Results */}
         <AnimatePresence mode="wait">
           {certData && (
-            <motion.div
-              initial={{ opacity: 0, y: 15 }}
+            <motion.section
+              key={certData.certificate_code}
+              initial={shouldReduceMotion ? false : { opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -10 }}
-              className="rounded-3xl border border-emerald-500/40 bg-gradient-to-br from-emerald-950/20 via-slate-900 to-purple-950/20 backdrop-blur-2xl shadow-2xl p-8 md:p-12 relative overflow-hidden space-y-8"
+              exit={shouldReduceMotion ? undefined : { opacity: 0, y: -8 }}
+              transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.2 }}
+              className="rounded-[2px] border border-[#64748B] border-l-[3px] border-l-[#5A29E4] dark:border-l-[3px] dark:border-l-[#5A29E4] bg-[#FFFFFF] dark:bg-[#16181D] p-6 md:p-10 space-y-6"
             >
-              {/* Subtle Guilloche Watermark Icon in background */}
-              <div className="absolute top-1/2 right-6 -translate-y-1/2 w-64 h-64 text-emerald-500/5 pointer-events-none">
-                <Award className="w-full h-full" />
-              </div>
-
               {/* Status Header */}
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-800 pb-6">
-                <div className="flex items-center gap-3">
-                  <div className="w-12 h-12 rounded-2xl bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center text-emerald-400 shrink-0 shadow-lg shadow-emerald-500/10">
-                    <CheckCircle2 className="w-6 h-6" />
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#64748B] pb-5">
+                <div className="flex items-start sm:items-center gap-3 min-w-0">
+                  <div className="w-11 h-11 rounded-[2px] bg-[#5A29E4] border border-[#0B0B0D] dark:border-[#E2E8F0] flex items-center justify-center text-[#FFFFFF] shrink-0">
+                    <CheckCircle2 className="w-5 h-5" aria-hidden="true" />
                   </div>
-                  <div>
-                    <span className="inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-emerald-400">
-                      <Sparkles className="w-3 h-3" /> Certificado Oficial Válido
-                    </span>
-                    <h2 className="text-xl font-bold text-white">
-                      Acreditación Tec360 Seguridad
+                  <div className="min-w-0">
+                    <Badge variant="default" className="mb-1">
+                      Certificado Válido
+                    </Badge>
+                    <h2 className="text-xl font-bold text-[#0B0B0D] dark:text-[#E2E8F0]">
+                      Acreditación ORVA Academia
                     </h2>
                   </div>
                 </div>
 
-                {/* Score Pill */}
-                <div className="px-4 py-2 rounded-2xl bg-slate-900/90 border border-emerald-500/40 text-right">
-                  <span className="text-[10px] text-slate-400 uppercase tracking-wider block font-semibold">
+                {/* Score Box */}
+                <div className="px-4 py-2.5 rounded-[2px] bg-[#E8ECF4] dark:bg-[#121317] border border-[#64748B] sm:text-right shrink-0">
+                  <span className="font-mono text-[10px] text-[#334155] dark:text-[#CBD5E1] uppercase tracking-[0.12em] block font-bold">
                     Calificación Obtenida
                   </span>
-                  <span className="text-lg font-black text-emerald-400">
-                    {certData.score}% (Aprobación Estricta)
+                  <span className="text-base font-mono font-bold text-[#0B0B0D] dark:text-[#E2E8F0] tabular-telemetry">
+                    {certData.score}% · Aprobado
                   </span>
                 </div>
               </div>
 
               {/* Certificate Details Body */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 relative z-10">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
                 <div className="space-y-1">
-                  <span className="text-xs text-slate-400 uppercase tracking-wider font-semibold flex items-center gap-1.5">
-                    <User className="w-3.5 h-3.5 text-slate-500" /> Técnico Titular
+                  <span className="font-mono text-[11px] text-[#334155] dark:text-[#CBD5E1] uppercase tracking-[0.1em] font-bold flex items-center gap-1.5">
+                    <User className="w-3.5 h-3.5 shrink-0" aria-hidden="true" /> Técnico Titular
                   </span>
-                  <p className="text-lg font-extrabold text-white">
+                  <p className="text-lg font-extrabold text-[#0B0B0D] dark:text-[#E2E8F0]">
                     {certData.student_name}
                   </p>
                 </div>
 
                 <div className="space-y-1">
-                  <span className="text-xs text-slate-400 uppercase tracking-wider font-semibold flex items-center gap-1.5">
-                    <GraduationCap className="w-3.5 h-3.5 text-slate-500" /> Programa Técnico
+                  <span className="font-mono text-[11px] text-[#334155] dark:text-[#CBD5E1] uppercase tracking-[0.1em] font-bold flex items-center gap-1.5">
+                    <GraduationCap className="w-3.5 h-3.5 shrink-0" aria-hidden="true" /> Programa Técnico
                   </span>
-                  <p className="text-lg font-extrabold text-white">
+                  <p className="text-lg font-extrabold text-[#0B0B0D] dark:text-[#E2E8F0]">
                     {certData.course_title}
                   </p>
                 </div>
 
                 <div className="space-y-1">
-                  <span className="text-xs text-slate-400 uppercase tracking-wider font-semibold flex items-center gap-1.5">
-                    <Calendar className="w-3.5 h-3.5 text-slate-500" /> Fecha de Certificación
+                  <span className="font-mono text-[11px] text-[#334155] dark:text-[#CBD5E1] uppercase tracking-[0.1em] font-bold flex items-center gap-1.5">
+                    <Calendar className="w-3.5 h-3.5 shrink-0" aria-hidden="true" /> Fecha de Certificación
                   </span>
-                  <p className="text-sm font-semibold text-slate-200">
+                  <p className="text-sm font-semibold text-[#0B0B0D] dark:text-[#E2E8F0]">
                     {new Date(certData.completion_date).toLocaleDateString("es-CO", {
                       year: "numeric",
                       month: "long",
@@ -227,84 +225,101 @@ function CertificateVerifierInner() {
                 </div>
 
                 <div className="space-y-1">
-                  <span className="text-xs text-slate-400 uppercase tracking-wider font-semibold flex items-center gap-1.5">
-                    <Award className="w-3.5 h-3.5 text-slate-500" /> Emisor & Instructor
+                  <span className="font-mono text-[11px] text-[#334155] dark:text-[#CBD5E1] uppercase tracking-[0.1em] font-bold flex items-center gap-1.5">
+                    <Award className="w-3.5 h-3.5 shrink-0" aria-hidden="true" /> Emisor e Instructor
                   </span>
-                  <p className="text-sm font-semibold text-slate-200">
+                  <p className="text-sm font-semibold text-[#0B0B0D] dark:text-[#E2E8F0]">
                     {certData.instructor_name}
                   </p>
                 </div>
               </div>
 
               {/* Code Verification Box */}
-              <div className="p-5 rounded-2xl bg-slate-950/80 border border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div>
-                  <span className="text-[11px] text-slate-400 uppercase tracking-wider block font-semibold">
-                    Hash / Código de Registro
+              <div className="p-4 md:p-5 rounded-[2px] bg-[#E8ECF4] dark:bg-[#121317] border border-[#64748B] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="min-w-0">
+                  <span className="font-mono text-[10px] text-[#334155] dark:text-[#CBD5E1] uppercase tracking-[0.12em] block font-bold">
+                    Código de Registro
                   </span>
-                  <code className="text-base md:text-lg font-mono font-black text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 to-cyan-300">
+                  <code className="text-base md:text-lg font-mono font-bold text-[#0B0B0D] dark:text-[#E2E8F0] break-all">
                     {certData.certificate_code}
                   </code>
                 </div>
 
-                <button
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
                   onClick={() => handleCopyCode(certData.certificate_code)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-300 text-xs font-semibold border border-slate-700 transition-colors w-fit"
+                  className="rounded-[2px] w-full sm:w-auto whitespace-normal text-center h-auto min-h-10 py-2"
                 >
                   {copiedCode ? (
                     <>
-                      <Check className="w-3.5 h-3.5 text-emerald-400" /> Copiado
+                      <Check className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                      <span>Copiado</span>
                     </>
                   ) : (
                     <>
-                      <Copy className="w-3.5 h-3.5" /> Copiar Código
+                      <Copy className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                      <span>Copiar Código</span>
                     </>
                   )}
-                </button>
+                </Button>
               </div>
+
+              <span role="status" aria-live="polite" className="sr-only">
+                {copiedCode ? "Código de certificado copiado al portapapeles." : ""}
+              </span>
 
               {/* Download PDF Action */}
-              <div className="pt-2 flex flex-col sm:flex-row items-center justify-between gap-4 border-t border-slate-800/80">
-                <p className="text-xs text-slate-400">
-                  Documento protegido con firma criptográfica Tec360.
+              <div className="pt-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-t border-[#64748B]">
+                <p className="text-xs text-[#334155] dark:text-[#CBD5E1]">
+                  Documento emitido y respaldado por ORVA.
                 </p>
 
-                <a
-                  href={`${apiBase}/api/courses/certificates/${certData.certificate_code}/download`}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="w-full sm:w-auto"
+                <Button
+                  asChild
+                  className="w-full sm:w-auto rounded-[2px] font-bold whitespace-normal text-center h-auto min-h-11 py-2.5"
                 >
-                  <Button className="w-full rounded-xl font-bold bg-gradient-to-r from-emerald-600 to-cyan-600 hover:from-emerald-500 hover:to-cyan-500 text-white shadow-xl shadow-emerald-600/30 gap-2">
-                    <Download className="w-4 h-4" /> Descargar Certificado Oficial en PDF
-                  </Button>
-                </a>
+                  <a
+                    href={api.courses.getCertificateDownloadUrl(certData.certificate_code)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    <Download className="w-4 h-4 shrink-0" aria-hidden="true" />
+                    Descargar Certificado en PDF
+                  </a>
+                </Button>
               </div>
-            </motion.div>
+            </motion.section>
           )}
 
           {errorMsg && (
-            <motion.div
-              initial={{ opacity: 0, y: 15 }}
+            <motion.section
+              key="cert-error"
+              role="alert"
+              initial={shouldReduceMotion ? false : { opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0 }}
-              className="rounded-3xl border border-rose-500/40 bg-gradient-to-br from-rose-950/30 via-slate-900 to-slate-950 backdrop-blur-2xl shadow-2xl p-8 text-center space-y-4"
+              exit={shouldReduceMotion ? undefined : { opacity: 0 }}
+              transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.2 }}
+              className="rounded-[2px] border border-[#64748B] border-l-[3px] border-l-[#D91E36] dark:border-l-[3px] dark:border-l-[#D91E36] bg-[#FFFFFF] dark:bg-[#16181D] p-8 text-center space-y-4"
             >
-              <div className="w-16 h-16 rounded-2xl bg-rose-500/10 border border-rose-500/30 flex items-center justify-center text-rose-400 mx-auto">
-                <XCircle className="w-8 h-8" />
+              <div className="w-14 h-14 rounded-[2px] bg-[#D91E36] border border-[#0B0B0D] dark:border-[#E2E8F0] flex items-center justify-center text-[#FFFFFF] mx-auto">
+                <XCircle className="w-7 h-7" aria-hidden="true" />
               </div>
-              <h3 className="text-xl font-bold text-white">Certificado no encontrado</h3>
-              <p className="text-sm text-slate-400 max-w-md mx-auto leading-relaxed">
+              <h2 className="text-xl font-bold text-[#0B0B0D] dark:text-[#E2E8F0]">
+                Certificado no encontrado
+              </h2>
+              <p className="text-sm text-[#334155] dark:text-[#CBD5E1] max-w-md mx-auto leading-relaxed">
                 {errorMsg}
               </p>
-              <p className="text-xs text-slate-500">
-                Verifica que no haya espacios extra o errores tipográficos en el código.
+              <p className="text-xs text-[#334155] dark:text-[#CBD5E1]">
+                Verifica que no haya espacios adicionales ni errores en el código ingresado.
               </p>
-            </motion.div>
+            </motion.section>
           )}
         </AnimatePresence>
       </div>
-    </div>
+    </main>
   )
 }
 
@@ -312,12 +327,13 @@ export default function CertificateVerifierPage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen bg-slate-950 text-slate-100 pt-24 pb-20 px-4 text-center">
-          <div className="max-w-md mx-auto py-20 space-y-4">
-            <div className="w-12 h-12 rounded-2xl bg-purple-500/20 border border-purple-500/30 mx-auto animate-pulse" />
-            <p className="text-slate-400 text-sm">Cargando verificador oficial...</p>
+        <main className="min-h-screen bg-[#D8DEE9] dark:bg-[#0B0B0D] text-[#0B0B0D] dark:text-[#E2E8F0] pt-24 pb-20 px-4 text-center">
+          <h1 className="sr-only">Verificador de Certificados ORVA</h1>
+          <div role="status" aria-live="polite" className="max-w-md mx-auto py-20 space-y-4">
+            <div className="w-12 h-12 rounded-[2px] bg-[#FFFFFF] dark:bg-[#16181D] border border-[#64748B] mx-auto" />
+            <p className="text-[#334155] dark:text-[#CBD5E1] text-sm">Cargando verificador oficial...</p>
           </div>
-        </div>
+        </main>
       }
     >
       <CertificateVerifierInner />

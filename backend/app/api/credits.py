@@ -619,7 +619,7 @@ async def check_can_accept(
     if not service:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Servicio no encontrado")
 
-    service_amount = service.estimated_price or 250000  # Default si no tiene precio
+    service_amount = credit_service.resolve_service_amount(service.estimated_price)
     result = await credit_service.can_accept_service(
         session, current_user["id"], service_amount
     )

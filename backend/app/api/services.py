@@ -249,6 +249,12 @@ async def get_service_eta(
     if not service:
         raise HTTPException(status_code=404, detail="Servicio no encontrado")
 
+    if current_user.get("role") != "admin" and str(current_user.get("id")) not in (
+        str(service.client_id),
+        str(service.technician_id),
+    ):
+        raise HTTPException(status_code=403, detail="No autorizado para consultar este servicio")
+
     # Extract destination coords from PostGIS geometry
     dest_lat, dest_lon = None, None
     if service.service_location:
@@ -449,7 +455,7 @@ async def find_nearby_technicians(
     if not service:
         raise HTTPException(status_code=404, detail="Servicio no encontrado")
 
-    if current_user["role"] == "client" and str(service.client_id) != str(current_user["id"]):
+    if current_user["role"] != "admin" and str(service.client_id) != str(current_user["id"]):
         raise HTTPException(status_code=403, detail="No tienes permiso para ver técnicos de este servicio")
 
     return await service_service.find_nearby_technicians(
@@ -638,10 +644,13 @@ async def download_receipt(
     if not service:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Servicio no encontrado")
 
-    if current_user["role"] == "client" and str(service.client_id) != current_user["id"]:
+    if current_user["role"] != "admin" and str(current_user["id"]) not in (
+        str(service.client_id),
+        str(service.technician_id),
+    ):
         raise HTTPException(status.HTTP_403_FORBIDDEN, "No autorizado")
 
-    if service.status not in [ServiceStatus.COMPLETED, ServiceStatus.CONFIRMED]:
+    if service.status not in [ServiceStatus.completed, ServiceStatus.confirmed]:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "El recibo solo está disponible para servicios completados")
 
     client = session.exec(select(User).where(User.id == service.client_id)).first()

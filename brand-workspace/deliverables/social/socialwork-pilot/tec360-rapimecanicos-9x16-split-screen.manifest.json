@@ -1,0 +1,69 @@
+{
+  "format": "9:16",
+  "serviceLine": "mecanica",
+  "archetype": "Split-Screen Cinematográfico",
+  "caption": "Tu moto o vehículo detenido en vía no espera horario de taller. Despachamos técnicos certificados directo a tu coordenada con herramienta completa. Escríbenos por DM.",
+  "nodes": [
+    {
+      "id": "photo-top",
+      "role": "photo",
+      "type": "image",
+      "text": "",
+      "x": 0,
+      "y": 0,
+      "width": 1080,
+      "height": 740
+    },
+    {
+      "id": "photo-bottom",
+      "role": "photo",
+      "type": "image",
+      "text": "",
+      "x": 0,
+      "y": 740,
+      "width": 1080,
+      "height": 1180
+    },
+    {
+      "id": "split-line",
+      "role": "geometry",
+      "type": "vector",
+      "text": "",
+      "x": 72,
+      "y": 732,
+      "width": 936,
+      "height": 16
+    },
+    {
+      "id": "telemetry-tag",
+      "role": "telemetry",
+      "type": "text",
+      "text": "KM 14",
+      "x": 72,
+      "y": 786,
+      "width": 180,
+      "height": 32
+    },
+    {
+      "id": "headline-main",
+      "role": "headline",
+      "type": "text",
+      "text": "Auxilio experto en tu ruta.",
+      "x": 72,
+      "y": 838,
+      "width": 760,
+      "height": 210
+    },
+    {
+      "id": "logo-watermark",
+      "role": "brand-watermark",
+      "type": "image",
+      "assetPath": "brand-workspace/assets-in/logo/tec360-logo-oficial.png",
+      "text": "Tec360 Seguridad",
+      "x": 72,
+      "y": 1152,
+      "width": 260,
+      "height": 44
+    }
+  ]
+}

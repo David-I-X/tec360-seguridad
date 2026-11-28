@@ -1,4 +1,8 @@
+import io
+import os
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Form
+from fastapi.responses import FileResponse
+from PIL import Image
 from sqlmodel import Session, select
 from uuid import UUID
 from typing import List
@@ -18,7 +22,12 @@ from app.schemas.verification import (
     VerificationStatusResponse
 )
 from app.services.verification_service import verification_service
-from app.services.storage_service import storage, validate_image, generate_filename
+from app.services.storage_service import (
+    storage,
+    validate_image,
+    generate_filename,
+    get_content_type,
+)
 
 router = APIRouter(prefix="/verification", tags=["Verification"])
 
@@ -66,23 +75,77 @@ async def upload_document(
     if len(content) > 10 * 1024 * 1024:
         raise HTTPException(400, "File too large (max 10MB)")
 
+    # Validate actual image bytes (anti-polyglot / anti-spoofed MIME)
+    try:
+        with Image.open(io.BytesIO(content)) as img:
+            img.verify()
+    except Exception:
+        raise HTTPException(400, "El archivo no corresponde a una imagen válida")
+
     # Validate document_type
     valid_types = {"id_front", "id_back", "sena_cert", "other_cert"}
     if document_type not in valid_types:
         raise HTTPException(400, f"document_type must be one of: {valid_types}")
 
-    # Upload to storage
+    # Upload to private storage directory using MIME derived from validated extension
     filename = generate_filename(f"{tech.id}_{document_type}", ext)
-    content_type = file.content_type or "image/jpeg"
+    content_type = get_content_type(ext)
     document_url = await storage.upload(
         file_bytes=content,
-        folder="documents",
+        folder="_private/documents",
         filename=filename,
         content_type=content_type,
     )
 
     # Save to DB
     return verification_service.save_document(session, tech.id, document_type, document_url)
+
+
+@router.get("/documents/{document_id}/file")
+def download_document_file(
+    document_id: UUID,
+    current_user: dict = Depends(get_current_user),
+    session: Session = Depends(get_session),
+):
+    """Entrega un documento KYC privado únicamente a un admin o al técnico propietario."""
+    doc = session.get(TechnicianDocument, document_id)
+    if not doc:
+        raise HTTPException(404, "Documento no encontrado")
+
+    tech = session.get(Technician, doc.technician_id)
+    is_owner = tech is not None and str(tech.user_id) == str(current_user.get("id"))
+    if current_user.get("role") != "admin" and not is_owner:
+        raise HTTPException(403, "No autorizado para acceder a este documento")
+
+    base_dir = os.path.abspath(getattr(storage, "BASE_DIR", "/opt/tec360-seguridad/uploads"))
+    relative = (doc.document_url or "").lstrip("/")
+    if relative.startswith("uploads/"):
+        relative = relative[len("uploads/"):]
+
+    if relative.startswith("_private/documents/"):
+        safe_name = os.path.basename(relative)
+        target_dir = os.path.abspath(os.path.join(base_dir, "_private", "documents"))
+    elif relative.startswith("documents/"):
+        safe_name = os.path.basename(relative)
+        target_dir = os.path.abspath(os.path.join(base_dir, "documents"))
+    else:
+        raise HTTPException(404, "Archivo no encontrado")
+
+    file_path = os.path.abspath(os.path.join(target_dir, safe_name))
+    if not safe_name or os.path.commonpath([target_dir, file_path]) != target_dir:
+        raise HTTPException(403, "Acceso denegado")
+    if not os.path.isfile(file_path):
+        raise HTTPException(404, "Archivo no encontrado")
+
+    ext = os.path.splitext(safe_name)[1].lower()
+    return FileResponse(
+        file_path,
+        media_type=get_content_type(ext),
+        headers={
+            "X-Content-Type-Options": "nosniff",
+            "Cache-Control": "private, no-store",
+        },
+    )
 
 
 @router.get("/quiz/{specialization}", response_model=List[QuizQuestionResponse])

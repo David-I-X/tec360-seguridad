@@ -1,0 +1,59 @@
+{
+  "format": "9:16",
+  "serviceLine": "instalaciones",
+  "archetype": "Route Map Reel Cover",
+  "caption": "Un GPS mal escondido lo desconectan en 30 segundos. Nuestros técnicos certificados integran telemetría oculta sin alterar la garantía eléctrica original. Agenda por DM.",
+  "nodes": [
+    {
+      "id": "photo-bg",
+      "role": "photo",
+      "type": "image",
+      "text": "",
+      "x": 0,
+      "y": 0,
+      "width": 1080,
+      "height": 1920
+    },
+    {
+      "id": "u-frame",
+      "role": "geometry",
+      "type": "vector",
+      "text": "",
+      "x": 68,
+      "y": 300,
+      "width": 944,
+      "height": 930
+    },
+    {
+      "id": "telemetry-tag",
+      "role": "telemetry",
+      "type": "text",
+      "text": "45 MIN",
+      "x": 520,
+      "y": 330,
+      "width": 476,
+      "height": 34
+    },
+    {
+      "id": "headline-main",
+      "role": "headline",
+      "type": "text",
+      "text": "Cableado oculto sin rastro.",
+      "x": 84,
+      "y": 795,
+      "width": 760,
+      "height": 215
+    },
+    {
+      "id": "logo-watermark",
+      "role": "brand-watermark",
+      "type": "image",
+      "assetPath": "brand-workspace/assets-in/logo/tec360-logo-oficial.png",
+      "text": "Tec360 Seguridad",
+      "x": 84,
+      "y": 1154,
+      "width": 260,
+      "height": 42
+    }
+  ]
+}

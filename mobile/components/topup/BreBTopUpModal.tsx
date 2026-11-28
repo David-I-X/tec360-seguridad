@@ -5,19 +5,18 @@ import {
   KeyboardAvoidingView,
   Modal,
   Platform,
+  Pressable,
   ScrollView,
   Share,
   StyleSheet,
   Text,
   TextInput,
-  TouchableOpacity,
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { LinearGradient } from 'expo-linear-gradient';
 import * as ImagePicker from 'expo-image-picker';
 import * as ImageManipulator from 'expo-image-manipulator';
-import { COLORS, NEU, RADIUS } from '@/constants/theme';
+import { COLORS, MONO_FONT, NEU, RADIUS, TABULAR_NUMS } from '@/constants/theme';
 import {
   getTopUpConfig,
   resolveTopUpQrUrl,
@@ -25,6 +24,7 @@ import {
   type TopUpConfig,
   type TopUpRequestItem,
 } from '@/lib/api';
+import { useAppTheme } from '@/lib/theme-context';
 
 interface BreBTopUpModalProps {
   visible: boolean;
@@ -53,11 +53,14 @@ export function BreBTopUpModal({
   subtitle = 'Transfiere a nuestra llave y sube tu comprobante',
   presetAmounts = DEFAULT_PRESETS,
 }: BreBTopUpModalProps) {
+  const { palette, polarity, isDark } = useAppTheme();
   const [config, setConfig] = useState<TopUpConfig | null>(null);
   const [loadingConfig, setLoadingConfig] = useState(false);
   const [customAmount, setCustomAmount] = useState(String(presetAmounts[1] || 50000));
   const [referenceHint, setReferenceHint] = useState('');
-  const [receipt, setReceipt] = useState<{ uri: string; name: string; mimeType: string } | null>(null);
+  const [receipt, setReceipt] = useState<{ uri: string; name: string; mimeType: string } | null>(
+    null
+  );
   const [compressing, setCompressing] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -72,8 +75,14 @@ export function BreBTopUpModal({
       .then((cfg) => {
         if (mounted) setConfig(cfg);
       })
-      .catch((err: any) => {
-        if (mounted) setError(err?.message || 'No se pudo cargar la información de pago.');
+      .catch((err: unknown) => {
+        if (mounted) {
+          const message =
+            err instanceof Error && err.message
+              ? err.message
+              : 'No se pudo cargar la información de pago.';
+          setError(message);
+        }
       })
       .finally(() => {
         if (mounted) setLoadingConfig(false);
@@ -148,9 +157,10 @@ export function BreBTopUpModal({
         '.png': 'image/png',
         '.webp': 'image/webp',
       };
-      const mimeType = asset.mimeType && mimeByExt[`.${asset.mimeType.split('/')[1]}`]
-        ? asset.mimeType
-        : mimeByExt[ext];
+      const mimeType =
+        asset.mimeType && mimeByExt[`.${asset.mimeType.split('/')[1]}`]
+          ? asset.mimeType
+          : mimeByExt[ext];
       if (!mimeType) {
         setError('Formato de imagen no compatible. Usa una captura JPG, PNG o WEBP.');
         setReceipt(null);
@@ -192,68 +202,136 @@ export function BreBTopUpModal({
       });
       setSubmittedReq(created);
       onSubmitted();
-    } catch (err: any) {
-      setError(err?.message || 'No se pudo enviar el comprobante. Intenta de nuevo.');
+    } catch (err: unknown) {
+      const message =
+        err instanceof Error && err.message
+          ? err.message
+          : 'No se pudo enviar el comprobante. Intenta de nuevo.';
+      setError(message);
     } finally {
       setSubmitting(false);
     }
   };
 
   const qrResolvedUrl = resolveTopUpQrUrl(config?.qr_url);
+  const accentFg = isDark ? palette.text : palette.primary;
+  const accentBorder = isDark ? '#E2E8F0' : '#0B0B0D';
+  const submitDisabled = submitting || compressing || config?.enabled === false;
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={resetAndClose}>
-      <View style={styles.overlay}>
+      <View style={[styles.overlay, { backgroundColor: palette.bgOverlay }]}>
         <KeyboardAvoidingView
           behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-          style={styles.sheet}
+          style={[
+            styles.sheet,
+            polarity === 'light' ? NEU.raisedLight : NEU.raised,
+            { backgroundColor: palette.surface, borderColor: palette.border },
+          ]}
         >
           {submittedReq ? (
             <View style={styles.doneBox}>
-              <Ionicons name="time-outline" size={58} color={COLORS.primaryLight} />
-              <Text style={styles.doneTitle}>Comprobante en revisión</Text>
-              <Text style={styles.doneSubtitle}>
-                Recibimos tu solicitud por {formatCOP(submittedReq.amount)} COP. Tu saldo se
-                acreditará automáticamente en cuanto se valide la transferencia.
+              <View
+                style={[
+                  styles.doneIconTile,
+                  { backgroundColor: COLORS.primary, borderColor: accentBorder },
+                ]}
+              >
+                <Ionicons name="time-outline" size={32} color={COLORS.onPrimary} />
+              </View>
+              <Text style={[styles.doneTitle, { color: palette.text }]}>
+                Comprobante en revisión
               </Text>
-              <View style={styles.doneMeta}>
-                <Text style={styles.doneMetaText}>
-                  ID solicitud: {submittedReq.id.slice(0, 12)}
+              <Text style={[styles.doneSubtitle, { color: palette.textSecondary }]}>
+                Recibimos tu solicitud por {formatCOP(submittedReq.amount)} COP. Tu saldo se
+                acreditará en cuanto se valide la transferencia.
+              </Text>
+              <View
+                style={[
+                  styles.doneMeta,
+                  { backgroundColor: palette.bgFlat, borderColor: palette.border },
+                ]}
+              >
+                <Text style={[styles.doneMetaText, TABULAR_NUMS, { color: palette.textSecondary }]}>
+                  ID SOLICITUD: {submittedReq.id.slice(0, 12)}
                 </Text>
                 {submittedReq.reference_hint ? (
-                  <Text style={styles.doneMetaText}>
-                    Ref. indicada: {submittedReq.reference_hint}
+                  <Text style={[styles.doneMetaText, TABULAR_NUMS, { color: palette.text }]}>
+                    REF. INDICADA: {submittedReq.reference_hint}
                   </Text>
                 ) : null}
               </View>
-              <TouchableOpacity style={styles.primaryBtn} onPress={resetAndClose} activeOpacity={0.85}>
-                <LinearGradient colors={['#7c3aed', '#6d28d9']} style={styles.primaryBtnGradient}>
-                  <Text style={styles.primaryBtnText}>Entendido</Text>
-                </LinearGradient>
-              </TouchableOpacity>
+              <Pressable
+                style={({ pressed }) => [
+                  styles.primaryBtn,
+                  {
+                    backgroundColor: COLORS.primary,
+                    borderColor: accentBorder,
+                    opacity: pressed ? 0.88 : 1,
+                  },
+                ]}
+                onPress={resetAndClose}
+                accessibilityRole="button"
+                accessibilityLabel="Entendido y cerrar recarga"
+              >
+                <Text style={[styles.primaryBtnText, { color: COLORS.onPrimary }]}>Entendido</Text>
+              </Pressable>
             </View>
           ) : (
             <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
               <View style={styles.header}>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.title}>{title}</Text>
-                  <Text style={styles.subtitle}>{subtitle}</Text>
+                <View style={styles.flexOne}>
+                  <Text style={[styles.title, { color: palette.text }]}>{title}</Text>
+                  <Text style={[styles.subtitle, { color: palette.textSecondary }]}>
+                    {subtitle}
+                  </Text>
                 </View>
-                <TouchableOpacity onPress={resetAndClose} hitSlop={10}>
-                  <Ionicons name="close" size={24} color={COLORS.text} />
-                </TouchableOpacity>
+                <Pressable
+                  onPress={resetAndClose}
+                  disabled={submitting}
+                  style={({ pressed }) => [
+                    styles.closeBtn,
+                    {
+                      backgroundColor: palette.bgFlat,
+                      borderColor: palette.border,
+                      opacity: submitting ? 0.5 : pressed ? 0.85 : 1,
+                    },
+                  ]}
+                  accessibilityRole="button"
+                  accessibilityState={{ disabled: submitting }}
+                  accessibilityLabel="Cerrar recarga Bre-B"
+                >
+                  <Ionicons name="close" size={20} color={palette.text} />
+                </Pressable>
               </View>
 
               {loadingConfig ? (
                 <View style={styles.loaderBox}>
-                  <ActivityIndicator color={COLORS.primaryLight} />
-                  <Text style={styles.loaderText}>Cargando datos Bre-B...</Text>
+                  <ActivityIndicator color={accentFg} />
+                  <Text style={[styles.loaderText, { color: palette.textSecondary }]}>
+                    Cargando datos Bre-B...
+                  </Text>
                 </View>
               ) : config && !config.can_request ? (
-                <View style={styles.blockedBox}>
-                  <Ionicons name="shield-outline" size={32} color={COLORS.yellow} />
-                  <Text style={styles.blockedTitle}>Recarga gestionada por tu Taller</Text>
-                  <Text style={styles.blockedText}>
+                <View
+                  style={[
+                    styles.blockedBox,
+                    {
+                      backgroundColor: palette.bgFlat,
+                      borderColor: palette.border,
+                      borderLeftColor: COLORS.amber,
+                    },
+                  ]}
+                >
+                  <Ionicons
+                    name="shield-outline"
+                    size={28}
+                    color={isDark ? COLORS.amber : palette.text}
+                  />
+                  <Text style={[styles.blockedTitle, { color: palette.text }]}>
+                    Recarga gestionada por tu Taller
+                  </Text>
+                  <Text style={[styles.blockedText, { color: palette.textSecondary }]}>
                     {config.blocked_reason ||
                       'Solo el dueño o gerente del taller puede solicitar recargas para la billetera compartida.'}
                   </Text>
@@ -261,139 +339,260 @@ export function BreBTopUpModal({
               ) : (
                 <>
                   {/* Datos Bre-B */}
-                  <View style={styles.brebCard}>
+                  <View
+                    style={[
+                      styles.brebCard,
+                      { backgroundColor: palette.bgFlat, borderColor: palette.border },
+                    ]}
+                  >
                     <View style={styles.brebTopRow}>
-                      <View style={{ flex: 1 }}>
-                        <Text style={styles.brebBadge}>LLAVE BRE-B / NEQUI / BANCOLOMBIA</Text>
-                        <Text style={styles.payeeName}>
-                          {config?.payee_name || 'Tec360 Seguridad'}
+                      <View style={styles.flexOne}>
+                        <Text style={[styles.brebBadge, { color: accentFg }]}>
+                          LLAVE BRE-B / NEQUI / BANCOLOMBIA
                         </Text>
-                        <Text selectable style={styles.payeeKey}>
+                        <Text style={[styles.payeeName, { color: palette.textSecondary }]}>
+                          {config?.payee_name || 'ORVA Seguridad'}
+                        </Text>
+                        <Text selectable style={[styles.payeeKey, TABULAR_NUMS, { color: palette.text }]}>
                           {config?.payee_key || 'Llave aún no configurada'}
                         </Text>
                         {config?.payee_key ? (
-                          <TouchableOpacity style={styles.copyBtn} onPress={handleShareKey}>
-                            <Ionicons name="copy-outline" size={14} color={COLORS.primaryLight} />
-                            <Text style={styles.copyBtnText}>Copiar / Compartir llave</Text>
-                          </TouchableOpacity>
+                          <Pressable
+                            style={({ pressed }) => [
+                              styles.copyBtn,
+                              {
+                                backgroundColor: palette.surface,
+                                borderColor: palette.border,
+                                opacity: pressed ? 0.85 : 1,
+                              },
+                            ]}
+                            onPress={handleShareKey}
+                            accessibilityRole="button"
+                            accessibilityLabel="Copiar o compartir llave Bre-B"
+                          >
+                            <Ionicons name="copy-outline" size={14} color={accentFg} />
+                            <Text style={[styles.copyBtnText, { color: accentFg }]}>
+                              Copiar / Compartir llave
+                            </Text>
+                          </Pressable>
                         ) : null}
                       </View>
 
                       {qrResolvedUrl ? (
-                        <Image
-                          source={{ uri: qrResolvedUrl }}
-                          style={styles.qrImage}
-                          resizeMode="contain"
-                        />
+                        <View style={[styles.qrFrame, { borderColor: palette.border }]}>
+                          <Image
+                            source={{ uri: qrResolvedUrl }}
+                            style={styles.qrImage}
+                            resizeMode="contain"
+                            accessibilityLabel="Código QR de pago Bre-B"
+                          />
+                        </View>
                       ) : (
-                        <View style={styles.qrPlaceholder}>
-                          <Ionicons name="qr-code-outline" size={40} color={COLORS.textMuted} />
+                        <View
+                          style={[
+                            styles.qrPlaceholder,
+                            { backgroundColor: palette.surface, borderColor: palette.border },
+                          ]}
+                        >
+                          <Ionicons
+                            name="qr-code-outline"
+                            size={36}
+                            color={palette.textSecondary}
+                          />
                         </View>
                       )}
                     </View>
-                    <Text style={styles.brebHint}>
+                    <Text style={[styles.brebHint, { color: palette.textSecondary }]}>
                       1. Transfiere desde Nequi, Bancolombia o cualquier banco usando la llave o QR.
                     </Text>
                   </View>
 
                   {/* Montos */}
-                  <Text style={styles.label}>2. Monto transferido (COP)</Text>
-                  <View style={styles.presetsRow}>
+                  <Text style={[styles.label, { color: palette.textSecondary }]}>
+                    2. Monto transferido (COP)
+                  </Text>
+                  <View
+                    style={styles.presetsRow}
+                    accessibilityRole="radiogroup"
+                    accessibilityLabel="Montos sugeridos de recarga"
+                  >
                     {presetAmounts.map((amt) => {
                       const active = Number(customAmount) === amt;
                       return (
-                        <TouchableOpacity
+                        <Pressable
                           key={amt}
-                          style={[styles.presetBtn, active && styles.presetBtnActive]}
+                          style={({ pressed }) => [
+                            styles.presetBtn,
+                            {
+                              backgroundColor: active ? COLORS.primary : palette.bgFlat,
+                              borderColor: active ? accentBorder : palette.border,
+                              opacity: pressed ? 0.85 : 1,
+                            },
+                          ]}
                           onPress={() => setCustomAmount(String(amt))}
+                          accessibilityRole="radio"
+                          accessibilityState={{ selected: active }}
+                          accessibilityLabel={`Seleccionar ${formatCOP(amt)}`}
                         >
-                          <Text style={[styles.presetText, active && styles.presetTextActive]}>
+                          <Text
+                            style={[
+                              styles.presetText,
+                              TABULAR_NUMS,
+                              { color: active ? COLORS.onPrimary : palette.text },
+                            ]}
+                          >
                             {formatCOP(amt)}
                           </Text>
-                        </TouchableOpacity>
+                        </Pressable>
                       );
                     })}
                   </View>
 
-                  <View style={styles.inputWrap}>
-                    <Text style={styles.currencyPrefix}>$</Text>
+                  <View
+                    style={[
+                      styles.inputWrap,
+                      { backgroundColor: palette.bgFlat, borderColor: palette.border },
+                    ]}
+                  >
+                    <Text style={[styles.currencyPrefix, { color: palette.textSecondary }]}>$</Text>
                     <TextInput
-                      style={styles.amountInput}
+                      style={[styles.amountInput, TABULAR_NUMS, { color: palette.text }]}
                       keyboardType="numeric"
                       value={customAmount}
                       onChangeText={setCustomAmount}
                       placeholder="50000"
-                      placeholderTextColor="#555872"
+                      placeholderTextColor={palette.textSecondary}
+                      accessibilityLabel="Monto transferido en pesos colombianos"
                     />
                   </View>
 
-                  <Text style={styles.label}>Referencia o últimos 4 dígitos (opcional)</Text>
+                  <Text style={[styles.label, { color: palette.textSecondary }]}>
+                    Referencia o últimos 4 dígitos (opcional)
+                  </Text>
                   <TextInput
-                    style={styles.textInput}
+                    style={[
+                      styles.textInput,
+                      {
+                        backgroundColor: palette.bgFlat,
+                        borderColor: palette.border,
+                        color: palette.text,
+                      },
+                    ]}
                     value={referenceHint}
                     onChangeText={setReferenceHint}
                     maxLength={12}
                     placeholder="Ej: M1234 o 4821"
-                    placeholderTextColor="#555872"
+                    placeholderTextColor={palette.textSecondary}
+                    accessibilityLabel="Referencia o últimos 4 dígitos del comprobante"
                   />
 
                   {/* Comprobante */}
-                  <Text style={styles.label}>3. Captura del comprobante</Text>
-                  <TouchableOpacity
-                    style={styles.uploadBox}
+                  <Text style={[styles.label, { color: palette.textSecondary }]}>
+                    3. Captura del comprobante
+                  </Text>
+                  <Pressable
+                    style={({ pressed }) => [
+                      styles.uploadBox,
+                      {
+                        backgroundColor: palette.bgFlat,
+                        borderColor: palette.border,
+                        opacity: pressed ? 0.88 : 1,
+                      },
+                    ]}
                     onPress={handlePickReceipt}
                     disabled={compressing || submitting}
-                    activeOpacity={0.8}
+                    accessibilityRole="button"
+                    accessibilityState={{ disabled: compressing || submitting, busy: compressing }}
+                    accessibilityLabel={
+                      receipt ? 'Cambiar captura de comprobante' : 'Subir captura de pago'
+                    }
                   >
                     {compressing ? (
                       <View style={styles.uploadInner}>
-                        <ActivityIndicator color={COLORS.primaryLight} />
-                        <Text style={styles.uploadHint}>Optimizando captura...</Text>
+                        <ActivityIndicator color={accentFg} />
+                        <Text style={[styles.uploadHint, { color: palette.textSecondary }]}>
+                          Optimizando captura...
+                        </Text>
                       </View>
                     ) : receipt ? (
                       <View style={styles.receiptPreviewRow}>
-                        <Image source={{ uri: receipt.uri }} style={styles.receiptThumb} />
-                        <View style={{ flex: 1 }}>
-                          <Text style={styles.receiptTitle}>Captura adjunta</Text>
-                          <Text style={styles.uploadHint}>Toca para cambiar imagen</Text>
+                        <Image
+                          source={{ uri: receipt.uri }}
+                          style={[styles.receiptThumb, { borderColor: palette.border }]}
+                        />
+                        <View style={styles.flexOne}>
+                          <Text style={[styles.receiptTitle, { color: palette.text }]}>
+                            Captura adjunta
+                          </Text>
+                          <Text style={[styles.uploadHint, { color: palette.textSecondary }]}>
+                            Toca para cambiar imagen
+                          </Text>
                         </View>
-                        <Ionicons name="checkmark-circle" size={22} color={COLORS.green} />
+                        <Ionicons name="checkmark-circle" size={22} color={accentFg} />
                       </View>
                     ) : (
                       <View style={styles.uploadInner}>
-                        <Ionicons name="cloud-upload-outline" size={26} color={COLORS.primaryLight} />
-                        <Text style={styles.receiptTitle}>Subir captura de pago</Text>
-                        <Text style={styles.uploadHint}>JPG, PNG o WEBP · compresión automática</Text>
+                        <Ionicons name="cloud-upload-outline" size={24} color={accentFg} />
+                        <Text style={[styles.receiptTitle, { color: palette.text }]}>
+                          Subir captura de pago
+                        </Text>
+                        <Text style={[styles.uploadHint, { color: palette.textSecondary }]}>
+                          JPG, PNG o WEBP · compresión automática
+                        </Text>
                       </View>
                     )}
-                  </TouchableOpacity>
+                  </Pressable>
 
                   {error ? (
-                    <View style={styles.errorBox}>
+                    <View
+                      style={[
+                        styles.errorBox,
+                        {
+                          backgroundColor: palette.bgFlat,
+                          borderColor: palette.border,
+                          borderLeftColor: COLORS.red,
+                        },
+                      ]}
+                    >
                       <Ionicons name="alert-circle" size={16} color={COLORS.red} />
-                      <Text style={styles.errorText}>{error}</Text>
+                      <Text style={[styles.errorText, { color: palette.text }]}>{error}</Text>
                     </View>
                   ) : null}
 
-                  <TouchableOpacity
-                    style={[styles.primaryBtn, submitting && { opacity: 0.7 }]}
+                  <Pressable
+                    style={({ pressed }) => [
+                      styles.primaryBtn,
+                      {
+                        backgroundColor: COLORS.primary,
+                        borderColor: accentBorder,
+                        opacity: submitDisabled ? 0.65 : pressed ? 0.88 : 1,
+                      },
+                    ]}
                     onPress={handleSubmit}
-                    disabled={submitting || compressing || config?.enabled === false}
-                    activeOpacity={0.85}
+                    disabled={submitDisabled}
+                    accessibilityRole="button"
+                    accessibilityLabel="Enviar comprobante de recarga"
+                    accessibilityState={{ disabled: submitDisabled, busy: submitting }}
                   >
-                    <LinearGradient colors={['#7c3aed', '#6d28d9']} style={styles.primaryBtnGradient}>
-                      {submitting ? (
-                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                          <ActivityIndicator color="#fff" size="small" />
-                          <Text style={styles.primaryBtnText}>Enviando comprobante...</Text>
-                        </View>
-                      ) : (
-                        <Text style={styles.primaryBtnText}>
-                          Enviar comprobante ({formatCOP(Number(customAmount) || 0)})
+                    {submitting ? (
+                      <View style={styles.loadingRow}>
+                        <ActivityIndicator color={COLORS.onPrimary} size="small" />
+                        <Text style={[styles.primaryBtnText, { color: COLORS.onPrimary }]}>
+                          Enviando comprobante...
                         </Text>
-                      )}
-                    </LinearGradient>
-                  </TouchableOpacity>
+                      </View>
+                    ) : (
+                      <Text
+                        style={[
+                          styles.primaryBtnText,
+                          TABULAR_NUMS,
+                          { color: COLORS.onPrimary },
+                        ]}
+                      >
+                        Enviar comprobante ({formatCOP(Number(customAmount) || 0)})
+                      </Text>
+                    )}
+                  </Pressable>
                 </>
               )}
             </ScrollView>
@@ -405,126 +604,290 @@ export function BreBTopUpModal({
 }
 
 const styles = StyleSheet.create({
-  overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.72)', justifyContent: 'flex-end' },
+  flexOne: {
+    flex: 1,
+  },
+  overlay: {
+    flex: 1,
+    justifyContent: 'flex-end',
+  },
   sheet: {
-    ...NEU.raised,
-    backgroundColor: COLORS.surface,
-    borderTopLeftRadius: RADIUS.xl,
-    borderTopRightRadius: RADIUS.xl,
+    borderTopLeftRadius: RADIUS.md,
+    borderTopRightRadius: RADIUS.md,
+    borderWidth: 1,
+    borderBottomWidth: 0,
     padding: 20,
     maxHeight: '92%',
     paddingBottom: Platform.OS === 'ios' ? 36 : 22,
   },
-  header: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, marginBottom: 14 },
-  title: { fontSize: 18, fontWeight: '800', color: COLORS.text },
-  subtitle: { fontSize: 12, color: COLORS.textSecondary, marginTop: 2 },
-  loaderBox: { paddingVertical: 40, alignItems: 'center', gap: 10 },
-  loaderText: { color: COLORS.textSecondary, fontSize: 13 },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 12,
+    marginBottom: 14,
+  },
+  closeBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: RADIUS.control,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  title: {
+    fontSize: 18,
+    fontWeight: '800',
+  },
+  subtitle: {
+    fontSize: 12,
+    marginTop: 2,
+    lineHeight: 17,
+  },
+  loaderBox: {
+    paddingVertical: 40,
+    alignItems: 'center',
+    gap: 10,
+  },
+  loaderText: {
+    fontSize: 13,
+    fontWeight: '600',
+  },
   blockedBox: {
-    ...NEU.inset,
-    borderRadius: RADIUS.lg,
+    borderWidth: 1,
+    borderLeftWidth: 3,
+    borderRadius: RADIUS.sharp,
     padding: 18,
     alignItems: 'center',
     gap: 8,
     marginVertical: 12,
   },
-  blockedTitle: { color: COLORS.text, fontWeight: '700', fontSize: 15, textAlign: 'center' },
-  blockedText: { color: COLORS.textSecondary, fontSize: 13, textAlign: 'center', lineHeight: 19 },
+  blockedTitle: {
+    fontWeight: '700',
+    fontSize: 15,
+    textAlign: 'center',
+  },
+  blockedText: {
+    fontSize: 13,
+    textAlign: 'center',
+    lineHeight: 19,
+  },
   brebCard: {
-    ...NEU.inset,
-    borderRadius: RADIUS.lg,
+    borderWidth: 1,
+    borderRadius: RADIUS.sharp,
     padding: 14,
     marginBottom: 16,
     gap: 10,
   },
-  brebTopRow: { flexDirection: 'row', gap: 12, alignItems: 'center' },
-  brebBadge: { fontSize: 10, fontWeight: '800', color: COLORS.primaryLight, letterSpacing: 0.5 },
-  payeeName: { fontSize: 13, color: COLORS.textSecondary, marginTop: 4, fontWeight: '600' },
-  payeeKey: { fontSize: 17, fontWeight: '800', color: COLORS.text, marginTop: 2 },
-  copyBtn: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 8 },
-  copyBtnText: { color: COLORS.primaryLight, fontSize: 12, fontWeight: '700' },
-  qrImage: { width: 92, height: 92, borderRadius: RADIUS.md, backgroundColor: '#fff' },
+  brebTopRow: {
+    flexDirection: 'row',
+    gap: 12,
+    alignItems: 'center',
+  },
+  brebBadge: {
+    fontSize: 10,
+    fontWeight: '700',
+    fontFamily: MONO_FONT,
+    letterSpacing: 0.6,
+  },
+  payeeName: {
+    fontSize: 13,
+    marginTop: 4,
+    fontWeight: '600',
+  },
+  payeeKey: {
+    fontSize: 17,
+    fontWeight: '800',
+    fontFamily: MONO_FONT,
+    marginTop: 2,
+  },
+  copyBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: 6,
+    marginTop: 8,
+    minHeight: 44,
+    paddingHorizontal: 12,
+    borderRadius: RADIUS.control,
+    borderWidth: 1,
+  },
+  copyBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  qrFrame: {
+    padding: 4,
+    backgroundColor: '#FFFFFF',
+    borderRadius: RADIUS.sharp,
+    borderWidth: 1,
+  },
+  qrImage: {
+    width: 84,
+    height: 84,
+  },
   qrPlaceholder: {
     width: 92,
     height: 92,
-    borderRadius: RADIUS.md,
-    backgroundColor: COLORS.surfaceHigh,
+    borderRadius: RADIUS.sharp,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  brebHint: { fontSize: 11, color: COLORS.textMuted, lineHeight: 16 },
-  label: { color: COLORS.textSecondary, fontSize: 12, fontWeight: '600', marginBottom: 6 },
-  presetsRow: { flexDirection: 'row', gap: 8, marginBottom: 12 },
-  presetBtn: {
-    ...NEU.raisedSm,
-    flex: 1,
-    paddingVertical: 10,
-    borderRadius: RADIUS.md,
-    alignItems: 'center',
+  brebHint: {
+    fontSize: 11,
+    lineHeight: 16,
   },
-  presetBtnActive: { ...NEU.inset, backgroundColor: COLORS.surfaceHigh },
-  presetText: { color: COLORS.textSecondary, fontWeight: '700', fontSize: 12 },
-  presetTextActive: { color: COLORS.primaryLight },
-  inputWrap: {
-    ...NEU.inset,
+  label: {
+    fontSize: 12,
+    fontWeight: '700',
+    marginBottom: 6,
+  },
+  presetsRow: {
     flexDirection: 'row',
-    alignItems: 'center',
-    borderRadius: RADIUS.md,
-    paddingHorizontal: 14,
+    gap: 8,
     marginBottom: 12,
   },
-  currencyPrefix: { color: COLORS.textMuted, fontSize: 16, fontWeight: '700', marginRight: 6 },
+  presetBtn: {
+    flex: 1,
+    minHeight: 44,
+    paddingHorizontal: 4,
+    borderRadius: RADIUS.control,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  presetText: {
+    fontWeight: '700',
+    fontSize: 11,
+    fontFamily: MONO_FONT,
+  },
+  inputWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderRadius: RADIUS.control,
+    paddingHorizontal: 14,
+    marginBottom: 12,
+    minHeight: 48,
+  },
+  currencyPrefix: {
+    fontSize: 16,
+    fontWeight: '700',
+    marginRight: 6,
+  },
   amountInput: {
     flex: 1,
-    color: COLORS.text,
     fontSize: 17,
-    paddingVertical: 12,
+    paddingVertical: 10,
     fontWeight: '700',
-    fontVariant: ['tabular-nums'],
+    fontFamily: MONO_FONT,
   },
   textInput: {
-    ...NEU.inset,
-    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    borderRadius: RADIUS.control,
     paddingHorizontal: 14,
     paddingVertical: 11,
-    color: COLORS.text,
+    minHeight: 48,
     fontSize: 14,
     marginBottom: 14,
   },
   uploadBox: {
-    ...NEU.inset,
-    borderRadius: RADIUS.lg,
+    borderWidth: 1,
+    borderRadius: RADIUS.control,
     padding: 14,
+    minHeight: 72,
+    justifyContent: 'center',
     marginBottom: 14,
   },
-  uploadInner: { alignItems: 'center', gap: 4, paddingVertical: 6 },
-  receiptPreviewRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  receiptThumb: { width: 52, height: 52, borderRadius: RADIUS.md, backgroundColor: '#111' },
-  receiptTitle: { color: COLORS.text, fontSize: 13, fontWeight: '700' },
-  uploadHint: { color: COLORS.textMuted, fontSize: 11 },
+  uploadInner: {
+    alignItems: 'center',
+    gap: 4,
+    paddingVertical: 4,
+  },
+  receiptPreviewRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  receiptThumb: {
+    width: 52,
+    height: 52,
+    borderRadius: RADIUS.sharp,
+    borderWidth: 1,
+  },
+  receiptTitle: {
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  uploadHint: {
+    fontSize: 11,
+  },
   errorBox: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    backgroundColor: COLORS.redMuted,
+    borderWidth: 1,
+    borderLeftWidth: 3,
     padding: 11,
-    borderRadius: RADIUS.md,
+    borderRadius: RADIUS.sharp,
     marginBottom: 12,
   },
-  errorText: { color: COLORS.red, fontSize: 12, flex: 1 },
-  primaryBtn: { borderRadius: RADIUS.md, overflow: 'hidden', width: '100%' },
-  primaryBtnGradient: { paddingVertical: 14, alignItems: 'center' },
-  primaryBtnText: { color: COLORS.onPrimary, fontSize: 14, fontWeight: '700' },
-  doneBox: { alignItems: 'center', paddingVertical: 16, gap: 10 },
-  doneTitle: { color: COLORS.text, fontSize: 19, fontWeight: '800' },
-  doneSubtitle: { color: COLORS.textSecondary, fontSize: 13, textAlign: 'center', lineHeight: 19 },
+  errorText: {
+    fontSize: 12,
+    fontWeight: '600',
+    flex: 1,
+  },
+  primaryBtn: {
+    minHeight: 48,
+    borderRadius: RADIUS.control,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 16,
+    width: '100%',
+  },
+  loadingRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  primaryBtnText: {
+    fontSize: 14,
+    fontWeight: '700',
+    fontFamily: MONO_FONT,
+  },
+  doneBox: {
+    alignItems: 'center',
+    paddingVertical: 16,
+    gap: 12,
+  },
+  doneIconTile: {
+    width: 64,
+    height: 64,
+    borderRadius: RADIUS.control,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  doneTitle: {
+    fontSize: 19,
+    fontWeight: '800',
+  },
+  doneSubtitle: {
+    fontSize: 13,
+    textAlign: 'center',
+    lineHeight: 19,
+  },
   doneMeta: {
-    ...NEU.inset,
-    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    borderRadius: RADIUS.sharp,
     padding: 12,
     width: '100%',
     gap: 4,
-    marginVertical: 6,
+    marginVertical: 4,
   },
-  doneMetaText: { color: COLORS.textSecondary, fontSize: 12, fontVariant: ['tabular-nums'] },
+  doneMetaText: {
+    fontSize: 12,
+    fontFamily: MONO_FONT,
+  },
 });

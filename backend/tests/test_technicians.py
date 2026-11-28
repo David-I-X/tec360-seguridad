@@ -7,17 +7,38 @@ from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
 from datetime import datetime
 from decimal import Decimal
-from unittest.mock import Mock
 from app.api.technicians import router
-from app.core.security import get_current_user, require_roles
+from app.core.auth_utils import create_access_token
+from app.core.security import get_current_user
 from app.services.technician_service import technician_service
+
+
+@pytest.fixture(autouse=True)
+def _allow_mock_jwt_users(monkeypatch):
+    """Permite usar UUIDs ficticios en role_checker de unit tests manteniendo la validación real para otros IDs."""
+    from types import SimpleNamespace
+    from app.core import security as sec
+
+    real_ensure = sec._ensure_user_active
+    mock_roles = {
+        "11111111-1111-1111-1111-111111111111": "technician",
+        "22222222-2222-2222-2222-222222222222": "client",
+        "33333333-3333-3333-3333-333333333333": "admin",
+    }
+
+    def _fake_ensure(session, user_id):
+        role = mock_roles.get(str(user_id))
+        if role:
+            return SimpleNamespace(id=str(user_id), role=role, is_active=True)
+        return real_ensure(session, user_id)
+
+    monkeypatch.setattr(sec, "_ensure_user_active", _fake_ensure)
 
 
 # ============================================
 # HELPERS
 # ============================================
 
-from app.core.auth_utils import create_access_token
 def get_token(user):
     return create_access_token(subject=str(user["id"]), extra_claims={"role": user.get("role", "client")})
 
@@ -604,6 +625,7 @@ class TestAdminEndpoints:
         self,
         app,
         mock_admin_user,
+        mock_technician_profile,
         monkeypatch
     ):
         """Test admin verifica técnico"""
@@ -613,6 +635,7 @@ class TestAdminEndpoints:
             return mock_technician_profile
         
         monkeypatch.setattr(technician_service, "update_technician_profile", mock_update)
+        monkeypatch.setattr("app.api.courses.grant_all_required_courses", lambda session, user_id: 0)
         
         client = TestClient(app)
         response = client.patch(

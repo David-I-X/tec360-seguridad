@@ -10,17 +10,31 @@ on:
         default: "SELECT id, phone, full_name, role, is_active FROM users ORDER BY created_at DESC LIMIT 10;"
         type: string
 
+permissions:
+  contents: read
+
+concurrency:
+  group: db-admin-production
+  cancel-in-progress: false
+
 jobs:
   run-sql:
     name: Run SQL on Production DB
     runs-on: ubuntu-latest
+    timeout-minutes: 5
 
     steps:
       - name: Execute SQL via SSH
         uses: appleboy/ssh-action@v1
+        env:
+          SQL_COMMAND: ${{ github.event.inputs.sql_command }}
+          ACTOR: ${{ github.actor }}
         with:
           host: ${{ secrets.DEPLOY_HOST }}
           username: ${{ secrets.DEPLOY_USER }}
           key: ${{ secrets.DEPLOY_SSH_KEY }}
+          envs: SQL_COMMAND,ACTOR
           script: |
-            docker exec tec360_db psql -U tec360 -d tec360 -c "${{ github.event.inputs.sql_command }}"
+            set -euo pipefail
+            echo "[db-admin] actor=${ACTOR} utc=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            printf '%s\n' "$SQL_COMMAND" | docker exec -i tec360_db psql -U tec360 -d tec360 -v ON_ERROR_STOP=1

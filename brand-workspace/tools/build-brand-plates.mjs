@@ -7,8 +7,13 @@
  *      y Credencial Oficial de Técnico Certificado (1080x1350)
  *   4. Manual de Identidad Corporativa & Sistema de Diseño v3.0 (8 Láminas 1600x1000 HD)
  */
-import { writeFileSync, mkdirSync, rmSync, existsSync, copyFileSync } from "node:fs";
+import { readFileSync, writeFileSync, mkdirSync, rmSync, existsSync, copyFileSync } from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const OFFICIAL_LOGO_B64 = readFileSync(
+  path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../assets-in/logo/tec360-logo-oficial.png")
+).toString("base64");
 import {
   T,
   PATH_TEC,
@@ -224,70 +229,42 @@ export function buildOgBannerSvg() {
 </svg>`;
 }
 
-export function buildReelCoverSvg({ id, titleLine1, titleLine2, bracket, scope, duration, accent, secondAccent, bullets }) {
+export function buildReelCoverSvg({ id, titleLine1, titleLine2, bracket, duration, accent, secondAccent }) {
   const W = 1920;
   const H = 1080;
-  const lk = buildMasterIsotipoGroup("dark-color", `rc-${id}-lk`);
-  const iso = buildMasterIsotipoGroup("dark-color", `rc-${id}-iso`);
 
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">
   <defs>
     <radialGradient id="rc-${id}-glow1" cx="25%" cy="80%" r="55%">
-      <stop offset="0%" stop-color="${accent}" stop-opacity="0.32"/>
-      <stop offset="100%" stop-color="#050810" stop-opacity="0"/>
+      <stop offset="0%" stop-color="${accent}" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#020617" stop-opacity="0"/>
     </radialGradient>
     <radialGradient id="rc-${id}-glow2" cx="82%" cy="25%" r="48%">
-      <stop offset="0%" stop-color="${secondAccent}" stop-opacity="0.22"/>
-      <stop offset="100%" stop-color="#050810" stop-opacity="0"/>
+      <stop offset="0%" stop-color="${secondAccent}" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#020617" stop-opacity="0"/>
     </radialGradient>
-    <pattern id="rc-${id}-grid" width="56" height="56" patternUnits="userSpaceOnUse">
-      <path d="M 56 0 L 0 0 0 56" fill="none" stroke="#FFFFFF" stroke-opacity="0.04" stroke-width="1"/>
-    </pattern>
-    ${lk.defs}
-    ${iso.defs}
   </defs>
-  <rect width="${W}" height="${H}" fill="#050810"/>
+  <rect width="${W}" height="${H}" fill="#020617"/>
   <rect width="${W}" height="${H}" fill="url(#rc-${id}-glow1)"/>
   <rect width="${W}" height="${H}" fill="url(#rc-${id}-glow2)"/>
-  <rect width="${W}" height="${H}" fill="url(#rc-${id}-grid)"/>
 
-  <!-- Marco Esculpido 16:9 con Muesca Oficial -->
-  <rect x="56" y="56" width="1808" height="968" rx="32" fill="#0B0F19" fill-opacity="0.68" stroke="${accent}" stroke-opacity="0.38" stroke-width="2"/>
-  <path d="M 1510 56 H 1864 V 126 H 1546 Q 1510 126 1510 90 Z" fill="#050810" stroke="${accent}" stroke-opacity="0.38" stroke-width="2"/>
-  <circle cx="1552" cy="92" r="7" fill="${accent}"/>
-  <text x="1574" y="98" font-family="${F_MONO}" font-size="20" font-weight="700" fill="#F8FAFC">REEL 16:9 · ${xmlEsc(duration)}</text>
+  <!-- Uber U-Frame Abierto Editorial 16:9 (cero tarjetas, cero barra de progreso fake) -->
+  <path d="M 80 176 V 80 H 200 M 1720 80 H 1840 V 176 M 80 904 V 1000 H 200 M 1720 1000 H 1840 V 904" fill="none" stroke="${accent}" stroke-width="4"/>
+  <path d="M 80 80 H 1840 V 1000 H 80 V 80" fill="none" stroke="${accent}" stroke-opacity="0.24" stroke-width="2"/>
 
-  <!-- Firma Oficial -->
-  ${renderInlineLockup(lk, 92, 92, 0.58)}
+  <!-- Vector de Ruta Minimalista (Circulo -> Linea -> Cuadrado) -->
+  <circle cx="136" cy="140" r="9" fill="${accent}"/>
+  <line x1="156" y1="140" x2="1040" y2="140" stroke="${accent}" stroke-width="3" stroke-dasharray="12 10" stroke-linecap="round"/>
+  <rect x="1054" y="131" width="18" height="18" rx="2" fill="${secondAccent}"/>
+  <text x="1790" y="147" text-anchor="end" font-family="${F_MONO}" font-size="22" font-weight="700" letter-spacing="3" fill="#F8FAFC">${xmlEsc(duration)}</text>
 
-  <!-- Titular Cinematográfico (calibrado para cero colisión con el símbolo orbital derecho) -->
-  <text x="120" y="416" font-family="${F_DISP}" font-size="72" font-weight="700" fill="#F8FAFC">${xmlEsc(titleLine1)}</text>
-  <text x="120" y="504" font-family="${F_DISP}" font-size="72" font-weight="400" fill="#A39EB8">${xmlEsc(titleLine2)} <tspan font-weight="700" fill="${accent}">${xmlEsc(bracket)}</tspan></text>
+  <!-- Titular Monumental Editorial -->
+  <text x="130" y="540" font-family="${F_DISP}" font-size="112" font-weight="800" letter-spacing="-2.5" fill="#FFFFFF">${xmlEsc(titleLine1)}</text>
+  <text x="130" y="652" font-family="${F_DISP}" font-size="112" font-weight="800" letter-spacing="-2.5" fill="#FFFFFF">${xmlEsc(titleLine2)}<tspan fill="${accent}">.</tspan> <tspan font-family="${F_MONO}" font-size="26" letter-spacing="2" fill="${accent}">${xmlEsc(bracket)}</tspan></text>
 
-  <!-- Píldora de Alcance (Debajo del titular — cero kickers arriba) -->
-  <rect x="120" y="558" width="620" height="54" rx="27" fill="#111827" stroke="#FFFFFF" stroke-opacity="0.12"/>
-  <circle cx="152" cy="585" r="7" fill="${accent}"/>
-  <text x="174" y="592" font-family="${F_BODY}" font-size="22" font-weight="600" fill="#B4B0C8">${xmlEsc(scope)}</text>
-
-  <!-- 3 Capacidades Clave -->
-  ${bullets
-    .map(
-      (b, idx) => `
-    <rect x="${120 + idx * 380}" y="684" width="356" height="96" rx="18" fill="#050810" stroke="${accent}" stroke-opacity="0.28"/>
-    <text x="${148 + idx * 380}" y="726" font-family="${F_BODY}" font-size="22" font-weight="700" fill="#F8FAFC">${xmlEsc(b.label)}</text>
-    <text x="${148 + idx * 380}" y="758" font-family="${F_MONO}" font-size="16" fill="${accent}">${xmlEsc(b.meta)}</text>`
-    )
-    .join("")}
-
-  <!-- Símbolo Orbital & Play Central Derecho -->
-  <rect x="1396" y="264" width="388" height="388" rx="78" fill="#050810" stroke="${accent}" stroke-opacity="0.45" stroke-width="2"/>
-  <g transform="translate(1436 304) scale(0.6015625)">${iso.body}</g>
-
-  <!-- Barra de Tiempo Inferior -->
-  <text x="120" y="924" font-family="${F_BODY}" font-size="22" fill="#B4B0C8">Ejecutado por <tspan font-weight="700" fill="#F8FAFC">técnicos certificados</tspan> · Cobertura Nacional</text>
-  <text x="1796" y="924" text-anchor="end" font-family="${F_MONO}" font-size="20" font-weight="700" fill="#F8FAFC">00:00 / ${xmlEsc(duration)}</text>
-  <rect x="120" y="950" width="1676" height="10" rx="5" fill="#FFFFFF" fill-opacity="0.14"/>
-  <rect x="120" y="950" width="460" height="10" rx="5" fill="${accent}"/>
+  <!-- Firma Oficial (PNG intacto + Tec360 Seguridad) -->
+  <image href="data:image/png;base64,${OFFICIAL_LOGO_B64}" x="130" y="886" width="52" height="52"/>
+  <text x="198" y="921" font-family="${F_BODY}" font-size="26" font-weight="600" fill="#F1F5F9">Tec360 Seguridad</text>
 </svg>`;
 }
 

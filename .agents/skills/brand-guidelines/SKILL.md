@@ -1,71 +1,57 @@
 ---
 name: brand-guidelines
-description: Aplicacion consistente de los estandares visuales corporativos de Tec360 Seguridad v3.0 a cualquier artefacto (web Next.js, app movil Expo, videos cortos 16:9 / 9:16, presentaciones DeckCraft, documentos WordCraft/PdfCraft y piezas sociales). Define variables CSS, las 3 lineas de servicio, jerarquia tipografica de 3 voces, ratios WCAG y margenes del logotipo Orbital Radar 360 V2.
+description: Aplicacion consistente de los estandares visuales corporativos de Tec360 Seguridad v4.0 ("Swiss Architectural Security") a cualquier artefacto (web Next.js, app movil Expo, videos cortos 16:9 / 9:16, presentaciones DeckCraft y documentos WordCraft/PdfCraft). Define los 6 colores exactos, geometria recta 0px/2px, jerarquia tipografica de 3 voces, ratios WCAG 2.2 AA/AAA, copy anti-slop y reglas de marca Orbital Radar 360.
 ---
 
-# Brand Guidelines — Estándares Visuales Normativos de Tec360 Seguridad (v3.0 Oficial)
+# Brand Guidelines — Estándares Visuales Normativos de Tec360 Seguridad (v4.0 Oficial)
 
-Activa esta Skill siempre que generes o modifiques componentes de interfaz, páginas de aterrizaje, pantallas móviles Expo, portadas de video corto, documentos corporativos o presentaciones de **Tec360 Seguridad**.
+Activa esta Skill cuando se requiera actualizar tokens o verificar estándares normativos en web Next.js, app móvil Expo o documentos corporativos de **Tec360 Seguridad** (alineada 1:1 con `DESIGN.md` v4.0 y `brand-workspace/deliverables/brand-tokens.json`).
 
-## 1. Variables CSS y Tokens Normativos (`tec360-tokens.css`)
+## 1. Paleta Estricta de 6 Colores y Variables CSS (`tec360-tokens.css`)
+
+Ninguna interfaz web o móvil debe introducir colores fuera de estos 6 hexadecimales exactos:
 
 ```css
 :root {
-  /* Superficies Modo Oscuro Inmersivo (Experiencia Principal) */
-  --brand-void: #050810;
-  --brand-obsidian: #0b0f19;
-  --brand-elevated: #111827;
-  --brand-border-glass: rgba(139, 92, 246, 0.24);
-  --brand-border-hairline: rgba(255, 255, 255, 0.08);
+  color-scheme: dark;
 
-  /* Identidad Primaria & 3 Líneas de Servicio */
-  --brand-primary: #7c3aed;          /* CTA Principal & Instalaciones */
-  --brand-primary-vivid: #8b5cf6;    /* Pilar 01: Instalaciones Vehiculares */
-  --brand-primary-deep: #5b21b6;     /* Fondos institucionales invertidos */
-  --brand-secondary-blue: #3b82f6;   /* Enlace satelital / Gradiente orbital */
-  --brand-telemetry-cyan: #00f0ff;   /* Pilar 02: Equipo de Reacción 24/7 & [CORCHETES] */
-  --brand-warning-amber: #f59e0b;    /* Pilar 03: Mecánica Básica a Domicilio */
+  /* 3 Superficies y Tintas Base */
+  --brand-obsidian: #0B0B0D;   /* Lienzo principal oscuro & tinta sobre Platino (15.95:1 AAA) */
+  --brand-tech-gray: #232429;  /* Superficies secundarias, mapas y hairlines 1px (12.56:1 AAA) */
+  --brand-platinum: #E2E8F0;   /* Tinta primaria sobre oscuro & bloque editorial claro (Reseda) */
 
-  /* Estados Semánticos Tácticos */
-  --brand-armed-emerald: #10b981;    /* Red 4G activa / Técnico certificado verificado */
-  --brand-alert-crimson: #ff2a55;    /* Corte de motor remoto activo (0 KM/H LOCKED) */
-
-  /* Jerarquía de Texto Teñido (Nunca grises muertos sobre fondo oscuro) */
-  --brand-text-primary: #f8fafc;     /* 19.3:1 AAA */
-  --brand-text-body: #b4b0c8;        /* 9.4:1 AAA — Lavanda de lectura */
-  --brand-text-dual: #a39eb8;        /* 7.8:1 AAA — Segunda voz en titulares Archivo */
-
-  /* Soporte Modo Claro (Papelería, PDF legal, facturas) */
-  --brand-bg-light: #f8fafc;
-  --brand-surface-light: #ffffff;
-  --brand-text-light: #0f172a;
-  --brand-cyan-light: #0284c7;
+  /* 3 Líneas de Servicio (Uso con Reglas Estrictas WCAG 2.2 AA/AAA) */
+  --brand-digital-violet: #5A29E4;   /* Pilar 01 Instalaciones & GPS (5.93:1 AA con #E2E8F0; perímetro 1.5px solid #E2E8F0 en oscuro) */
+  --brand-industrial-amber: #E9A100; /* Pilar 02 Mecánica Express (8.95:1 AAA vs #0B0B0D; tinta obligatoria #0B0B0D en relleno) */
+  --brand-regenerative-red: #D91E36; /* Pilar 03 Recuperación 24/7 & Corte Motor (borde 1.5px solid #D91E36 sobre #0B0B0D) */
 
   /* Sistema Tipográfico de 3 Voces */
-  --font-display: 'Archivo', 'Geist', 'Inter', system-ui, sans-serif;
+  --font-display: 'Archivo', 'Bahnschrift', 'Inter', system-ui, sans-serif;
   --font-sans: 'Geist', 'Inter', system-ui, sans-serif;
-  --font-mono: 'Geist Mono', 'JetBrains Mono', monospace;
+  --font-mono: 'Geist Mono', 'Liberation Mono', 'JetBrains Mono', monospace;
+
+  /* Geometría Arquitectónica */
+  --radius-none: 0px;
+  --radius-micro: 2px;
 }
 ```
 
-## 2. Reglas de Comunicación y Líneas de Servicio
-- **Cero menciones a entidades externas (SENA, etc.):** Todo respaldo técnico se expresa única y exclusivamente como **técnicos certificados** (con validación de identidad, antecedentes e idoneidad técnica).
+## 2. Reglas de Comunicación, Copy Anti-Slop (`unslop`) y Líneas de Servicio
+- **Cero menciones a entidades externas (SENA, etc.):** Todo respaldo técnico se expresa única y exclusivamente como **técnicos certificados**.
+- **Copy Anti-Slop (`crisp-human`):** Redacción sobria y directa validada con `.agents/skills/unslop/scripts/banned_phrase_scan.py`. Prohibido usar muletillas IA (*"En el mundo actual..."*, *"No es solo X, es Y"*, *"Solución integral de vanguardia"*) o `lorem ipsum`.
 - **Coherencia de las 3 Líneas de Servicio:**
-  1. **Instalaciones Vehiculares (`#8B5CF6` / `#7C3AED`):** GPS 4G L1/L5 anti-jammer, Dashcam HD, alarmas inteligentes y bloqueo CAN-Bus OEM.
-  2. **Equipo de Reacción & Recuperación 24/7 (`#00F0FF` / `#FF2A55`):** Rastreo cada 10 s, corte de motor a `[0 KM/H]` y reacción en campo con enlace policial.
-  3. **Mecánica Básica a Domicilio (`#F59E0B` / `#10B981`):** Batería y corriente (`< 30m`), llantas (`< 30m`), aceite (`< 45m`), frenos, kit de arrastre y luces.
+  1. `01` **Instalaciones (`#5A29E4`):** GPS 4G Anti-Jammer, Dashcam HD en Nube, Telemetría CAN-Bus OEM y Alarmas Inteligentes.
+  2. `02` **Mecánica (`#E9A100`):** Batería y Corriente, Cambio de Llantas, Aceite y Filtros, Frenos y Kit de Arrastre.
+  3. `03` **Recuperación (`#D91E36`):** Corte Remoto Híbrido GPRS/SMS, Link Policial Público 24h, Cerco Satelital Traccar y Equipo de Reacción en Campo.
 
-## 3. Reglas del Logotipo Maestro — Orbital Radar 360° V2
-- **Zona de Exclusión (Safe Margin):** Mínimo `0.5R` (medio radio del isotipo) libre alrededor del símbolo en cualquier cabecera, botón, credencial o lámina.
-- **Tamaño Mínimo:** `28px` de alto en cabeceras digitales (`16px` / `32px` usando `logo/app-icons/favicon.svg` óptico); `12mm` en PDF/impresión.
-- **Activos Oficiales en `./brand-workspace/deliverables/`:**
-  - `logo/`: 6 firmas horizontales en curvas (`primary`, `transparent-dark`, `transparent-light`, `mono-light`, `mono-dark`, `inverted`), 6 isotipos (`logo/isotipo/`), `logo/app-icons/` y `tec360-master-sheet`.
-  - `icons/`: 6 iconos tácticos `24pt` (`icon-gps-4g`, `icon-engine-cut`, `icon-dashcam-hd`, `icon-reaction-24-7`, `icon-mechanics-express`, `icon-certified-tech`).
-  - `social/`: Tarjeta OpenGraph `1200×630` (`tec360-og-banner-1200x630`), 3 portadas HD `16:9` de videos cortos de servicio y credencial oficial de técnico certificado.
-  - `editorial/tec360-brand-book.pdf`: Manual Corporativo completo de 8 páginas HD.
+## 3. Reglas del Logotipo Maestro — Orbital Radar 360° (v4.0)
+- **Activos Oficiales v4.0 en `brand-workspace/deliverables/logo/` (y respaldo `tec360-logo-oficial.png`):**
+  - `tec360-v4-lockup-platinum.svg/.png` sobre fondos `#0B0B0D`/`#232429`.
+  - `tec360-v4-lockup-obsidian.svg/.png` sobre bloques Platino `#E2E8F0`.
+  - `tec360-v4-isotype-mono.svg/.png` para íconos cuadrados aislados (`278°` arco orbital en `viewBox="0 0 64 64"`).
+- **Prohibiciones:** Cero brillos neón, degradados 3D ni subtítulos heredados como `"TELEMETRÍA & SEGURIDAD"`.
 
-## 4. Tipografía, Accesibilidad (WCAG 2.2 AA) y Convenciones
-- **Titulares `Archivo` de Doble Luminancia:** Combinan `#F8FAFC` (`600`) + `#A39EB8` (`400`) + énfasis indivisible (`whitespace-nowrap`) `[ENTRE CORCHETES]` en `#00F0FF`. **Prohibido** usar kickers/eyebrows encima de titulares.
-- **Contraste en Botones de Servicio:** Sobre `#7C3AED` usar texto `#F8FAFC` (`5.7:1`); sobre `#00F0FF` (Reacción) y `#F59E0B` (Mecánica) usar texto oscuro `#050810` (`> 10:1` AAA).
-- **Números Tabulares:** Reservar `Geist Mono` (`tabular-nums`) estrictamente para velocidades, coordenadas, voltajes, duraciones (`00:18`), tiempos (`< 30 MIN`) y teléfonos.
-- **Offset de Navbar Fija en Next.js:** Todo contenedor raíz de página en `frontend/src/app/` debe incluir `pt-24` (`96px`).
+## 4. Tipografía, Geometría Suiza y Layout
+- **Geometría Obligatoria (`0px` / `2px`):** Divisores estructurales `1px solid #232429` (oscuro) o `1px solid #0B0B0D` (platino). **Prohibidas** auroras difusas (`blur-3xl`), `backdrop-blur`, sombras neón y píldoras `rounded-full` genéricas.
+- **Números Tabulares y CTAs:** Reservar `Geist Mono` (`tabular-nums`) para coordenadas canónicas (`LAT 6.2088° N · LON 75.5671° W`), velocidades, voltajes, índices `01/02/03` y botones en caja alta con flecha Unicode `→` (prohibido `->`).
+- **Offsets de Navegación:** Desktop web `64px` navbar con `pt-24` (`96px`); Mobile web `56px` navbar; Mobile app Expo `56px` header con margen nativo `14px–18px`.

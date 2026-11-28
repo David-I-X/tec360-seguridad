@@ -265,6 +265,15 @@ class DispatchService:
                 continue
             seen_user_ids.add(user.id)
 
+            # Verificar que el técnico tenga créditos suficientes antes de enviarle oferta prioritaria
+            from app.services.credit_service import credit_service
+            wave_amount = credit_service.resolve_service_amount(service.estimated_price)
+            credit_check = await credit_service.can_accept_service(
+                session, str(user.id), wave_amount
+            )
+            if not credit_check["can_accept"]:
+                continue
+
             # Carga activa
             active_count = session.exec(
                 select(func.count(Service.id)).where(
@@ -441,6 +450,19 @@ class DispatchService:
             select(Service).where(Service.id == offer.service_id).with_for_update()
         ).first()
 
+        if service:
+            from app.services.service_expiration_service import service_expiration_service
+            if await service_expiration_service.ensure_not_expired(session, service):
+                offer.status = DispatchOfferStatus.expired
+                offer.responded_at = datetime.utcnow()
+                offer.updated_at = datetime.utcnow()
+                session.add(offer)
+                session.commit()
+                raise HTTPException(
+                    status.HTTP_410_GONE,
+                    "Este servicio expiró automáticamente al superar su fecha y hora límite.",
+                )
+
         if not service or service.status not in (ServiceStatus.pending, ServiceStatus.quoted) or service.technician_id is not None:
             offer.status = DispatchOfferStatus.cancelled
             session.add(offer)
@@ -456,26 +478,22 @@ class DispatchService:
                 "COURSE_REQUIRED: Debes realizar primero el curso obligatorio en Escuela Tec360 antes de aceptar o cotizar un trabajo."
             )
 
-        # 2. Descontar créditos del técnico
-        try:
-            from app.services.credit_service import credit_service
-            service_amount = service.estimated_price or 0
-            check = await credit_service.can_accept_service(session, str(tech_uuid), service_amount)
-            if not check["can_accept"]:
-                raise HTTPException(
-                    status.HTTP_402_PAYMENT_REQUIRED,
-                    f"Créditos insuficientes para aceptar el servicio: {check['reason']}"
-                )
-            await credit_service.deduct_for_service(
-                session=session,
-                technician_id=str(tech_uuid),
-                service_id=str(service.id),
-                service_amount=service_amount
+        # 2. Descontar créditos del técnico (FAIL-CLOSED)
+        from app.services.credit_service import credit_service
+        service_amount = credit_service.resolve_service_amount(service.estimated_price)
+        check = await credit_service.can_accept_service(session, str(tech_uuid), service_amount)
+        if not check["can_accept"]:
+            raise HTTPException(
+                status.HTTP_402_PAYMENT_REQUIRED,
+                f"Créditos insuficientes para aceptar el servicio: {check['reason']}"
             )
-        except HTTPException:
-            raise
-        except Exception as cred_err:
-            logger.warning(f"Credit check skipped on dispatch accept: {cred_err}")
+        await credit_service.deduct_for_service(
+            session=session,
+            technician_id=str(tech_uuid),
+            service_id=str(service.id),
+            service_amount=service_amount,
+            commit=False,
+        )
 
         # 3. Marcar oferta ganadora y asignar servicio
         offer.status = DispatchOfferStatus.accepted

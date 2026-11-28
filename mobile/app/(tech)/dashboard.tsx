@@ -1,64 +1,136 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
-  View, Text, StyleSheet, FlatList, TouchableOpacity,
-  ActivityIndicator, RefreshControl, Switch, Image, Alert, Modal,
+  ActivityIndicator,
+  Alert,
+  FlatList,
+  Image,
+  Modal,
+  Pressable,
+  RefreshControl,
+  StyleSheet,
+  Switch,
+  Text,
+  View,
 } from 'react-native';
-import { useRouter, useLocalSearchParams } from 'expo-router';
+import { type Href, useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '@/lib/auth-context';
 import {
-  fetchWithAuth,
-  getMyCoursesList,
+  acceptDispatchOffer,
   API_URL,
+  type DemandHotspot,
+  type DispatchOffer,
+  fetchWithAuth,
+  getDemandHotspots,
+  getMyCoursesList,
+  getMyDispatchOffers,
   hasSeenBasicCoursesModal,
   markSeenBasicCoursesModal,
-  getMyDispatchOffers,
-  acceptDispatchOffer,
+  type MyCourseEnrollment,
   rejectDispatchOffer,
-  getDemandHotspots,
-  DispatchOffer,
-  DemandHotspot,
 } from '@/lib/api';
-import { COLORS, NEU, RADIUS } from '@/constants/theme';
-import { NeuIcon, NeuButton } from '@/components/neu';
+import {
+  COLORS,
+  DOCK_CLEARANCE,
+  MONO_FONT,
+  NEU,
+  RADIUS,
+  SPACING,
+  TABULAR_NUMS,
+} from '@/constants/theme';
+import { useAppTheme } from '@/lib/theme-context';
+import { NeuButton, NeuFlatReadout, NeuIcon, StatusLed } from '@/components/neu';
 import { BasicCoursesModal } from '@/components/BasicCoursesModal';
-import { getClientObservations, getMobileImageUrl } from '@/lib/service-utils';
+import {
+  getClientObservations,
+  getMobileImageUrl,
+  type ServiceLike,
+} from '@/lib/service-utils';
 
 type IconName = keyof typeof Ionicons.glyphMap;
+type CategoryFilter = 'all' | 'installations' | 'mechanics';
 
-const typeIcon: Record<string, { icon: IconName; color: string }> = {
-  camera_installation: { icon: 'videocam', color: '#c084fc' },
-  camera_maintenance:  { icon: 'videocam', color: '#c084fc' },
-  alarm_installation:  { icon: 'notifications', color: COLORS.yellow },
-  alarm_maintenance:   { icon: 'notifications', color: COLORS.yellow },
-  gps_installation:    { icon: 'radio', color: COLORS.blue },
-  gps_maintenance:     { icon: 'radio', color: COLORS.blue },
-  oil_change:          { icon: 'water', color: '#f59e0b' },
-  tire_change:         { icon: 'disc', color: '#fb923c' },
-  battery_service:     { icon: 'battery-charging', color: '#34d399' },
-  brake_service:       { icon: 'hand-left', color: '#fb7185' },
-  chain_kit_service:   { icon: 'link', color: '#a855f7' },
-  spark_bulbs_wipers:  { icon: 'flash', color: '#facc15' },
-  vehicle_recovery:    { icon: 'shield-half', color: COLORS.red },
-  other:               { icon: 'construct', color: COLORS.textSecondary },
+interface TechDashboardService extends ServiceLike {
+  id: string;
+  title?: string;
+  status: string;
+  service_city?: string | null;
+  service_address?: string | null;
+  vehicle_photo_url?: string | null;
+  estimated_price?: number | null;
+  scheduled_date?: string | null;
+  requested_date?: string | null;
+  created_at?: string | null;
+  service_metadata?: {
+    service_category?: string | null;
+    client_notes?: string | null;
+    supplies_provider?: string | null;
+    supplies_notes?: string | null;
+  } | null;
+}
+
+interface TechDashboardCourse extends MyCourseEnrollment {
+  course?: {
+    slug?: string;
+    title?: string;
+    lessons_count?: number;
+  } | null;
+}
+
+const SERVICE_TYPE_ICONS: Record<string, IconName> = {
+  camera_installation: 'videocam',
+  camera_maintenance: 'videocam',
+  alarm_installation: 'notifications',
+  alarm_maintenance: 'notifications',
+  gps_installation: 'radio',
+  gps_maintenance: 'radio',
+  oil_change: 'water',
+  tire_change: 'disc',
+  battery_service: 'battery-charging',
+  brake_service: 'hand-left',
+  chain_kit_service: 'link',
+  spark_bulbs_wipers: 'flash',
+  vehicle_recovery: 'shield-half',
+  other: 'construct',
 };
+
+const QUICK_MECH_TYPES = [
+  'oil_change',
+  'tire_change',
+  'battery_service',
+  'brake_service',
+  'chain_kit_service',
+  'spark_bulbs_wipers',
+];
+
+const ESCUELA_ROUTE = '/(tech)/escuela' as unknown as Href;
+const INTRO_COURSE_ROUTE = '/(tech)/escuela/fundamentos-instalacion-seguridad' as unknown as Href;
+const WALLET_ROUTE: Href = '/(tech)/wallet';
 
 export default function TechDashboardScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<{ isNewTech?: string }>();
   const insets = useSafeAreaInsets();
+  const { palette, polarity, isDark } = useAppTheme();
+  const accentFg = isDark ? palette.text : palette.primary;
+  const amberFg = isDark ? palette.amber : accentFg;
+  const accentBorder = isDark ? '#E2E8F0' : '#0B0B0D';
+  const raisedSurface = isDark ? NEU.raised : NEU.raisedLight;
+  const raisedSmSurface = isDark ? NEU.raisedSm : NEU.raisedLight;
+  const insetSurface = isDark ? NEU.inset : NEU.insetLight;
+
   const { user } = useAuth();
   const [isOnline, setIsOnline] = useState(true);
-  const [availableServices, setAvailableServices] = useState<any[]>([]);
-  const [myActiveService, setMyActiveService] = useState<any>(null);
+  const [availableServices, setAvailableServices] = useState<TechDashboardService[]>([]);
+  const [myActiveService, setMyActiveService] = useState<TechDashboardService | null>(null);
   const [stats, setStats] = useState({ completed: 0, rating: 0 });
   const [earnings, setEarnings] = useState({ total: 0, pending: 0 });
-  const [activeCourse, setActiveCourse] = useState<any>(null);
+  const [activeCourse, setActiveCourse] = useState<TechDashboardCourse | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [acceptingId, setAcceptingId] = useState<string | null>(null);
-  const [categoryFilter, setCategoryFilter] = useState<'all' | 'installations' | 'mechanics'>('all');
+  const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>('all');
   const [showBasicCoursesModal, setShowBasicCoursesModal] = useState(false);
   const [coursesModalMode, setCoursesModalMode] = useState<'intro' | 'gate'>('intro');
   const [canOperateCourses, setCanOperateCourses] = useState<boolean>(true);
@@ -74,9 +146,10 @@ export default function TechDashboardScreen() {
   useEffect(() => {
     const initialTimers: Record<string, number> = {};
     dispatchOffers.forEach((o) => {
-      const remaining = o.time_left_seconds !== undefined && o.time_left_seconds !== null
-        ? Math.max(0, o.time_left_seconds)
-        : 60;
+      const remaining =
+        o.time_left_seconds !== undefined && o.time_left_seconds !== null
+          ? Math.max(0, o.time_left_seconds)
+          : 60;
       initialTimers[o.id] = remaining;
     });
     setOfferCountdowns(initialTimers);
@@ -121,6 +194,79 @@ export default function TechDashboardScreen() {
     return () => clearInterval(interval);
   }, [loadDispatch, isOnline]);
 
+  const load = useCallback(async () => {
+    try {
+      const availRes = await fetchWithAuth('/services/available');
+      if (availRes.ok) {
+        const availData = (await availRes.json()) as
+          | TechDashboardService[]
+          | { services?: TechDashboardService[] };
+        setAvailableServices(
+          Array.isArray(availData) ? availData : availData.services || []
+        );
+      }
+
+      const myRes = await fetchWithAuth('/services?page_size=20');
+      if (myRes.ok) {
+        const myData = (await myRes.json()) as {
+          services?: TechDashboardService[];
+          items?: TechDashboardService[];
+        };
+        const myServices = myData.services || myData.items || [];
+        const active = myServices.find((s) =>
+          ['assigned', 'en_route', 'arrived', 'in_progress'].includes(s.status)
+        );
+        setMyActiveService(active || null);
+
+        const completed = myServices.filter((s) =>
+          ['completed', 'confirmed'].includes(s.status)
+        ).length;
+        setStats({ completed, rating: user?.average_rating || 0 });
+      }
+
+      try {
+        const earningsRes = await fetchWithAuth('/payments/my-summary');
+        if (earningsRes.ok) {
+          const earningsData = (await earningsRes.json()) as {
+            total_collected?: number;
+            pending_validation?: number;
+          };
+          setEarnings({
+            total: earningsData.total_collected || 0,
+            pending: earningsData.pending_validation || 0,
+          });
+        }
+      } catch {
+        // Silenciado si el módulo aún no registra cobros
+      }
+
+      try {
+        const [courses, gateRes] = await Promise.all([
+          getMyCoursesList().catch(() => [] as TechDashboardCourse[]),
+          fetchWithAuth('/courses/onboarding-status').catch(() => null),
+        ]);
+        const typedCourses = (courses || []) as TechDashboardCourse[];
+        const uncompleted = typedCourses.find((c) => !c.quiz_passed) || typedCourses[0];
+        setActiveCourse(uncompleted || null);
+        if (gateRes && gateRes.ok) {
+          const gateData = (await gateRes.json()) as { can_operate?: boolean };
+          setCanOperateCourses(Boolean(gateData.can_operate));
+        }
+      } catch {
+        // Silenciado si no hay cursos cargados
+      }
+    } catch (e) {
+      console.error(e);
+    } finally {
+      setIsLoading(false);
+      setRefreshing(false);
+    }
+  }, [user]);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
   const handleAcceptOffer = async (offerId: string) => {
     if (!canOperateCourses && user?.role !== 'reaction_team') {
       setCoursesModalMode('gate');
@@ -130,22 +276,40 @@ export default function TechDashboardScreen() {
     try {
       setIsDispatchProcessing(true);
       const res = await acceptDispatchOffer(offerId);
-      Alert.alert('¡Misión Táctica Aceptada!', 'Despacho confirmado en tiempo real.', [
+      Alert.alert('Misión Táctica Aceptada', 'Despacho confirmado en tiempo real.', [
         {
           text: 'Abrir Misión',
-          onPress: () => router.push(`/(tech)/service/${res.service_id}` as any),
+          onPress: () => router.push(`/(tech)/service/${res.service_id}` as Href),
         },
       ]);
       load();
       loadDispatch();
-    } catch (e: any) {
-      if (e?.message?.includes('MANUAL_DISPATCH_MODE')) { Alert.alert('Asignación por tu Taller', 'Tu taller tiene activo el despacho manual. Solicítale al administrador de tu taller que te asigne este servicio.'); return; }
-      if (e?.message?.includes('COURSE_REQUIRED')) {
+    } catch (e: unknown) {
+      const msg =
+        e instanceof Error
+          ? e.message
+          : 'La oferta pudo expirar o fue tomada por otro técnico.';
+      if (msg.includes('MANUAL_DISPATCH_MODE')) {
+        Alert.alert(
+          'Asignación por tu Taller',
+          'Tu taller tiene activo el despacho manual. Solicítale al administrador de tu taller que te asigne este servicio.'
+        );
+        return;
+      }
+      if (msg.includes('COURSE_REQUIRED')) {
         setCoursesModalMode('gate');
         setShowBasicCoursesModal(true);
         return;
       }
-      Alert.alert('No se pudo tomar la oferta', e.message || 'La oferta pudo expirar o fue tomada por otro técnico.');
+      if (/cr[eé]ditos insuficientes|saldo insuficiente|cupo individual insuficiente/i.test(msg)) {
+        Alert.alert('Créditos insuficientes', msg, [
+          { text: 'Cancelar', style: 'cancel' },
+          { text: 'Ir a Billetera', onPress: () => router.push(WALLET_ROUTE) },
+        ]);
+        loadDispatch();
+        return;
+      }
+      Alert.alert('No se pudo tomar la oferta', msg);
       loadDispatch();
     } finally {
       setIsDispatchProcessing(false);
@@ -157,14 +321,13 @@ export default function TechDashboardScreen() {
       setIsDispatchProcessing(true);
       await rejectDispatchOffer(offerId);
       setDispatchOffers((prev) => prev.filter((o) => o.id !== offerId));
-    } catch (e: any) {
+    } catch (e: unknown) {
       console.error('Error rejecting dispatch offer:', e);
     } finally {
       setIsDispatchProcessing(false);
     }
   };
 
-  // Check if newly registered technician should see the basic courses modal
   useEffect(() => {
     async function checkIntroModal() {
       if (!user?.id) return;
@@ -188,7 +351,7 @@ export default function TechDashboardScreen() {
     if (user?.id) {
       await markSeenBasicCoursesModal(user.id);
     }
-    router.push('/(tech)/escuela/fundamentos-instalacion-seguridad' as any);
+    router.push(INTRO_COURSE_ROUTE);
   };
 
   const handleViewAllIntroCourses = async () => {
@@ -196,59 +359,8 @@ export default function TechDashboardScreen() {
     if (user?.id) {
       await markSeenBasicCoursesModal(user.id);
     }
-    router.push('/(tech)/escuela' as any);
+    router.push(ESCUELA_ROUTE);
   };
-
-  const load = useCallback(async () => {
-    try {
-      // Load available services
-      const availRes = await fetchWithAuth('/services/available');
-      const availData = await availRes.json();
-      setAvailableServices(availData.services || availData || []);
-
-      // Load my services to find active one
-      const myRes = await fetchWithAuth('/services?page_size=20');
-      const myData = await myRes.json();
-      const myServices = myData.services || myData.items || [];
-      const active = myServices.find((s: any) =>
-        ['assigned', 'en_route', 'arrived', 'in_progress'].includes(s.status)
-      );
-      setMyActiveService(active || null);
-
-      // Stats
-      const completed = myServices.filter((s: any) => ['completed', 'confirmed'].includes(s.status)).length;
-      setStats({ completed, rating: user?.average_rating || 0 });
-
-      // Earnings (if payments enabled)
-      try {
-        const earningsRes = await fetchWithAuth('/payments/my-summary');
-        if (earningsRes.ok) {
-          const earningsData = await earningsRes.json();
-          setEarnings({
-            total: earningsData.total_collected || 0,
-            pending: earningsData.pending_validation || 0,
-          });
-        }
-      } catch (_) {}
-
-      // Active course in Escuela Tec & onboarding gate status
-      try {
-        const [courses, gateRes] = await Promise.all([
-          getMyCoursesList().catch(() => []),
-          fetchWithAuth('/courses/onboarding-status').catch(() => null),
-        ]);
-        const uncompleted = (courses || []).find((c: any) => !c.quiz_passed) || (courses || [])[0];
-        setActiveCourse(uncompleted || null);
-        if (gateRes && gateRes.ok) {
-          const gateData = await gateRes.json();
-          setCanOperateCourses(Boolean(gateData.can_operate));
-        }
-      } catch (_) {}
-    } catch (e) { console.error(e); }
-    finally { setIsLoading(false); setRefreshing(false); }
-  }, [user]);
-
-  useEffect(() => { load(); }, [load]);
 
   const handleAcceptService = async (serviceId: string) => {
     if (!canOperateCourses && user?.role !== 'reaction_team') {
@@ -260,19 +372,33 @@ export default function TechDashboardScreen() {
     try {
       const res = await fetchWithAuth(`/services/${serviceId}/accept`, { method: 'POST' });
       if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
+        const data = (await res.json().catch(() => ({}))) as { detail?: string };
         throw new Error(data.detail || 'No se pudo aceptar el servicio');
       }
-      load(); // Reload
-      Alert.alert('¡Servicio Aceptado!', 'El servicio ha sido asignado a tu cuenta.');
-    } catch (e: any) {
-      if (e?.message?.includes('MANUAL_DISPATCH_MODE')) { Alert.alert('Asignación por tu Taller', 'Tu taller tiene activo el despacho manual. Solicítale al administrador de tu taller que te asigne este servicio.'); return; }
-      if (e?.message?.includes('COURSE_REQUIRED')) {
+      load();
+      Alert.alert('Servicio Aceptado', 'El servicio ha sido asignado a tu cuenta.');
+    } catch (e: unknown) {
+      const msg = e instanceof Error ? e.message : 'Error al aceptar el servicio';
+      if (msg.includes('MANUAL_DISPATCH_MODE')) {
+        Alert.alert(
+          'Asignación por tu Taller',
+          'Tu taller tiene activo el despacho manual. Solicítale al administrador de tu taller que te asigne este servicio.'
+        );
+        return;
+      }
+      if (msg.includes('COURSE_REQUIRED')) {
         setCoursesModalMode('gate');
         setShowBasicCoursesModal(true);
         return;
       }
-      Alert.alert('No se pudo aceptar', e.message || 'Error al aceptar el servicio');
+      if (/cr[eé]ditos insuficientes|saldo insuficiente|cupo individual insuficiente/i.test(msg)) {
+        Alert.alert('Créditos insuficientes', msg, [
+          { text: 'Cancelar', style: 'cancel' },
+          { text: 'Ir a Billetera', onPress: () => router.push(WALLET_ROUTE) },
+        ]);
+        return;
+      }
+      Alert.alert('No se pudo aceptar', msg);
     } finally {
       setAcceptingId(null);
     }
@@ -281,48 +407,107 @@ export default function TechDashboardScreen() {
   const staticUrl = API_URL.replace(/\/api\/?$/, '');
 
   if (isLoading) {
-    return <View style={styles.centered}><ActivityIndicator size="large" color={COLORS.primary} /></View>;
+    return (
+      <View style={[styles.centered, { backgroundColor: palette.bg }]}>
+        <ActivityIndicator size="large" color={accentFg} />
+      </View>
+    );
   }
 
+  const filteredServices = isOnline
+    ? availableServices.filter((s) => {
+        const isMechanics =
+          (s.service_type ? QUICK_MECH_TYPES.includes(s.service_type) : false) ||
+          s.service_metadata?.service_category === 'quick_mechanics';
+        if (categoryFilter === 'mechanics') return isMechanics;
+        if (categoryFilter === 'installations') return !isMechanics;
+        return true;
+      })
+    : [];
+
+  const activeCourseSlug = activeCourse?.course?.slug || activeCourse?.slug;
+  const activeCourseTitle = activeCourse?.course?.title || activeCourse?.title;
+  const activeCourseLessons =
+    activeCourse?.course?.lessons_count ?? activeCourse?.lessons_count ?? 0;
+
   return (
-    <View style={[styles.container, { paddingTop: insets.top + 16 }]}>
+    <View
+      style={[
+        styles.container,
+        { backgroundColor: palette.bg, paddingTop: Math.max(insets.top, 16) + SPACING.sm },
+      ]}
+    >
       <FlatList
-        data={isOnline ? availableServices.filter((s: any) => {
-          const isMechanics = ['oil_change', 'tire_change', 'battery_service', 'brake_service', 'chain_kit_service', 'spark_bulbs_wipers'].includes(s.service_type) || s.service_metadata?.service_category === 'quick_mechanics';
-          if (categoryFilter === 'mechanics') return isMechanics;
-          if (categoryFilter === 'installations') return !isMechanics;
-          return true;
-        }) : []}
-        keyExtractor={item => item.id?.toString()}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); load(); }} tintColor={COLORS.primary} colors={[COLORS.primary]} progressBackgroundColor={COLORS.surface} />}
-        contentContainerStyle={{ paddingBottom: 32 }}
+        data={filteredServices}
+        keyExtractor={(item) => String(item.id)}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={() => {
+              setRefreshing(true);
+              load();
+            }}
+            tintColor={palette.text}
+            colors={[accentFg]}
+            progressBackgroundColor={palette.surface}
+          />
+        }
+        contentContainerStyle={styles.listContent}
         ListHeaderComponent={
           <>
             {/* Header */}
             <View style={styles.header}>
-              <View style={styles.avatarRing}>
+              <View
+                style={[
+                  styles.avatarRing,
+                  { backgroundColor: palette.bgFlat, borderColor: palette.borderNeutral },
+                ]}
+              >
                 {user?.avatar_url ? (
-                  <Image source={{ uri: user.avatar_url.startsWith('http') ? user.avatar_url : `${staticUrl}${user.avatar_url}` }} style={styles.avatar} />
+                  <Image
+                    source={{
+                      uri: user.avatar_url.startsWith('http')
+                        ? user.avatar_url
+                        : `${staticUrl}${user.avatar_url}`,
+                    }}
+                    style={styles.avatar}
+                  />
                 ) : (
-                  <View style={[styles.avatar, styles.avatarFallback]}>
-                    <Text style={styles.avatarText}>{user?.full_name?.[0] || 'T'}</Text>
+                  <View
+                    style={[
+                      styles.avatar,
+                      styles.avatarFallback,
+                      { backgroundColor: COLORS.primary },
+                    ]}
+                  >
+                    <Text style={[styles.avatarText, { color: COLORS.onPrimary }]}>
+                      {user?.full_name?.[0]?.toUpperCase() || 'T'}
+                    </Text>
                   </View>
                 )}
               </View>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.greeting} numberOfLines={1}>Hola, {user?.full_name?.split(' ')[0]}</Text>
-                <Text style={styles.role}>{user?.organization?.name ? `Técnico certificado • ${user.organization.name}` : 'Técnico certificado'}</Text>
+              <View style={styles.headerTextWrap}>
+                <Text style={[styles.greeting, { color: palette.text }]} numberOfLines={1}>
+                  Hola, {user?.full_name?.split(' ')[0] || 'Técnico'}
+                </Text>
+                <Text style={[styles.role, { color: palette.textSecondary }]} numberOfLines={1}>
+                  {user?.organization?.name
+                    ? `Técnico certificado · ${user.organization.name}`
+                    : 'Técnico certificado ORVA'}
+                </Text>
               </View>
             </View>
 
-            {/* Availability: the one control a technician touches every shift */}
-            <View style={styles.toggleCard}>
-              <View style={[styles.statusWell, isOnline && styles.statusWellOn]}>
-                <View style={[styles.onlineDot, { backgroundColor: isOnline ? COLORS.green : COLORS.textMuted }]} />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.toggleText}>{isOnline ? 'En línea' : 'Fuera de línea'}</Text>
-                <Text style={styles.toggleHint}>{isOnline ? 'Recibes solicitudes cercanas' : 'No recibirás solicitudes'}</Text>
+            {/* Availability toggle */}
+            <NeuFlatReadout style={styles.toggleCard}>
+              <StatusLed tone={isOnline ? 'violet' : 'neutral'} />
+              <View style={styles.flexOne}>
+                <Text style={[styles.toggleText, { color: palette.text }]}>
+                  {isOnline ? 'En línea' : 'Fuera de línea'}
+                </Text>
+                <Text style={[styles.toggleHint, { color: palette.textSecondary }]}>
+                  {isOnline ? 'Recibes solicitudes cercanas' : 'No recibirás solicitudes'}
+                </Text>
               </View>
               <Switch
                 value={isOnline}
@@ -330,409 +515,618 @@ export default function TechDashboardScreen() {
                 onValueChange={async (val) => {
                   setIsOnline(val);
                   try {
-                    await fetchWithAuth('/technicians/me/availability', {
+                    const res = await fetchWithAuth('/technicians/me/availability', {
                       method: 'PATCH',
                       headers: { 'Content-Type': 'application/json' },
                       body: JSON.stringify({ is_available: val }),
                     });
+                    if (!res.ok) throw new Error('Availability update failed');
                   } catch (e) {
-                    setIsOnline(!val); // rollback
+                    setIsOnline(!val);
                     console.error('Failed to update availability:', e);
                   }
                 }}
-                trackColor={{ false: COLORS.sunken, true: 'rgba(52,211,153,0.35)' }}
-                thumbColor={isOnline ? COLORS.green : COLORS.textMuted}
-                ios_backgroundColor={COLORS.sunken}
+                trackColor={{ false: palette.sunken, true: COLORS.primary }}
+                thumbColor={COLORS.onPrimary}
+                ios_backgroundColor={palette.sunken}
               />
-            </View>
+            </NeuFlatReadout>
 
             {/* Ofertas prioritarias de despacho inteligente */}
-            {isOnline && dispatchOffers.filter(o => o.status === 'pending' && (offerCountdowns[o.id] ?? 1) > 0).map((offer) => {
-              const secondsLeft = offerCountdowns[offer.id] ?? (offer.time_left_seconds || 60);
-              const isUrgent = secondsLeft <= 15;
-              const formattedPrice = offer.estimated_price
-                ? `${offer.estimated_price.toLocaleString('es-CO')}`
-                : null;
+            {isOnline &&
+              dispatchOffers
+                .filter((o) => o.status === 'pending' && (offerCountdowns[o.id] ?? 1) > 0)
+                .map((offer) => {
+                  const secondsLeft =
+                    offerCountdowns[offer.id] ?? (offer.time_left_seconds || 60);
+                  const isUrgent = secondsLeft <= 15;
+                  const formattedPrice = offer.estimated_price
+                    ? `$${Math.round(offer.estimated_price).toLocaleString('es-CO')}`
+                    : null;
+                  const offerObs = getClientObservations({
+                    description: offer.service_description,
+                    client_notes: offer.client_notes,
+                    service_metadata: offer.service_metadata,
+                  });
+                  const offerPhoto = getMobileImageUrl(offer.vehicle_photo_url);
 
-              return (
-                <View key={offer.id} style={[styles.priorityOfferCard, isUrgent && styles.priorityOfferCardUrgent]}>
-                  {/* Top Bar Indicator */}
-                  <View style={styles.priorityOfferHeader}>
-                    <View style={styles.priorityOfferBadge}>
-                      <Ionicons name="flash" size={13} color="#000" />
-                      <Text style={styles.priorityOfferBadgeText}>MISIÓN PRIORITARIA</Text>
-                    </View>
-                    <View style={styles.waveBadge}>
-                      <Text style={styles.waveBadgeText}>OLA {offer.wave}</Text>
-                    </View>
-                    <View style={[styles.countdownBadge, isUrgent && styles.countdownBadgeUrgent]}>
-                      <Ionicons name="time-outline" size={13} color={isUrgent ? '#fff' : COLORS.yellow} />
-                      <Text style={[styles.countdownText, isUrgent && styles.countdownTextUrgent]}>
-                        {secondsLeft}s
+                  return (
+                    <NeuFlatReadout
+                      key={offer.id}
+                      style={[
+                        styles.priorityOfferCard,
+                        {
+                          borderLeftWidth: 3,
+                          borderLeftColor: isUrgent ? COLORS.red : COLORS.amber,
+                        },
+                      ]}
+                    >
+                      <View style={styles.priorityOfferHeader}>
+                        <View style={[styles.priorityOfferBadge, { backgroundColor: COLORS.amber }]}>
+                          <Ionicons name="flash" size={12} color={COLORS.onAmber} />
+                          <Text style={[styles.priorityOfferBadgeText, { color: COLORS.onAmber }]}>
+                            MISIÓN PRIORITARIA
+                          </Text>
+                        </View>
+                        <NeuFlatReadout style={styles.waveBadge}>
+                          <Text style={[styles.waveBadgeText, { color: palette.text }]}>
+                            OLA {offer.wave}
+                          </Text>
+                        </NeuFlatReadout>
+                        <View
+                          style={[
+                            styles.countdownBadge,
+                            {
+                              backgroundColor: isUrgent ? COLORS.red : COLORS.amber,
+                            },
+                          ]}
+                        >
+                          <Ionicons
+                            name="time-outline"
+                            size={12}
+                            color={isUrgent ? COLORS.onPrimary : COLORS.onAmber}
+                          />
+                          <Text
+                            style={[
+                              styles.countdownText,
+                              { color: isUrgent ? COLORS.onPrimary : COLORS.onAmber },
+                            ]}
+                          >
+                            {secondsLeft}s
+                          </Text>
+                        </View>
+                      </View>
+
+                      <Text style={[styles.priorityOfferTitle, { color: palette.text }]} numberOfLines={2}>
+                        {offer.service_title || 'Servicio Táctico Asignado'}
                       </Text>
-                    </View>
-                  </View>
 
-                  <Text style={styles.priorityOfferTitle} numberOfLines={2}>
-                    {offer.service_title || 'Servicio Táctico Asignado'}
-                  </Text>
-
-                  <View style={styles.priorityOfferMetaRow}>
-                    <Ionicons name="location" size={14} color={COLORS.yellow} />
-                    <Text style={styles.priorityOfferLocation} numberOfLines={1}>
-                      {offer.service_address || 'Medellín, Antioquia'}{offer.service_city ? `, ${offer.service_city}` : ''}
-                    </Text>
-                  </View>
-
-                  <View style={styles.priorityOfferDetailsRow}>
-                    {offer.distance_km !== null && offer.distance_km !== undefined && (
-                      <View style={styles.detailChip}>
-                        <Ionicons name="navigate-outline" size={12} color={COLORS.blue} />
-                        <Text style={styles.detailChipText}>{offer.distance_km.toFixed(1)} km</Text>
-                      </View>
-                    )}
-                    {offer.vehicle_plate && (
-                      <View style={styles.detailChip}>
-                        <Ionicons name="car-outline" size={12} color={COLORS.textSecondary} />
-                        <Text style={styles.detailChipText}>{offer.vehicle_plate.toUpperCase()}</Text>
-                      </View>
-                    )}
-                    {offer.scheduled_date && (
-                      <View style={styles.detailChip}>
-                        <Ionicons name="calendar-outline" size={12} color={COLORS.yellow} />
-                        <Text style={styles.detailChipText}>
-                          {new Date(offer.scheduled_date).toLocaleDateString('es-CO', { day: 'numeric', month: 'short' })} · {new Date(offer.scheduled_date).toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit', hour12: true })}
+                      <View style={styles.priorityOfferMetaRow}>
+                        <Ionicons name="location-outline" size={14} color={accentFg} />
+                        <Text
+                          style={[styles.priorityOfferLocation, { color: palette.textSecondary }]}
+                          numberOfLines={1}
+                        >
+                          {offer.service_address || 'Medellín, Antioquia'}
+                          {offer.service_city ? `, ${offer.service_city}` : ''}
                         </Text>
                       </View>
-                    )}
-                    {formattedPrice && (
-                      <View style={[styles.detailChip, styles.detailChipPrice]}>
-                        <Text style={styles.priceChipText}>{formattedPrice}</Text>
-                      </View>
-                    )}
-                  </View>
 
-                  {(() => {
-                    const offerObs = getClientObservations({
-                      description: offer.service_description,
-                      client_notes: offer.client_notes,
-                      service_metadata: offer.service_metadata,
-                    });
-                    const offerPhoto = getMobileImageUrl(offer.vehicle_photo_url);
-                    if (!offerObs.primary && !offerPhoto) return null;
-                    return (
-                      <View style={{ marginBottom: 12, gap: 8 }}>
-                        {offerObs.primary && (
-                          <View style={styles.obsBox}>
-                            <View style={styles.obsHeader}>
-                              <Ionicons name="chatbubble-ellipses-outline" size={13} color="#fbbf24" />
-                              <Text style={styles.obsLabel}>OBSERVACIONES DEL CLIENTE</Text>
-                            </View>
-                            <Text style={styles.obsText} numberOfLines={3}>{offerObs.primary}</Text>
-                            {offerObs.notes && (
-                              <Text style={styles.obsNotes} numberOfLines={2}>Nota: {offerObs.notes}</Text>
-                            )}
-                          </View>
+                      <View style={styles.priorityOfferDetailsRow}>
+                        {offer.distance_km !== null && offer.distance_km !== undefined && (
+                          <NeuFlatReadout style={styles.detailChip}>
+                            <Ionicons name="navigate-outline" size={12} color={accentFg} />
+                            <Text style={[styles.detailChipText, { color: palette.text }]}>
+                              {offer.distance_km.toFixed(1)} km
+                            </Text>
+                          </NeuFlatReadout>
                         )}
-                        {offerPhoto && (
-                          <TouchableOpacity
-                            style={styles.clientPhotoWrap}
-                            activeOpacity={0.85}
-                            onPress={() => setZoomPhotoUrl(offerPhoto)}
-                          >
-                            <Image source={{ uri: offerPhoto }} style={styles.clientPhotoImg} resizeMode="cover" />
-                            <View style={styles.clientPhotoBadge}>
-                              <Ionicons name="camera-outline" size={12} color="#fbbf24" />
-                              <Text style={styles.clientPhotoBadgeText}>Foto cliente · Toca para ampliar</Text>
-                            </View>
-                          </TouchableOpacity>
+                        {offer.vehicle_plate && (
+                          <NeuFlatReadout style={styles.detailChip}>
+                            <Ionicons name="car-outline" size={12} color={accentFg} />
+                            <Text style={[styles.detailChipText, { color: palette.text }]}>
+                              {offer.vehicle_plate.toUpperCase()}
+                            </Text>
+                          </NeuFlatReadout>
+                        )}
+                        {offer.scheduled_date && (
+                          <NeuFlatReadout style={styles.detailChip}>
+                            <Ionicons name="calendar-outline" size={12} color={amberFg} />
+                            <Text style={[styles.detailChipText, { color: palette.text }]}>
+                              {new Date(offer.scheduled_date).toLocaleDateString('es-CO', {
+                                day: 'numeric',
+                                month: 'short',
+                              })}{' '}
+                              ·{' '}
+                              {new Date(offer.scheduled_date).toLocaleTimeString('es-CO', {
+                                hour: '2-digit',
+                                minute: '2-digit',
+                                hour12: true,
+                              })}
+                            </Text>
+                          </NeuFlatReadout>
+                        )}
+                        {formattedPrice && (
+                          <NeuFlatReadout style={styles.detailChip}>
+                            <StatusLed tone="violet" />
+                            <Text style={[styles.priceChipText, { color: palette.text }]}>
+                              {formattedPrice}
+                            </Text>
+                          </NeuFlatReadout>
                         )}
                       </View>
-                    );
-                  })()}
 
-                  {/* Actions */}
-                  <View style={styles.priorityOfferActions}>
-                    <TouchableOpacity
-                      disabled={isDispatchProcessing}
-                      onPress={() => handleRejectOffer(offer.id)}
-                      style={styles.rejectBtn}
-                    >
-                      <Text style={styles.rejectBtnText}>Declinar</Text>
-                    </TouchableOpacity>
-
-                    <TouchableOpacity
-                      disabled={isDispatchProcessing}
-                      onPress={() => handleAcceptOffer(offer.id)}
-                      style={styles.acceptBtn}
-                    >
-                      {isDispatchProcessing ? (
-                        <ActivityIndicator size="small" color="#000" />
-                      ) : (
-                        <>
-                          <Ionicons name="checkmark-circle" size={16} color="#000" />
-                          <Text style={styles.acceptBtnText}>Aceptar Misión</Text>
-                        </>
+                      {(offerObs.primary || offerPhoto) && (
+                        <View style={styles.offerContextBlock}>
+                          {offerObs.primary ? (
+                            <NeuFlatReadout style={[styles.obsBox, { backgroundColor: palette.bg }]}>
+                              <View style={styles.obsHeader}>
+                                <StatusLed tone="amber" />
+                                <Text style={[styles.obsLabel, { color: palette.textSecondary }]}>
+                                  OBSERVACIONES DEL CLIENTE
+                                </Text>
+                              </View>
+                              <Text style={[styles.obsText, { color: palette.text }]} numberOfLines={3}>
+                                {offerObs.primary}
+                              </Text>
+                              {offerObs.notes ? (
+                                <Text
+                                  style={[styles.obsNotes, { color: palette.textSecondary }]}
+                                  numberOfLines={2}
+                                >
+                                  Nota: {offerObs.notes}
+                                </Text>
+                              ) : null}
+                            </NeuFlatReadout>
+                          ) : null}
+                          {offerPhoto ? (
+                            <Pressable
+                              accessibilityRole="button"
+                              accessibilityLabel="Ampliar foto del cliente"
+                              style={[
+                                styles.clientPhotoWrap,
+                                {
+                                  borderColor: palette.borderNeutral,
+                                  backgroundColor: palette.sunken,
+                                },
+                              ]}
+                              onPress={() => setZoomPhotoUrl(offerPhoto)}
+                            >
+                              <Image
+                                source={{ uri: offerPhoto }}
+                                style={styles.clientPhotoImg}
+                                resizeMode="cover"
+                              />
+                              <View
+                                style={[
+                                  styles.clientPhotoBadge,
+                                  {
+                                    backgroundColor: COLORS.obsidian,
+                                    borderColor: palette.borderNeutral,
+                                  },
+                                ]}
+                              >
+                                <Ionicons name="camera-outline" size={12} color={COLORS.onPrimary} />
+                                <Text style={[styles.clientPhotoBadgeText, { color: COLORS.onPrimary }]}>
+                                  Foto cliente · Toca para ampliar
+                                </Text>
+                              </View>
+                            </Pressable>
+                          ) : null}
+                        </View>
                       )}
-                    </TouchableOpacity>
-                  </View>
-                </View>
-              );
-            })}
+
+                      <View style={styles.priorityOfferActions}>
+                        <NeuButton
+                          label="DECLINAR"
+                          tone="surface"
+                          loading={isDispatchProcessing}
+                          onPress={() => handleRejectOffer(offer.id)}
+                          style={styles.declineFlex}
+                        />
+                        <NeuButton
+                          label="ACEPTAR MISIÓN →"
+                          tone="primary"
+                          ledTone="amber"
+                          loading={isDispatchProcessing}
+                          onPress={() => handleAcceptOffer(offer.id)}
+                          style={styles.acceptFlex}
+                        />
+                      </View>
+                    </NeuFlatReadout>
+                  );
+                })}
 
             {/* Zonas Calientes de Demanda (Hotspots) */}
             {isOnline && demandHotspots.length > 0 && (
-              <View style={styles.hotspotsCard}>
+              <NeuFlatReadout style={styles.hotspotsCard}>
                 <View style={styles.hotspotsHeader}>
-                  <Ionicons name="flame" size={16} color="#f59e0b" />
-                  <Text style={styles.hotspotsTitle}>Zonas con Alta Demanda</Text>
-                  <View style={styles.hotspotLiveBadge}>
-                    <Text style={styles.hotspotLiveText}>EN VIVO</Text>
+                  <StatusLed tone="amber" />
+                  <Ionicons name="flame-outline" size={15} color={amberFg} />
+                  <Text style={[styles.hotspotsTitle, { color: palette.text }]}>
+                    Zonas con Alta Demanda
+                  </Text>
+                  <View style={[styles.hotspotLiveBadge, { backgroundColor: COLORS.amber }]}>
+                    <Text style={[styles.hotspotLiveText, { color: COLORS.onAmber }]}>EN VIVO</Text>
                   </View>
                 </View>
                 <FlatList
                   horizontal
                   showsHorizontalScrollIndicator={false}
                   data={demandHotspots}
-                  keyExtractor={(item, index) => index.toString()}
-                  contentContainerStyle={{ gap: 8, paddingVertical: 4 }}
+                  keyExtractor={(_, index) => index.toString()}
+                  contentContainerStyle={styles.hotspotScroll}
                   renderItem={({ item }) => (
-                    <View style={[styles.hotspotPill, item.urgency_level === 'high' && styles.hotspotPillHigh]}>
-                      <Text style={styles.hotspotZone}>{item.zone_name}</Text>
-                      <Text style={styles.hotspotCount}>{item.active_requests_count} solicitudes</Text>
-                    </View>
+                    <NeuFlatReadout
+                      style={[
+                        styles.hotspotPill,
+                        { backgroundColor: palette.bg },
+                        item.urgency_level === 'high' && { borderColor: COLORS.red },
+                      ]}
+                    >
+                      <Text style={[styles.hotspotZone, { color: palette.text }]}>
+                        {item.zone_name}
+                      </Text>
+                      <Text style={[styles.hotspotCount, { color: palette.textSecondary }]}>
+                        {item.active_requests_count} solicitudes
+                      </Text>
+                    </NeuFlatReadout>
                   )}
                 />
-              </View>
+              </NeuFlatReadout>
             )}
 
-            {/* Shift summary: one carved panel, three readings */}
-            <View style={styles.statsPanel}>
+            {/* Shift summary: flat 0px panel, three telemetry readings */}
+            <NeuFlatReadout style={styles.statsPanel}>
               <View style={styles.statCell}>
-                <Text style={styles.statNumber}>{stats.completed}</Text>
-                <Text style={styles.statLabel}>Completados</Text>
+                <Text style={[styles.statNumber, { color: palette.text }]}>{stats.completed}</Text>
+                <Text style={[styles.statLabel, { color: palette.textSecondary }]}>COMPLETADOS</Text>
               </View>
-              <View style={styles.statDivider} />
+              <View style={[styles.statDivider, { backgroundColor: palette.borderNeutral }]} />
               <View style={styles.statCell}>
                 <View style={styles.ratingRow}>
-                  <Ionicons name="star" size={14} color={COLORS.yellow} />
-                  <Text style={styles.statNumber}>{(stats.rating || 0).toFixed(1)}</Text>
+                  <Ionicons name="star" size={14} color={amberFg} />
+                  <Text style={[styles.statNumber, { color: palette.text }]}>
+                    {(stats.rating || 0).toFixed(1)}
+                  </Text>
                 </View>
-                <Text style={styles.statLabel}>Calificación</Text>
+                <Text style={[styles.statLabel, { color: palette.textSecondary }]}>CALIFICACIÓN</Text>
               </View>
-              <View style={styles.statDivider} />
+              <View style={[styles.statDivider, { backgroundColor: palette.borderNeutral }]} />
               <View style={styles.statCell}>
-                <Text style={[styles.statNumber, styles.statMoney]} numberOfLines={1} adjustsFontSizeToFit>
+                <Text
+                  style={[styles.statNumber, styles.statMoney, { color: palette.text }]}
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                >
                   ${earnings.total.toLocaleString('es-CO')}
                 </Text>
-                <Text style={styles.statLabel}>Cobrado</Text>
+                <Text style={[styles.statLabel, { color: palette.textSecondary }]}>COBRADO</Text>
               </View>
-            </View>
+            </NeuFlatReadout>
 
-            {/* Active Service or Escuela Tec Learning Hub */}
+            {/* Active Service or Escuela ORVA Hub */}
             {myActiveService ? (
-              <TouchableOpacity
-                style={styles.activeCard}
-                onPress={() => router.push(`/(tech)/service/${myActiveService.id}` as any)}
-                activeOpacity={0.85}
+              <Pressable
                 accessibilityRole="button"
-                accessibilityLabel={`Abrir servicio en curso: ${myActiveService.title}`}
+                accessibilityLabel={`Abrir servicio en curso: ${myActiveService.title || 'Servicio activo'}`}
+                style={({ pressed }) => [
+                  raisedSurface,
+                  pressed && insetSurface,
+                  pressed && styles.cardPressed,
+                  styles.activeCard,
+                ]}
+                onPress={() => router.push(`/(tech)/service/${myActiveService.id}` as Href)}
               >
-                <NeuIcon name="navigate" color={COLORS.primaryLight} size={48} inset />
-                <View style={{ flex: 1 }}>
+                <NeuIcon name="navigate-outline" color={accentFg} size={46} inset polarity={polarity} />
+                <View style={styles.flexOne}>
                   <View style={styles.liveBadge}>
-                    <View style={styles.livePulse} />
-                    <Text style={styles.liveText}>En curso</Text>
+                    <StatusLed tone="violet" />
+                    <Text style={[styles.liveText, { color: accentFg }]}>EN CURSO</Text>
                   </View>
-                  <Text style={styles.activeCardTitle} numberOfLines={1}>{myActiveService.title}</Text>
+                  <Text style={[styles.activeCardTitle, { color: palette.text }]} numberOfLines={1}>
+                    {myActiveService.title}
+                  </Text>
                   <View style={styles.activeCardMeta}>
-                    <Ionicons name="location-outline" size={13} color={COLORS.textMuted} />
-                    <Text style={styles.activeCardLocation} numberOfLines={1}>{myActiveService.service_city || myActiveService.service_address}</Text>
+                    <Ionicons name="location-outline" size={13} color={palette.textSecondary} />
+                    <Text
+                      style={[styles.activeCardLocation, { color: palette.textSecondary }]}
+                      numberOfLines={1}
+                    >
+                      {myActiveService.service_city || myActiveService.service_address}
+                    </Text>
                   </View>
                 </View>
-                <Ionicons name="chevron-forward" size={20} color={COLORS.primaryLight} />
-              </TouchableOpacity>
+                <Ionicons name="chevron-forward" size={20} color={accentFg} />
+              </Pressable>
             ) : (
-              <TouchableOpacity
-                style={styles.learningCard}
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Abrir Escuela ORVA"
+                style={({ pressed }) => [
+                  raisedSurface,
+                  pressed && insetSurface,
+                  pressed && styles.cardPressed,
+                  styles.learningCard,
+                ]}
                 onPress={() => {
-                  if (activeCourse?.course?.slug) {
-                    router.push(`/(tech)/escuela/${activeCourse.course.slug}` as any);
+                  if (activeCourseSlug) {
+                    router.push(`/(tech)/escuela/${activeCourseSlug}` as unknown as Href);
                   } else {
-                    router.push('/(tech)/escuela' as any);
+                    router.push(ESCUELA_ROUTE);
                   }
                 }}
-                activeOpacity={0.85}
-                accessibilityRole="button"
-                accessibilityLabel="Abrir Escuela Tec"
               >
-                <NeuIcon name="school" color={COLORS.primaryLight} size={46} inset />
-                <View style={{ flex: 1, gap: 3 }}>
+                <NeuIcon name="school-outline" color={accentFg} size={46} inset polarity={polarity} />
+                <View style={styles.learningTextCol}>
                   <View style={styles.learningTagRow}>
-                    <View style={styles.learningBadge}>
-                      <Ionicons name="sparkles" size={10} color={COLORS.yellow} />
-                      <Text style={styles.learningBadgeText}>
-                        {activeCourse ? 'Capacitación en curso' : 'Campus Técnico'}
+                    <NeuFlatReadout style={styles.learningBadge}>
+                      <StatusLed tone="violet" />
+                      <Text style={[styles.learningBadgeText, { color: palette.text }]}>
+                        {activeCourse ? 'Capacitación en curso' : 'Campus ORVA'}
                       </Text>
-                    </View>
+                    </NeuFlatReadout>
                     {activeCourse?.progress_pct ? (
-                      <Text style={styles.learningPctText}>{Math.round(activeCourse.progress_pct)}%</Text>
+                      <Text style={[styles.learningPctText, { color: accentFg }]}>
+                        {Math.round(activeCourse.progress_pct)}%
+                      </Text>
                     ) : (
-                      <Text style={styles.learningPtsText}>+40 pts rango</Text>
+                      <Text style={[styles.learningPtsText, { color: amberFg }]}>+40 pts rango</Text>
                     )}
                   </View>
-                  <Text style={styles.learningTitle} numberOfLines={1}>
-                    {activeCourse?.course?.title || 'Escuela Tec · Sube a Rango Élite'}
+                  <Text style={[styles.learningTitle, { color: palette.text }]} numberOfLines={1}>
+                    {activeCourseTitle || 'Escuela ORVA · Sube a Rango Élite'}
                   </Text>
-                  <Text style={styles.learningSubtitle} numberOfLines={1}>
+                  <Text
+                    style={[styles.learningSubtitle, { color: palette.textSecondary }]}
+                    numberOfLines={1}
+                  >
                     {activeCourse
-                      ? `${activeCourse.completed_lessons || 0} de ${activeCourse.course?.lessons_count || 0} lecciones completadas`
+                      ? `${activeCourse.completed_lessons || 0} de ${activeCourseLessons} lecciones completadas`
                       : 'Certifícate en GPS 4G, dashcams HD y redes CAN-Bus'}
                   </Text>
                 </View>
-                <Ionicons name="chevron-forward" size={18} color={COLORS.primaryLight} />
-              </TouchableOpacity>
+                <Ionicons name="chevron-forward" size={18} color={accentFg} />
+              </Pressable>
             )}
 
             {/* Available Services */}
             <View style={styles.sectionHeader}>
-              <Text style={styles.sectionTitle}>Servicios disponibles</Text>
-              <View style={styles.countWell}>
-                <Text style={styles.sectionCount}>{isOnline ? availableServices.length : 0}</Text>
-              </View>
+              <Text style={[styles.sectionTitle, { color: palette.text }]}>
+                Servicios disponibles
+              </Text>
+              <NeuFlatReadout style={styles.countWell}>
+                <Text style={[styles.sectionCount, { color: palette.text }]}>
+                  {isOnline ? availableServices.length : 0}
+                </Text>
+              </NeuFlatReadout>
             </View>
-            <View style={{ flexDirection: 'row', gap: 8, paddingHorizontal: 20, marginBottom: 12 }}>
-              {[
-                { key: 'all', label: 'Todos' },
-                { key: 'installations', label: '📡 Instalaciones' },
-                { key: 'mechanics', label: '🔩 Mecánica Rápida' },
-              ].map((cat) => (
-                <TouchableOpacity
-                  key={cat.key}
-                  onPress={() => setCategoryFilter(cat.key as any)}
-                  style={{
-                    paddingHorizontal: 12,
-                    paddingVertical: 6,
-                    borderRadius: 20,
-                    backgroundColor: categoryFilter === cat.key ? COLORS.primary : COLORS.surface,
-                    borderWidth: 1,
-                    borderColor: categoryFilter === cat.key ? COLORS.primaryLight : 'rgba(255,255,255,0.08)',
-                  }}
-                >
-                  <Text style={{ fontSize: 12, fontWeight: '700', color: categoryFilter === cat.key ? '#fff' : COLORS.textSecondary }}>
-                    {cat.label}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-            <View style={{ display: 'none' }}>
-              <View style={styles.countWell}>
-                <Text style={styles.sectionCount}>{isOnline ? availableServices.length : 0}</Text>
-              </View>
+            <View
+              style={styles.categoryRow}
+              accessibilityRole="radiogroup"
+              accessibilityLabel="Filtrar categoría de servicios"
+            >
+              {(
+                [
+                  { key: 'all', label: 'Todos' },
+                  { key: 'installations', label: 'Instalaciones' },
+                  { key: 'mechanics', label: 'Mecánica Rápida' },
+                ] as const
+              ).map((cat) => {
+                const active = categoryFilter === cat.key;
+                return (
+                  <Pressable
+                    key={cat.key}
+                    accessibilityRole="radio"
+                    accessibilityState={{ selected: active }}
+                    accessibilityLabel={cat.label}
+                    onPress={() => setCategoryFilter(cat.key)}
+                    style={({ pressed }) => [
+                      styles.categoryChip,
+                      active
+                        ? { backgroundColor: COLORS.primary, borderColor: accentBorder }
+                        : [raisedSmSurface, { borderColor: palette.borderNeutral }],
+                      pressed && { opacity: 0.85 },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.categoryChipText,
+                        { color: active ? COLORS.onPrimary : palette.text },
+                      ]}
+                    >
+                      {cat.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
             </View>
           </>
         }
         renderItem={({ item }) => {
-          const t = typeIcon[item.service_type] || typeIcon.other;
-          const isMechanics = (item.service_metadata?.service_category === 'quick_mechanics') || ['oil_change', 'tire_change', 'battery_service', 'brake_service', 'chain_kit_service', 'spark_bulbs_wipers'].includes(item.service_type);
+          const iconName = (item.service_type && SERVICE_TYPE_ICONS[item.service_type]) || 'construct';
+          const isMechanics =
+            item.service_metadata?.service_category === 'quick_mechanics' ||
+            (item.service_type ? QUICK_MECH_TYPES.includes(item.service_type) : false);
           const obs = getClientObservations(item);
           const clientPhoto = getMobileImageUrl(item.vehicle_photo_url);
           const dateVal = item.scheduled_date || item.requested_date || item.created_at;
+
           return (
-            <View style={styles.serviceCard}>
+            <NeuFlatReadout style={styles.serviceCard}>
               <View style={styles.cardRow}>
-                <NeuIcon name={t.icon} color={t.color} size={46} inset />
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.cardTitle} numberOfLines={2}>{item.title}</Text>
-                  {item.service_metadata?.supplies_provider && (
-                    <Text style={{ color: isMechanics ? '#fbbf24' : '#60a5fa', fontSize: 11, fontWeight: '700', marginTop: 2 }}>
+                <NeuIcon name={iconName} color={accentFg} size={46} inset polarity={polarity} />
+                <View style={styles.flexOne}>
+                  <Text style={[styles.cardTitle, { color: palette.text }]} numberOfLines={2}>
+                    {item.title || 'Servicio'}
+                  </Text>
+                  {item.service_metadata?.supplies_provider ? (
+                    <Text style={[styles.suppliesText, { color: accentFg }]}>
                       {isMechanics
-                        ? (item.service_metadata.supplies_provider === 'client' ? '🧰 Cliente pone repuesto' : '🚚 Técnico lleva repuesto')
-                        : (item.service_metadata.supplies_provider === 'client' ? '🧰 Cliente tiene equipo' : '📦 Técnico lleva equipo')}
-                      {item.service_metadata.supplies_notes ? ` · ${item.service_metadata.supplies_notes}` : ''}
+                        ? item.service_metadata.supplies_provider === 'client'
+                          ? 'Cliente pone repuesto'
+                          : 'Técnico lleva repuesto'
+                        : item.service_metadata.supplies_provider === 'client'
+                          ? 'Cliente tiene equipo'
+                          : 'Técnico lleva equipo'}
+                      {item.service_metadata.supplies_notes
+                        ? ` · ${item.service_metadata.supplies_notes}`
+                        : ''}
                     </Text>
-                  )}
+                  ) : null}
                   <View style={styles.cardMeta}>
-                    <Ionicons name="location-outline" size={13} color={COLORS.textMuted} />
-                    <Text style={styles.cardMetaText} numberOfLines={1}>
+                    <Ionicons name="location-outline" size={13} color={palette.textSecondary} />
+                    <Text
+                      style={[styles.cardMetaText, { color: palette.textSecondary }]}
+                      numberOfLines={1}
+                    >
                       {item.service_address || item.service_city || 'Sin ubicación'}
                     </Text>
                   </View>
-                  {dateVal && (
-                    <View style={[styles.cardMeta, { marginTop: 3 }]}>
-                      <Ionicons name="calendar-outline" size={13} color={COLORS.yellow} />
-                      <Text style={styles.cardMetaText}>
-                        {new Date(dateVal).toLocaleDateString('es-CO', { weekday: 'short', day: 'numeric', month: 'short' })} · {new Date(dateVal).toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit', hour12: true })}
+                  {dateVal ? (
+                    <View style={[styles.cardMeta, styles.metaTight]}>
+                      <Ionicons name="calendar-outline" size={13} color={amberFg} />
+                      <Text style={[styles.cardMetaText, styles.monoText, { color: palette.textSecondary }]}>
+                        {new Date(dateVal).toLocaleDateString('es-CO', {
+                          weekday: 'short',
+                          day: 'numeric',
+                          month: 'short',
+                        })}{' '}
+                        ·{' '}
+                        {new Date(dateVal).toLocaleTimeString('es-CO', {
+                          hour: '2-digit',
+                          minute: '2-digit',
+                          hour12: true,
+                        })}
                       </Text>
                     </View>
-                  )}
+                  ) : null}
                 </View>
-                {item.estimated_price && (
-                  <Text style={styles.cardPrice}>${item.estimated_price.toLocaleString('es-CO')}</Text>
-                )}
+                {item.estimated_price ? (
+                  <Text style={[styles.cardPrice, { color: palette.text }]}>
+                    ${Math.round(item.estimated_price).toLocaleString('es-CO')}
+                  </Text>
+                ) : null}
               </View>
 
-              {obs.primary && (
-                <View style={[styles.obsBox, { marginBottom: 12 }]}>
+              {obs.primary ? (
+                <NeuFlatReadout style={[styles.obsBox, styles.obsMargin, { backgroundColor: palette.bg }]}>
                   <View style={styles.obsHeader}>
-                    <Ionicons name="chatbubble-ellipses-outline" size={13} color="#fbbf24" />
-                    <Text style={styles.obsLabel}>OBSERVACIONES DEL CLIENTE</Text>
+                    <StatusLed tone="amber" />
+                    <Text style={[styles.obsLabel, { color: palette.textSecondary }]}>
+                      OBSERVACIONES DEL CLIENTE
+                    </Text>
                   </View>
-                  <Text style={styles.obsText} numberOfLines={3}>{obs.primary}</Text>
-                  {obs.notes && (
-                    <Text style={styles.obsNotes} numberOfLines={2}>Nota: {obs.notes}</Text>
-                  )}
-                </View>
-              )}
+                  <Text style={[styles.obsText, { color: palette.text }]} numberOfLines={3}>
+                    {obs.primary}
+                  </Text>
+                  {obs.notes ? (
+                    <Text
+                      style={[styles.obsNotes, { color: palette.textSecondary }]}
+                      numberOfLines={2}
+                    >
+                      Nota: {obs.notes}
+                    </Text>
+                  ) : null}
+                </NeuFlatReadout>
+              ) : null}
 
-              {clientPhoto && (
-                <TouchableOpacity
-                  style={[styles.clientPhotoWrap, { marginBottom: 12 }]}
-                  activeOpacity={0.85}
+              {clientPhoto ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Ampliar foto del cliente"
+                  style={[
+                    styles.clientPhotoWrap,
+                    styles.obsMargin,
+                    {
+                      borderColor: palette.borderNeutral,
+                      backgroundColor: palette.sunken,
+                    },
+                  ]}
                   onPress={() => setZoomPhotoUrl(clientPhoto)}
                 >
-                  <Image source={{ uri: clientPhoto }} style={styles.clientPhotoImg} resizeMode="cover" />
-                  <View style={styles.clientPhotoBadge}>
-                    <Ionicons name="camera-outline" size={12} color="#fbbf24" />
-                    <Text style={styles.clientPhotoBadgeText}>Foto del cliente · Toca para ampliar</Text>
+                  <Image
+                    source={{ uri: clientPhoto }}
+                    style={styles.clientPhotoImg}
+                    resizeMode="cover"
+                  />
+                  <View
+                    style={[
+                      styles.clientPhotoBadge,
+                      {
+                        backgroundColor: COLORS.obsidian,
+                        borderColor: palette.borderNeutral,
+                      },
+                    ]}
+                  >
+                    <Ionicons name="camera-outline" size={12} color={COLORS.onPrimary} />
+                    <Text style={[styles.clientPhotoBadgeText, { color: COLORS.onPrimary }]}>
+                      Foto del cliente · Toca para ampliar
+                    </Text>
                   </View>
-                </TouchableOpacity>
-              )}
+                </Pressable>
+              ) : null}
 
               <View style={styles.cardSecondaryRow}>
-                <TouchableOpacity
-                  style={styles.secondaryCardBtn}
-                  onPress={() => router.push(`/(tech)/service/${item.id}` as any)}
-                  activeOpacity={0.8}
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`Ver detalle de ${item.title || 'servicio'}`}
+                  style={({ pressed }) => [
+                    raisedSmSurface,
+                    pressed && insetSurface,
+                    styles.secondaryCardBtn,
+                  ]}
+                  onPress={() => router.push(`/(tech)/service/${item.id}` as Href)}
                 >
-                  <Ionicons name="eye-outline" size={15} color="#93c5fd" />
-                  <Text style={styles.secondaryCardBtnText}>Ver detalle</Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={styles.secondaryCardBtn}
-                  onPress={() => router.push(`/(tech)/quotation/${item.id}/new` as any)}
-                  activeOpacity={0.8}
+                  <Ionicons name="eye-outline" size={15} color={accentFg} />
+                  <Text style={[styles.secondaryCardBtnText, { color: palette.text }]}>
+                    Ver detalle
+                  </Text>
+                </Pressable>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`Cotizar ${item.title || 'servicio'}`}
+                  style={({ pressed }) => [
+                    raisedSmSurface,
+                    pressed && insetSurface,
+                    styles.secondaryCardBtn,
+                  ]}
+                  onPress={() => router.push(`/(tech)/quotation/${item.id}/new` as Href)}
                 >
-                  <Ionicons name="document-text-outline" size={15} color="#c4b5fd" />
-                  <Text style={styles.secondaryCardBtnText}>Cotizar</Text>
-                </TouchableOpacity>
+                  <Ionicons name="document-text-outline" size={15} color={accentFg} />
+                  <Text style={[styles.secondaryCardBtnText, { color: palette.text }]}>
+                    Cotizar
+                  </Text>
+                </Pressable>
               </View>
 
               <NeuButton
-                label="Aceptar servicio"
-                icon="checkmark-circle"
+                label="ACEPTAR SERVICIO →"
+                icon="checkmark-circle-outline"
+                ledTone="violet"
                 loading={acceptingId === item.id}
                 onPress={() => handleAcceptService(item.id)}
               />
-            </View>
+            </NeuFlatReadout>
           );
         }}
         ListEmptyComponent={
-          <View style={styles.emptyContainer}>
-            <NeuIcon name={isOnline ? 'file-tray-outline' : 'moon-outline'} color={COLORS.textSecondary} size={76} inset />
-            <Text style={styles.emptyTitle}>{isOnline ? 'Sin servicios disponibles' : 'Estás fuera de línea'}</Text>
-            <Text style={styles.emptySubtitle}>{isOnline ? 'Te avisaremos apenas un cliente cercano solicite un servicio.' : 'Activa tu disponibilidad para empezar a recibir servicios.'}</Text>
-          </View>
+          <NeuFlatReadout style={styles.emptyContainer}>
+            <NeuIcon
+              name={isOnline ? 'file-tray-outline' : 'moon-outline'}
+              color={accentFg}
+              size={64}
+              inset
+            />
+            <Text style={[styles.emptyTitle, { color: palette.text }]}>
+              {isOnline ? 'Sin servicios disponibles' : 'Estás fuera de línea'}
+            </Text>
+            <Text style={[styles.emptySubtitle, { color: palette.textSecondary }]}>
+              {isOnline
+                ? 'Te avisaremos apenas un cliente cercano solicite un servicio.'
+                : 'Activa tu disponibilidad para empezar a recibir servicios.'}
+            </Text>
+          </NeuFlatReadout>
         }
       />
 
@@ -750,13 +1144,21 @@ export default function TechDashboardScreen() {
         animationType="fade"
         onRequestClose={() => setZoomPhotoUrl(null)}
       >
-        <View style={styles.zoomModalBackdrop}>
-          <TouchableOpacity
-            style={styles.zoomCloseBtn}
+        <View style={[styles.zoomModalBackdrop, { backgroundColor: COLORS.bgOverlay }]}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Cerrar foto ampliada"
+            style={[
+              styles.zoomCloseBtn,
+              {
+                backgroundColor: COLORS.obsidian,
+                borderColor: COLORS.primaryBorder,
+              },
+            ]}
             onPress={() => setZoomPhotoUrl(null)}
           >
-            <Ionicons name="close" size={24} color="#fff" />
-          </TouchableOpacity>
+            <Ionicons name="close" size={22} color={COLORS.onPrimary} />
+          </Pressable>
           {zoomPhotoUrl && (
             <Image
               source={{ uri: zoomPhotoUrl }}
@@ -771,122 +1173,84 @@ export default function TechDashboardScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: COLORS.bg },
-  centered: { flex: 1, backgroundColor: COLORS.bg, justifyContent: 'center', alignItems: 'center' },
-
-  header: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 24, marginBottom: 28 },
-  avatarRing: { ...NEU.raisedSm, width: 60, height: 60, borderRadius: 30, padding: 4 },
-  avatar: { width: 52, height: 52, borderRadius: 26, overflow: 'hidden' },
-  avatarFallback: { backgroundColor: COLORS.primaryDark, alignItems: 'center', justifyContent: 'center' },
-  avatarText: { color: COLORS.onPrimary, fontSize: 20, fontWeight: '800' },
-  greeting: { color: COLORS.text, fontSize: 24, fontWeight: '800', letterSpacing: -0.5 },
-  role: { color: COLORS.textSecondary, fontSize: 13, marginTop: 2 },
-
-  toggleCard: { ...NEU.raised, flexDirection: 'row', alignItems: 'center', gap: 14, marginHorizontal: 24, borderRadius: RADIUS.xl, padding: 18, marginBottom: 20 },
-  statusWell: { ...NEU.inset, width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
-  statusWellOn: { backgroundColor: '#13221D' },
-  onlineDot: { width: 12, height: 12, borderRadius: 6 },
-  toggleText: { color: COLORS.text, fontSize: 16, fontWeight: '700' },
-  toggleHint: { color: COLORS.textSecondary, fontSize: 12, marginTop: 2 },
-
-  statsPanel: { ...NEU.inset, flexDirection: 'row', alignItems: 'center', marginHorizontal: 24, borderRadius: RADIUS.xl, paddingVertical: 18, marginBottom: 24 },
-  statCell: { flex: 1, alignItems: 'center', gap: 4, paddingHorizontal: 6 },
-  statDivider: { width: 1, alignSelf: 'stretch', backgroundColor: COLORS.border },
-  ratingRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  statNumber: { color: COLORS.text, fontSize: 22, fontWeight: '800', fontVariant: ['tabular-nums'] },
-  statMoney: { fontSize: 18 },
-  statLabel: { color: COLORS.textSecondary, fontSize: 12 },
-
-  activeCard: { ...NEU.raised, flexDirection: 'row', alignItems: 'center', gap: 14, marginHorizontal: 24, marginBottom: 28, borderRadius: RADIUS.xl, padding: 16 },
-  liveBadge: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 4 },
-  livePulse: { width: 7, height: 7, borderRadius: 4, backgroundColor: COLORS.green },
-  liveText: { color: COLORS.green, fontSize: 12, fontWeight: '700' },
-  activeCardTitle: { color: COLORS.text, fontSize: 16, fontWeight: '700' },
-  activeCardMeta: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 4 },
-  activeCardLocation: { color: COLORS.textSecondary, fontSize: 13, flexShrink: 1 },
-
-  learningCard: {
-    ...NEU.raised,
+  container: {
+    flex: 1,
+  },
+  centered: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  flexOne: {
+    flex: 1,
+  },
+  monoText: {
+    fontFamily: MONO_FONT,
+    ...TABULAR_NUMS,
+  },
+  listContent: {
+    paddingBottom: DOCK_CLEARANCE,
+  },
+  header: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 14,
-    marginHorizontal: 24,
-    marginBottom: 28,
-    borderRadius: RADIUS.xl,
-    padding: 16,
+    paddingHorizontal: 20,
+    marginBottom: 20,
+  },
+  avatarRing: {
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    padding: 3,
     borderWidth: 1,
-    borderColor: 'rgba(139,92,246,0.22)',
   },
-  learningTagRow: {
-    flexDirection: 'row',
+  avatar: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    overflow: 'hidden',
+  },
+  avatarFallback: {
     alignItems: 'center',
-    justifyContent: 'space-between',
+    justifyContent: 'center',
   },
-  learningBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: 'rgba(139,92,246,0.12)',
-    paddingHorizontal: 7,
-    paddingVertical: 2,
-    borderRadius: 4,
-  },
-  learningBadgeText: {
-    color: COLORS.primaryLight,
-    fontSize: 10,
-    fontWeight: '700',
-  },
-  learningPctText: {
-    color: COLORS.green,
-    fontSize: 11,
+  avatarText: {
+    fontSize: 20,
     fontWeight: '800',
   },
-  learningPtsText: {
-    color: COLORS.yellow,
-    fontSize: 10,
-    fontWeight: '800',
+  headerTextWrap: {
+    flex: 1,
   },
-  learningTitle: {
-    color: COLORS.text,
-    fontSize: 15,
+  greeting: {
+    fontSize: 24,
+    fontWeight: '800',
+    letterSpacing: -0.5,
+  },
+  role: {
+    fontSize: 13,
+    marginTop: 2,
+  },
+  toggleCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    marginHorizontal: 20,
+    padding: 16,
+    marginBottom: 16,
+  },
+  toggleText: {
+    fontSize: 16,
     fontWeight: '700',
   },
-  learningSubtitle: {
-    color: COLORS.textSecondary,
+  toggleHint: {
     fontSize: 12,
+    marginTop: 2,
   },
-
-  sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 24, marginBottom: 16 },
-  sectionTitle: { color: COLORS.text, fontSize: 18, fontWeight: '700', letterSpacing: -0.3 },
-  countWell: { ...NEU.inset, minWidth: 34, height: 28, borderRadius: 14, paddingHorizontal: 10, alignItems: 'center', justifyContent: 'center' },
-  sectionCount: { color: COLORS.primaryLight, fontSize: 14, fontWeight: '800', fontVariant: ['tabular-nums'] },
-
-  serviceCard: { ...NEU.raised, borderRadius: RADIUS.xl, padding: 18, marginBottom: 20, marginHorizontal: 24 },
-  cardRow: { flexDirection: 'row', alignItems: 'center', gap: 14, marginBottom: 16 },
-  cardTitle: { color: COLORS.text, fontSize: 16, fontWeight: '700' },
-  cardMeta: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 6, flexWrap: 'wrap' },
-  cardMetaText: { color: COLORS.textSecondary, fontSize: 13 },
-  cardMetaSep: { color: COLORS.textMuted, marginHorizontal: 2 },
-  cardPrice: { color: COLORS.green, fontSize: 17, fontWeight: '800', fontVariant: ['tabular-nums'] },
-
-  emptyContainer: { alignItems: 'center', paddingTop: 36, paddingHorizontal: 32, gap: 6 },
-  emptyTitle: { color: COLORS.text, fontSize: 18, fontWeight: '700', marginTop: 18 },
-  emptySubtitle: { color: COLORS.textSecondary, fontSize: 14, textAlign: 'center', lineHeight: 20 },
-
-  // Dispatch Priority Offer Styles
   priorityOfferCard: {
-    ...NEU.raised,
     marginHorizontal: 20,
     marginBottom: 16,
     padding: 16,
-    borderRadius: RADIUS.xl,
-    backgroundColor: '#0f172a',
-    borderWidth: 1.5,
-    borderColor: '#f59e0b',
-  },
-  priorityOfferCardUrgent: {
-    borderColor: '#ef4444',
-    backgroundColor: '#1f1315',
   },
   priorityOfferHeader: {
     flexDirection: 'row',
@@ -898,56 +1262,43 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: '#f59e0b',
     paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
+    paddingVertical: 4,
+    borderRadius: RADIUS.sharp,
   },
   priorityOfferBadgeText: {
-    color: '#000',
+    fontFamily: MONO_FONT,
+    ...TABULAR_NUMS,
     fontSize: 10,
-    fontWeight: '900',
-    letterSpacing: 0.5,
+    fontWeight: '800',
+    letterSpacing: 0.6,
   },
   waveBadge: {
-    backgroundColor: 'rgba(255,255,255,0.1)',
-    paddingHorizontal: 6,
-    paddingVertical: 3,
-    borderRadius: 6,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.15)',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
   },
   waveBadgeText: {
-    color: '#fff',
+    fontFamily: MONO_FONT,
+    ...TABULAR_NUMS,
     fontSize: 10,
     fontWeight: '800',
   },
   countdownBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 3,
+    gap: 4,
     marginLeft: 'auto',
-    backgroundColor: 'rgba(245,158,11,0.15)',
     paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
-    borderWidth: 1,
-    borderColor: 'rgba(245,158,11,0.3)',
-  },
-  countdownBadgeUrgent: {
-    backgroundColor: '#ef4444',
-    borderColor: '#ef4444',
+    paddingVertical: 4,
+    borderRadius: RADIUS.sharp,
   },
   countdownText: {
-    color: '#f59e0b',
+    fontFamily: MONO_FONT,
+    ...TABULAR_NUMS,
     fontSize: 12,
     fontWeight: '800',
   },
-  countdownTextUrgent: {
-    color: '#fff',
-  },
   priorityOfferTitle: {
-    color: '#fff',
     fontSize: 16,
     fontWeight: '800',
     lineHeight: 22,
@@ -960,7 +1311,6 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   priorityOfferLocation: {
-    color: '#cbd5e1',
     fontSize: 13,
     flex: 1,
   },
@@ -974,129 +1324,302 @@ const styles = StyleSheet.create({
   detailChip: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-    backgroundColor: 'rgba(255,255,255,0.06)',
+    gap: 6,
     paddingHorizontal: 8,
     paddingVertical: 4,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.1)',
   },
   detailChipText: {
-    color: '#cbd5e1',
-    fontSize: 12,
+    fontFamily: MONO_FONT,
+    ...TABULAR_NUMS,
+    fontSize: 11,
     fontWeight: '700',
   },
-  detailChipPrice: {
-    backgroundColor: 'rgba(52,211,153,0.12)',
-    borderColor: 'rgba(52,211,153,0.3)',
-  },
   priceChipText: {
-    color: '#34d399',
+    fontFamily: MONO_FONT,
+    ...TABULAR_NUMS,
     fontSize: 12,
     fontWeight: '800',
+  },
+  offerContextBlock: {
+    marginBottom: 12,
+    gap: 8,
   },
   priorityOfferActions: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
   },
-  rejectBtn: {
-    paddingVertical: 10,
-    paddingHorizontal: 16,
-    borderRadius: 12,
-    backgroundColor: 'rgba(255,255,255,0.06)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.12)',
-    alignItems: 'center',
-    justifyContent: 'center',
+  declineFlex: {
+    flex: 0.9,
   },
-  rejectBtnText: {
-    color: '#94a3b8',
-    fontSize: 13,
-    fontWeight: '700',
+  acceptFlex: {
+    flex: 1.3,
   },
-  acceptBtn: {
-    ...NEU.raised,
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    paddingVertical: 10,
-    paddingHorizontal: 16,
-    borderRadius: 12,
-    backgroundColor: '#f59e0b',
-  },
-  acceptBtnText: {
-    color: '#000',
-    fontSize: 13,
-    fontWeight: '900',
-    letterSpacing: 0.3,
-  },
-
-  // Hotspots Card
   hotspotsCard: {
     marginHorizontal: 20,
     marginBottom: 16,
-    padding: 12,
-    borderRadius: RADIUS.lg,
-    backgroundColor: 'rgba(15,23,42,0.6)',
-    borderWidth: 1,
-    borderColor: 'rgba(245,158,11,0.2)',
+    padding: 14,
   },
   hotspotsHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    marginBottom: 8,
+    gap: 8,
+    marginBottom: 10,
   },
   hotspotsTitle: {
-    color: '#fff',
     fontSize: 13,
     fontWeight: '700',
   },
   hotspotLiveBadge: {
-    backgroundColor: 'rgba(245,158,11,0.2)',
     paddingHorizontal: 6,
-    paddingVertical: 1,
-    borderRadius: 4,
+    paddingVertical: 2,
+    borderRadius: RADIUS.sharp,
     marginLeft: 'auto',
   },
   hotspotLiveText: {
-    color: '#f59e0b',
+    fontFamily: MONO_FONT,
+    ...TABULAR_NUMS,
     fontSize: 9,
     fontWeight: '800',
   },
+  hotspotScroll: {
+    gap: 8,
+    paddingVertical: 2,
+  },
   hotspotPill: {
     paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 10,
-    backgroundColor: 'rgba(255,255,255,0.05)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.1)',
-  },
-  hotspotPillHigh: {
-    backgroundColor: 'rgba(239,68,68,0.12)',
-    borderColor: 'rgba(239,68,68,0.3)',
+    paddingVertical: 8,
   },
   hotspotZone: {
-    color: '#fff',
     fontSize: 12,
     fontWeight: '700',
   },
   hotspotCount: {
-    color: '#94a3b8',
+    fontFamily: MONO_FONT,
+    ...TABULAR_NUMS,
     fontSize: 10,
     marginTop: 2,
   },
-  obsBox: {
-    backgroundColor: 'rgba(245,158,11,0.12)',
+  statsPanel: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginHorizontal: 20,
+    paddingVertical: 16,
+    marginBottom: 18,
+  },
+  statCell: {
+    flex: 1,
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 6,
+  },
+  statDivider: {
+    width: 1,
+    alignSelf: 'stretch',
+  },
+  ratingRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  statNumber: {
+    fontFamily: MONO_FONT,
+    ...TABULAR_NUMS,
+    fontSize: 21,
+    fontWeight: '800',
+  },
+  statMoney: {
+    fontSize: 17,
+  },
+  statLabel: {
+    fontFamily: MONO_FONT,
+    ...TABULAR_NUMS,
+    fontSize: 10,
+    fontWeight: '700',
+    letterSpacing: 0.9,
+  },
+  activeCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    marginHorizontal: 20,
+    marginBottom: 22,
+    minHeight: 72,
+    borderRadius: RADIUS.md,
+    padding: 16,
+  },
+  cardPressed: {
+    transform: [{ scale: 0.985 }],
+  },
+  liveBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginBottom: 4,
+  },
+  liveText: {
+    fontFamily: MONO_FONT,
+    ...TABULAR_NUMS,
+    fontSize: 11,
+    fontWeight: '800',
+    letterSpacing: 0.8,
+  },
+  activeCardTitle: {
+    fontSize: 16,
+    fontWeight: '700',
+  },
+  activeCardMeta: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    marginTop: 4,
+  },
+  activeCardLocation: {
+    fontSize: 13,
+    flexShrink: 1,
+  },
+  learningCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    marginHorizontal: 20,
+    marginBottom: 22,
+    minHeight: 72,
+    borderRadius: RADIUS.md,
+    padding: 16,
+  },
+  learningTextCol: {
+    flex: 1,
+    gap: 4,
+  },
+  learningTagRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  learningBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+  },
+  learningBadgeText: {
+    fontSize: 10,
+    fontWeight: '700',
+  },
+  learningPctText: {
+    fontFamily: MONO_FONT,
+    ...TABULAR_NUMS,
+    fontSize: 11,
+    fontWeight: '800',
+  },
+  learningPtsText: {
+    fontFamily: MONO_FONT,
+    ...TABULAR_NUMS,
+    fontSize: 11,
+    fontWeight: '800',
+  },
+  learningTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+  },
+  learningSubtitle: {
+    fontSize: 12,
+  },
+  sectionHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: 20,
+    marginBottom: 12,
+  },
+  sectionTitle: {
+    fontFamily: MONO_FONT,
+    ...TABULAR_NUMS,
+    fontSize: 15,
+    fontWeight: '800',
+    letterSpacing: -0.2,
+  },
+  countWell: {
+    minWidth: 36,
+    height: 28,
+    paddingHorizontal: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  sectionCount: {
+    fontFamily: MONO_FONT,
+    ...TABULAR_NUMS,
+    fontSize: 13,
+    fontWeight: '800',
+  },
+  categoryRow: {
+    flexDirection: 'row',
+    gap: 8,
+    paddingHorizontal: 20,
+    marginBottom: 14,
+  },
+  categoryChip: {
+    minHeight: 44,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: RADIUS.control,
     borderWidth: 1,
-    borderColor: 'rgba(245,158,11,0.45)',
-    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  categoryChipText: {
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  serviceCard: {
+    padding: 16,
+    marginBottom: 14,
+    marginHorizontal: 20,
+  },
+  cardRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    marginBottom: 14,
+  },
+  cardTitle: {
+    fontSize: 16,
+    fontWeight: '700',
+  },
+  suppliesText: {
+    fontSize: 11,
+    fontWeight: '700',
+    marginTop: 3,
+  },
+  cardMeta: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    marginTop: 6,
+    flexWrap: 'wrap',
+  },
+  metaTight: {
+    marginTop: 3,
+  },
+  cardMetaText: {
+    fontSize: 12,
+    flexShrink: 1,
+  },
+  cardPrice: {
+    fontFamily: MONO_FONT,
+    ...TABULAR_NUMS,
+    fontSize: 16,
+    fontWeight: '800',
+  },
+  obsBox: {
     padding: 12,
     gap: 4,
+  },
+  obsMargin: {
+    marginBottom: 12,
   },
   obsHeader: {
     flexDirection: 'row',
@@ -1104,29 +1627,26 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   obsLabel: {
-    color: '#fbbf24',
+    fontFamily: MONO_FONT,
+    ...TABULAR_NUMS,
     fontSize: 10,
     fontWeight: '800',
-    letterSpacing: 0.6,
+    letterSpacing: 0.7,
   },
   obsText: {
-    color: '#f8fafc',
     fontSize: 13,
     fontWeight: '600',
     lineHeight: 18,
   },
   obsNotes: {
-    color: '#fde68a',
     fontSize: 12,
     marginTop: 2,
   },
   clientPhotoWrap: {
-    borderRadius: 12,
+    borderRadius: RADIUS.control,
     overflow: 'hidden',
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.14)',
-    backgroundColor: '#020617',
-    height: 120,
+    height: 124,
   },
   clientPhotoImg: {
     width: '100%',
@@ -1134,20 +1654,17 @@ const styles = StyleSheet.create({
   },
   clientPhotoBadge: {
     position: 'absolute',
-    bottom: 6,
-    right: 6,
+    bottom: 8,
+    right: 8,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    backgroundColor: 'rgba(2,6,23,0.85)',
     paddingHorizontal: 8,
     paddingVertical: 4,
-    borderRadius: 8,
+    borderRadius: RADIUS.sharp,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.15)',
   },
   clientPhotoBadgeText: {
-    color: '#f8fafc',
     fontSize: 10,
     fontWeight: '700',
   },
@@ -1162,20 +1679,33 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
+    minHeight: 44,
     paddingVertical: 10,
-    borderRadius: 12,
-    backgroundColor: 'rgba(15,23,42,0.85)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.12)',
+    borderRadius: RADIUS.control,
   },
   secondaryCardBtnText: {
-    color: '#e2e8f0',
     fontSize: 12,
     fontWeight: '700',
   },
+  emptyContainer: {
+    alignItems: 'center',
+    marginHorizontal: 20,
+    paddingVertical: 32,
+    paddingHorizontal: 20,
+    gap: 8,
+  },
+  emptyTitle: {
+    fontSize: 17,
+    fontWeight: '700',
+    marginTop: 8,
+  },
+  emptySubtitle: {
+    fontSize: 13,
+    textAlign: 'center',
+    lineHeight: 19,
+  },
   zoomModalBackdrop: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.92)',
     justifyContent: 'center',
     alignItems: 'center',
     padding: 16,
@@ -1185,14 +1715,12 @@ const styles = StyleSheet.create({
     top: 52,
     right: 20,
     zIndex: 10,
-    width: 42,
-    height: 42,
-    borderRadius: 21,
-    backgroundColor: 'rgba(30,41,59,0.9)',
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     justifyContent: 'center',
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.2)',
   },
   zoomFullImg: {
     width: '100%',

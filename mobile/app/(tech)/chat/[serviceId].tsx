@@ -2,7 +2,7 @@
  * Tech Chat Route — /tech/chat/[serviceId]
  */
 import React from 'react';
-import { useRouter, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import ChatScreen from '@/components/chat-screen';
 
 export default function TechChatPage() {
@@ -14,7 +14,7 @@ export default function TechChatPage() {
 
   return (
     <ChatScreen
-      serviceId={serviceId!}
+      serviceId={serviceId ?? ''}
       onBack={() => router.back()}
       otherParticipantName={clientName || 'Cliente'}
     />

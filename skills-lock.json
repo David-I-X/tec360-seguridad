@@ -1,0 +1,37 @@
+{
+  "version": 2,
+  "skills": {
+    "canvas-design": {
+      "source": "anthropics/skills",
+      "commit": "e4bb5d960d87126ff3b3a8af1a104b7db67560ba",
+      "sourceType": "github",
+      "skillPath": "skills/canvas-design/SKILL.md",
+      "computedHash": "1866477474e694f562261008bb6a817e53f027b6347b062fbd1e2ee2eb83f20d",
+      "installMode": "copy"
+    },
+    "remotion-best-practices": {
+      "source": "remotion-dev/skills",
+      "commit": "89c8afa3eee9cdd83838ac31979c2ba1384615aa",
+      "sourceType": "github",
+      "skillPath": "skills/remotion-best-practices/SKILL.md",
+      "computedHash": "ba92ffa92cef11ae3e2ab1daf3a0acb9b76340d7aff40d2174509f8da5862154",
+      "installMode": "copy"
+    },
+    "remotion-shorts-skill": {
+      "source": "social-media-skills/remotion-shorts-skill",
+      "commit": "6a09634c4f81cd011568543fac5960083714bfee",
+      "sourceType": "github",
+      "skillPath": "skills/remotion-shorts-skill/SKILL.md",
+      "computedHash": "58c506fd74c57d117650317780efd29375b70dc444df833baa4900d734520393",
+      "installMode": "copy"
+    },
+    "social": {
+      "source": "coreyhaines31/marketingskills",
+      "commit": "8fd2fcade2fd6629026e9dfe6d133b55b36968b9",
+      "sourceType": "github",
+      "skillPath": "skills/social/SKILL.md",
+      "computedHash": "a8a42ff595b0fa8e2b3be3a96a88fe0a0fffc7c95076c7d295a0d09f794406ee",
+      "installMode": "copy"
+    }
+  }
+}

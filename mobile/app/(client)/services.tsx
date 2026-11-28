@@ -1,58 +1,80 @@
-import React, { useEffect, useState, useCallback, useMemo } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  View, Text, StyleSheet, FlatList, TouchableOpacity,
-  TextInput, ActivityIndicator, RefreshControl, ScrollView,
-  Image, Platform,
+  ActivityIndicator,
+  FlatList,
+  Image,
+  Pressable,
+  RefreshControl,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useRouter, type Href } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { LinearGradient } from 'expo-linear-gradient';
 import { Marker } from 'react-native-maps';
-import { TecMapView, FleetMarker } from '@/components/map';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { FleetMarker, TecMapView } from '@/components/map';
+import { NeuButton, StatusLed, type LedTone } from '@/components/neu';
+import {
+  COLORS,
+  DOCK_CLEARANCE,
+  MONO_FONT,
+  NEU,
+  RADIUS,
+  SPACING,
+  TABULAR_NUMS,
+} from '@/constants/theme';
+import { API_URL, fetchWithAuth } from '@/lib/api';
 import { useAuth } from '@/lib/auth-context';
-import { fetchWithAuth, API_URL } from '@/lib/api';
-import { COLORS, SPACING, FONTS, NEU, RADIUS } from '@/constants/theme';
+import { getServiceStatusMeta, type ServiceStatusMeta } from '@/lib/status-meta';
+import { useAppTheme } from '@/lib/theme-context';
 
-const statusConfig: Record<string, { label: string; color: string; bg: string; dot: string }> = {
-  pending:     { label: 'Pendiente',        color: '#f59e0b', bg: 'rgba(245,158,11,0.15)', dot: '#f59e0b' },
-  quoted:      { label: 'Con Cotizaciones', color: '#818cf8', bg: 'rgba(129,140,248,0.15)', dot: '#818cf8' },
-  assigned:    { label: 'Asignado',         color: '#60a5fa', bg: 'rgba(96,165,250,0.15)', dot: '#60a5fa' },
-  en_route:    { label: 'En camino',        color: '#38bdf8', bg: 'rgba(56,189,248,0.15)', dot: '#38bdf8' },
-  arrived:     { label: 'Llegó al sitio',   color: '#fb923c', bg: 'rgba(251,146,60,0.15)', dot: '#fb923c' },
-  in_progress: { label: 'En Progreso',      color: '#c084fc', bg: 'rgba(192,132,252,0.15)', dot: '#c084fc' },
-  completed:   { label: 'Completado',       color: '#34d399', bg: 'rgba(52,211,153,0.15)', dot: '#34d399' },
-  confirmed:   { label: 'Completado',       color: '#34d399', bg: 'rgba(52,211,153,0.15)', dot: '#34d399' },
-  cancelled:   { label: 'Cancelado',        color: '#f87171', bg: 'rgba(248,113,113,0.15)', dot: '#f87171' },
-};
+type IconName = keyof typeof Ionicons.glyphMap;
+type StatusFilter = 'all' | 'active' | 'quoted' | 'completed';
+type ViewMode = 'cards' | 'map';
 
-interface ServiceTypeConfig {
-  label: string;
-  icon: keyof typeof Ionicons.glyphMap;
-  color: string;
-  bg: string;
+interface ServiceTechnicianSummary {
+  full_name?: string;
+  avatar_url?: string | null;
+  average_rating?: number | null;
 }
 
-const serviceTypeConfigs: Record<string, ServiceTypeConfig> = {
-  gps_installation:   { label: 'Instalación GPS Satelital', icon: 'radio', color: '#60a5fa', bg: 'rgba(96,165,250,0.15)' },
-  gps_maintenance:    { label: 'Mantenimiento GPS',         icon: 'radio', color: '#60a5fa', bg: 'rgba(96,165,250,0.15)' },
-  camera_installation:{ label: 'Instalación Dashcam HD',    icon: 'videocam', color: '#c084fc', bg: 'rgba(192,132,252,0.15)' },
-  camera_maintenance: { label: 'Mantenimiento Dashcam',     icon: 'videocam', color: '#c084fc', bg: 'rgba(192,132,252,0.15)' },
-  alarm_installation: { label: 'Instalación de Alarma',     icon: 'notifications', color: '#fbbf24', bg: 'rgba(251,191,36,0.15)' },
-  alarm_maintenance:  { label: 'Mantenimiento de Alarma',    icon: 'notifications', color: '#fbbf24', bg: 'rgba(251,191,36,0.15)' },
-  oil_change:         { label: 'Cambio de Aceite y Filtro',  icon: 'water',         color: '#f59e0b', bg: 'rgba(245,158,11,0.15)' },
-  tire_change:        { label: 'Cambio / Desvare de Llantas',icon: 'disc',          color: '#fb923c', bg: 'rgba(251,146,60,0.15)' },
-  battery_service:    { label: 'Batería (Inicio / Cambio)',  icon: 'battery-charging', color: '#34d399', bg: 'rgba(52,211,153,0.15)' },
-  brake_service:      { label: 'Pastillas y Ajuste Frenos',  icon: 'hand-left',     color: '#fb7185', bg: 'rgba(251,113,133,0.15)' },
-  chain_kit_service:  { label: 'Kit de Arrastre / Cadena',   icon: 'link',          color: '#a855f7', bg: 'rgba(168,85,247,0.15)' },
-  spark_bulbs_wipers: { label: 'Vehículo no enciende',          icon: 'flash',      color: '#facc15', bg: 'rgba(250,204,21,0.15)' },
-  vehicle_recovery:   { label: 'Equipo de Reacción',        icon: 'shield-half', color: '#f87171', bg: 'rgba(248,113,113,0.15)' },
-  other:              { label: 'Servicio Técnico',          icon: 'construct', color: '#94a3b8', bg: 'rgba(148,163,184,0.15)' },
+interface ClientServiceItem {
+  id: string;
+  title: string;
+  description?: string;
+  status: string;
+  service_type?: string;
+  service_city?: string;
+  service_address?: string;
+  service_lat?: number;
+  service_lon?: number;
+  estimated_price?: number | null;
+  scheduled_date?: string | null;
+  requested_date?: string | null;
+  created_at?: string | null;
+  technician?: ServiceTechnicianSummary | null;
+}
+
+const serviceTypeConfigs: Record<string, { label: string; icon: IconName }> = {
+  gps_installation: { label: 'Instalación GPS Satelital', icon: 'radio-outline' },
+  gps_maintenance: { label: 'Mantenimiento GPS', icon: 'radio-outline' },
+  camera_installation: { label: 'Instalación Dashcam HD', icon: 'videocam-outline' },
+  camera_maintenance: { label: 'Mantenimiento Dashcam', icon: 'videocam-outline' },
+  alarm_installation: { label: 'Instalación de Alarma', icon: 'notifications-outline' },
+  alarm_maintenance: { label: 'Mantenimiento de Alarma', icon: 'notifications-outline' },
+  oil_change: { label: 'Cambio de Aceite y Filtro', icon: 'water-outline' },
+  tire_change: { label: 'Cambio / Desvare de Llantas', icon: 'disc-outline' },
+  battery_service: { label: 'Batería (Inicio / Cambio)', icon: 'battery-charging-outline' },
+  brake_service: { label: 'Pastillas y Ajuste Frenos', icon: 'hand-left-outline' },
+  chain_kit_service: { label: 'Kit de Arrastre / Cadena', icon: 'link-outline' },
+  spark_bulbs_wipers: { label: 'Vehículo no enciende', icon: 'flash-outline' },
+  vehicle_recovery: { label: 'Equipo de Reacción', icon: 'shield-half-outline' },
+  other: { label: 'Servicio Técnico', icon: 'construct-outline' },
 };
 
 const ACTIVE_STATUSES = ['assigned', 'en_route', 'arrived', 'in_progress'];
-type StatusFilter = 'all' | 'active' | 'quoted' | 'completed';
-type ViewMode = 'cards' | 'map';
 
 function formatServiceDate(dateStr?: string | null): string {
   if (!dateStr) return '';
@@ -60,7 +82,11 @@ function formatServiceDate(dateStr?: string | null): string {
     const d = new Date(dateStr);
     if (isNaN(d.getTime())) return '';
     const day = d.toLocaleDateString('es-CO', { day: '2-digit', month: 'short' });
-    const time = d.toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit', hour12: true });
+    const time = d.toLocaleTimeString('es-CO', {
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: true,
+    });
     return `${day} · ${time}`;
   } catch {
     return '';
@@ -71,25 +97,31 @@ export default function ServicesScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { user } = useAuth();
-  const [services, setServices] = useState<any[]>([]);
+  const { palette, polarity, isDark } = useAppTheme();
+
+  const [services, setServices] = useState<ClientServiceItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
-  const [searchQuery, setSearchQuery] = useState("");
-  const [viewMode, setViewMode] = useState<ViewMode>("cards");
-  const [selectedMapService, setSelectedMapService] = useState<any | null>(null);
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [viewMode, setViewMode] = useState<ViewMode>('cards');
+  const [selectedMapService, setSelectedMapService] = useState<ClientServiceItem | null>(null);
 
   const staticUrl = API_URL.replace(/\/api\/?$/, '');
+  const accentFg = isDark ? palette.text : palette.primary;
+  const raisedCardStyle = polarity === 'light' ? NEU.raisedLight : NEU.raised;
+  const raisedSmSurface = isDark ? NEU.raisedSm : NEU.raisedLight;
+  const insetSurface = isDark ? NEU.inset : NEU.insetLight;
 
   const loadServices = useCallback(async () => {
     try {
       const res = await fetchWithAuth('/services?page_size=100');
       if (res.ok) {
         const data = await res.json();
-        const list = data.services || data.items || [];
-        setServices(Array.isArray(list) ? list : []);
+        const list: unknown = data.services || data.items || [];
+        setServices(Array.isArray(list) ? (list as ClientServiceItem[]) : []);
       }
-    } catch (e) {
+    } catch (e: unknown) {
       console.error('[Services] Error al cargar servicios:', e);
     } finally {
       setIsLoading(false);
@@ -106,59 +138,77 @@ export default function ServicesScreen() {
     loadServices();
   };
 
-  // Filter & Search Logic
   const filteredServices = useMemo(() => {
     return services.filter((service) => {
-      // 1. Status Filter
-      if (statusFilter === "active" && !ACTIVE_STATUSES.includes(service.status)) {
+      if (statusFilter === 'active' && !ACTIVE_STATUSES.includes(service.status)) {
         return false;
       }
-      if (statusFilter === "quoted" && service.status !== "quoted" && service.status !== "pending") {
+      if (
+        statusFilter === 'quoted' &&
+        service.status !== 'quoted' &&
+        service.status !== 'pending'
+      ) {
         return false;
       }
-      if (statusFilter === "completed" && service.status !== "completed" && service.status !== "confirmed") {
+      if (
+        statusFilter === 'completed' &&
+        service.status !== 'completed' &&
+        service.status !== 'confirmed'
+      ) {
         return false;
       }
 
-      // 2. Search Query
       if (searchQuery.trim()) {
         const query = searchQuery.toLowerCase();
-        const titleMatch = (service.title || "").toLowerCase().includes(query);
-        const typeMatch = (service.service_type || "").toLowerCase().includes(query);
-        const cityMatch = (service.service_city || "").toLowerCase().includes(query);
-        const addressMatch = (service.service_address || "").toLowerCase().includes(query);
-        const descMatch = (service.description || "").toLowerCase().includes(query);
+        const titleMatch = (service.title || '').toLowerCase().includes(query);
+        const typeMatch = (service.service_type || '').toLowerCase().includes(query);
+        const cityMatch = (service.service_city || '').toLowerCase().includes(query);
+        const addressMatch = (service.service_address || '').toLowerCase().includes(query);
+        const descMatch = (service.description || '').toLowerCase().includes(query);
         const techMatch = service.technician?.full_name?.toLowerCase().includes(query);
-
-        return titleMatch || typeMatch || cityMatch || addressMatch || descMatch || techMatch;
+        return Boolean(
+          titleMatch || typeMatch || cityMatch || addressMatch || descMatch || techMatch
+        );
       }
 
       return true;
     });
   }, [services, statusFilter, searchQuery]);
 
-  // Counts
-  const activeCount = useMemo(() => services.filter(s => ACTIVE_STATUSES.includes(s.status)).length, [services]);
-  const quotedCount = useMemo(() => services.filter(s => ['quoted', 'pending'].includes(s.status)).length, [services]);
-  const completedCount = useMemo(() => services.filter(s => ['completed', 'confirmed'].includes(s.status)).length, [services]);
+  const activeCount = useMemo(
+    () => services.filter((s) => ACTIVE_STATUSES.includes(s.status)).length,
+    [services]
+  );
+  const quotedCount = useMemo(
+    () => services.filter((s) => ['quoted', 'pending'].includes(s.status)).length,
+    [services]
+  );
+  const completedCount = useMemo(
+    () => services.filter((s) => ['completed', 'confirmed'].includes(s.status)).length,
+    [services]
+  );
 
-  // High-priority Live Mission Service
-  const liveMissionService = useMemo(() => {
-    return services.find(s => ACTIVE_STATUSES.includes(s.status));
-  }, [services]);
+  const liveMissionService = useMemo(
+    () => services.find((s) => ACTIVE_STATUSES.includes(s.status)),
+    [services]
+  );
 
-  // Valid coordinates for map
-  const mapServices = useMemo(() => {
-    return filteredServices.filter(
-      (s) => s.service_lat && s.service_lon && (s.service_lat !== 0 || s.service_lon !== 0)
-    );
-  }, [filteredServices]);
+  const mapServices = useMemo(
+    () =>
+      filteredServices.filter(
+        (s) =>
+          typeof s.service_lat === 'number' &&
+          typeof s.service_lon === 'number' &&
+          (s.service_lat !== 0 || s.service_lon !== 0)
+      ),
+    [filteredServices]
+  );
 
   const initialMapRegion = useMemo(() => {
     if (mapServices.length > 0) {
       return {
-        latitude: mapServices[0].service_lat,
-        longitude: mapServices[0].service_lon,
+        latitude: mapServices[0].service_lat as number,
+        longitude: mapServices[0].service_lon as number,
         latitudeDelta: 0.08,
         longitudeDelta: 0.08,
       };
@@ -171,518 +221,686 @@ export default function ServicesScreen() {
     };
   }, [mapServices]);
 
+  const renderStatusPill = (cfg: ServiceStatusMeta) => {
+    const isAmber = cfg.variant === 'amber';
+    const isPrimary = cfg.variant === 'primary';
+    const bg = isAmber ? COLORS.amber : palette.bgFlat;
+    const fg = isAmber ? COLORS.onAmber : palette.text;
+    const border = isAmber ? '#0B0B0D' : isPrimary ? palette.border : COLORS.red;
+
+    return (
+      <View
+        style={[
+          styles.statusBadge,
+          { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: bg, borderColor: border },
+        ]}
+      >
+        {isPrimary ? <StatusLed tone="violet" polarity={polarity} /> : null}
+        <Text style={[styles.statusBadgeText, { color: fg }]}>{cfg.label}</Text>
+      </View>
+    );
+  };
+
   if (isLoading) {
     return (
-      <View style={styles.centered}>
-        <ActivityIndicator size="large" color={COLORS.primary} />
-        <Text style={styles.loadingText}>Conectando con enlace telemático...</Text>
+      <View style={[styles.centered, { backgroundColor: palette.bg }]}>
+        <ActivityIndicator size="large" color={accentFg} />
+        <Text style={[styles.loadingText, { color: palette.textSecondary }]}>
+          Conectando con enlace telemático...
+        </Text>
       </View>
     );
   }
 
   return (
-    <View style={[styles.container, { paddingTop: insets.top + 10 }]}>
-      {/* ── Header ── */}
+    <View
+      style={[
+        styles.container,
+        { backgroundColor: palette.bg, paddingTop: Math.max(insets.top, 10) + 6 },
+      ]}
+    >
+      {/* Header */}
       <View style={styles.header}>
-        <View style={{ flex: 1 }}>
+        <View style={styles.flexOne}>
           <View style={styles.headerTopBadge}>
-            <View style={styles.headerDot} />
-            <Text style={styles.headerBadgeText}>TELEMÁTICA 360°</Text>
+            <StatusLed tone="violet" polarity={polarity} />
+            <Text style={[styles.headerBadgeText, { color: accentFg }]}>ORVA LIVE</Text>
           </View>
-          <Text style={styles.headerTitle}>Centro de Control</Text>
-          <Text style={styles.headerSubtitle}>
+          <Text style={[styles.headerTitle, { color: palette.text }]}>Centro de Control</Text>
+          <Text style={[styles.headerSubtitle, { color: palette.textSecondary }]}>
             Hola, {user?.full_name?.split(' ')[0] || 'Cliente'} · Monitoreo y servicios
           </Text>
         </View>
-        <TouchableOpacity
-          onPress={() => router.push('/(client)/new-service' as any)}
-          activeOpacity={0.8}
-        >
-          <LinearGradient
-            colors={['#8b5cf6', '#7c3aed']}
-            style={styles.newButton}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 0 }}
-          >
-            <Ionicons name="add" size={24} color="#fff" />
-          </LinearGradient>
-        </TouchableOpacity>
       </View>
 
-      {/* ── View Switcher & Search Bar ── */}
+      {/* Toolbar: Search + View Mode */}
       <View style={styles.toolbarContainer}>
-        {/* Search Input */}
-        <View style={styles.searchBox}>
-          <Ionicons name="search" size={16} color={COLORS.textMuted} style={styles.searchIcon} />
+        <View
+          style={[
+            styles.searchBox,
+            { backgroundColor: palette.bgFlat, borderColor: palette.border },
+          ]}
+        >
+          <Ionicons name="search" size={16} color={palette.textSecondary} style={styles.searchIcon} />
           <TextInput
             value={searchQuery}
             onChangeText={setSearchQuery}
             placeholder="Buscar servicio, técnico, ciudad..."
-            placeholderTextColor={COLORS.textMuted}
-            style={styles.searchInput}
+            placeholderTextColor={palette.textSecondary}
+            style={[styles.searchInput, { color: palette.text }]}
+            accessibilityLabel="Buscar servicio, técnico o ciudad"
           />
-          {searchQuery.length > 0 && (
-            <TouchableOpacity onPress={() => setSearchQuery("")} style={styles.searchClearBtn}>
-              <Ionicons name="close-circle" size={16} color={COLORS.textSecondary} />
-            </TouchableOpacity>
-          )}
+          {searchQuery.length > 0 ? (
+            <Pressable
+              onPress={() => setSearchQuery('')}
+              style={styles.searchClearBtn}
+              accessibilityRole="button"
+              accessibilityLabel="Limpiar búsqueda"
+            >
+              <Ionicons name="close-circle" size={18} color={palette.textSecondary} />
+            </Pressable>
+          ) : null}
         </View>
 
-        {/* View Mode Switcher (Tarjetas / Mapa) */}
-        <View style={styles.viewModeToggle}>
-          <TouchableOpacity
-            style={[styles.viewModeBtn, viewMode === 'cards' && styles.viewModeBtnActive]}
+        <View
+          style={[
+            styles.viewModeToggle,
+            { backgroundColor: palette.bgFlat, borderColor: palette.border },
+          ]}
+          accessibilityRole="tablist"
+          accessibilityLabel="Modo de visualización de servicios"
+        >
+          <Pressable
+            style={({ pressed }) => [
+              styles.viewModeBtn,
+              viewMode === 'cards' ? insetSurface : raisedSmSurface,
+              pressed && insetSurface,
+              viewMode === 'cards' && { borderLeftWidth: 3, borderLeftColor: accentFg },
+            ]}
             onPress={() => setViewMode('cards')}
-            activeOpacity={0.7}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: viewMode === 'cards' }}
+            accessibilityLabel="Vista de lista"
           >
-            <Ionicons
-              name="grid"
-              size={16}
-              color={viewMode === 'cards' ? '#fff' : COLORS.textMuted}
-            />
-            <Text style={[styles.viewModeText, viewMode === 'cards' && styles.viewModeTextActive]}>
-              Lista
-            </Text>
-          </TouchableOpacity>
+            <StatusLed tone={viewMode === 'cards' ? 'violet' : 'neutral'} polarity={polarity} />
+            <Ionicons name="grid-outline" size={16} color={palette.text} />
+            <Text style={[styles.viewModeText, { color: palette.text }]}>Lista</Text>
+          </Pressable>
 
-          <TouchableOpacity
-            style={[styles.viewModeBtn, viewMode === 'map' && styles.viewModeBtnActive]}
+          <Pressable
+            style={({ pressed }) => [
+              styles.viewModeBtn,
+              viewMode === 'map' ? insetSurface : raisedSmSurface,
+              pressed && insetSurface,
+              viewMode === 'map' && { borderLeftWidth: 3, borderLeftColor: accentFg },
+            ]}
             onPress={() => setViewMode('map')}
-            activeOpacity={0.7}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: viewMode === 'map' }}
+            accessibilityLabel={`Vista de mapa con ${mapServices.length} servicios`}
           >
-            <Ionicons
-              name="map"
-              size={16}
-              color={viewMode === 'map' ? '#fff' : COLORS.textMuted}
-            />
-            <Text style={[styles.viewModeText, viewMode === 'map' && styles.viewModeTextActive]}>
+            <StatusLed tone={viewMode === 'map' ? 'violet' : 'neutral'} polarity={polarity} />
+            <Ionicons name="map-outline" size={16} color={palette.text} />
+            <Text style={[styles.viewModeText, TABULAR_NUMS, { color: palette.text }]}>
               Mapa ({mapServices.length})
             </Text>
-          </TouchableOpacity>
+          </Pressable>
         </View>
       </View>
 
-      {/* ── HUD Metrics (4 Columns) ── */}
-      <View style={styles.hudContainer}>
-        <View style={styles.hudCard}>
-          <View style={styles.hudHeaderRow}>
-            <Text style={styles.hudLabel}>TOTAL</Text>
-            <Ionicons name="layers" size={14} color={COLORS.primary} />
-          </View>
-          <Text style={styles.hudNumber}>{services.length}</Text>
-        </View>
-
-        <View style={[styles.hudCard, { borderColor: 'rgba(52,211,153,0.3)' }]}>
-          <View style={styles.hudHeaderRow}>
-            <Text style={[styles.hudLabel, { color: '#34d399' }]}>EN VIVO</Text>
-            <Ionicons name="pulse" size={14} color="#34d399" />
-          </View>
-          <Text style={[styles.hudNumber, { color: '#34d399' }]}>{activeCount}</Text>
-        </View>
-
-        <View style={[styles.hudCard, { borderColor: 'rgba(129,140,248,0.3)' }]}>
-          <View style={styles.hudHeaderRow}>
-            <Text style={[styles.hudLabel, { color: '#818cf8' }]}>COTIZ.</Text>
-            <Ionicons name="document-text" size={14} color="#818cf8" />
-          </View>
-          <Text style={[styles.hudNumber, { color: '#818cf8' }]}>{quotedCount}</Text>
-        </View>
-
-        <View style={[styles.hudCard, { borderColor: 'rgba(52,211,153,0.2)' }]}>
-          <View style={styles.hudHeaderRow}>
-            <Text style={styles.hudLabel}>HECHOS</Text>
-            <Ionicons name="checkmark-circle" size={14} color="#34d399" />
-          </View>
-          <Text style={styles.hudNumber}>{completedCount}</Text>
-        </View>
+      {/* HUD KPIs interactivos (Fusión Pareto: métricas + filtro único) */}
+      <View
+        style={styles.hudContainer}
+        accessibilityRole="tablist"
+        accessibilityLabel="Filtrar servicios por estado"
+      >
+        {(
+          [
+            {
+              key: 'all' as StatusFilter,
+              label: 'TODOS',
+              count: services.length,
+              led: 'neutral' as LedTone,
+              accent: palette.border,
+            },
+            {
+              key: 'active' as StatusFilter,
+              label: 'EN VIVO',
+              count: activeCount,
+              led: 'amber' as LedTone,
+              accent: isDark ? COLORS.amber : palette.text,
+            },
+            {
+              key: 'quoted' as StatusFilter,
+              label: 'COTIZ.',
+              count: quotedCount,
+              led: 'violet' as LedTone,
+              accent: accentFg,
+            },
+            {
+              key: 'completed' as StatusFilter,
+              label: 'HECHOS',
+              count: completedCount,
+              led: 'violet' as LedTone,
+              accent: accentFg,
+            },
+          ] as const
+        ).map((kpi) => {
+          const active = statusFilter === kpi.key;
+          return (
+            <Pressable
+              key={kpi.key}
+              onPress={() => setStatusFilter(kpi.key)}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: active }}
+              accessibilityLabel={`${kpi.label}: ${kpi.count} servicios`}
+              style={({ pressed }) => [
+                styles.hudCard,
+                active ? insetSurface : raisedSmSurface,
+                pressed && insetSurface,
+                {
+                  borderLeftColor: active ? kpi.accent : palette.border,
+                },
+              ]}
+            >
+              <View style={styles.hudHeaderRow}>
+                <Text
+                  style={[
+                    styles.hudLabel,
+                    { color: active ? palette.text : palette.textSecondary },
+                  ]}
+                  numberOfLines={1}
+                >
+                  {kpi.label}
+                </Text>
+                <StatusLed tone={active ? kpi.led : 'neutral'} polarity={polarity} />
+              </View>
+              <Text style={[styles.hudNumber, TABULAR_NUMS, { color: palette.text }]}>
+                {kpi.count}
+              </Text>
+            </Pressable>
+          );
+        })}
       </View>
 
-      {/* ── Status Filter Chips ── */}
-      <View style={{ marginBottom: 12 }}>
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.filterChipContainer}
-        >
-          <TouchableOpacity
-            style={[styles.filterChip, statusFilter === 'all' && styles.filterChipActive]}
-            onPress={() => setStatusFilter('all')}
-            activeOpacity={0.7}
-          >
-            <Text style={[styles.filterChipText, statusFilter === 'all' && styles.filterChipTextActive]}>
-              Todos ({services.length})
-            </Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={[styles.filterChip, statusFilter === 'active' && styles.filterChipActiveGreen]}
-            onPress={() => setStatusFilter('active')}
-            activeOpacity={0.7}
-          >
-            <View style={[styles.filterDot, { backgroundColor: '#34d399' }]} />
-            <Text style={[styles.filterChipText, statusFilter === 'active' && { color: '#34d399' }]}>
-              En Operación ({activeCount})
-            </Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={[styles.filterChip, statusFilter === 'quoted' && styles.filterChipActiveIndigo]}
-            onPress={() => setStatusFilter('quoted')}
-            activeOpacity={0.7}
-          >
-            <Text style={[styles.filterChipText, statusFilter === 'quoted' && { color: '#818cf8' }]}>
-              Cotizaciones ({quotedCount})
-            </Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={[styles.filterChip, statusFilter === 'completed' && styles.filterChipActiveWhite]}
-            onPress={() => setStatusFilter('completed')}
-            activeOpacity={0.7}
-          >
-            <Text style={[styles.filterChipText, statusFilter === 'completed' && styles.filterChipTextActiveDark]}>
-              Completados ({completedCount})
-            </Text>
-          </TouchableOpacity>
-        </ScrollView>
-      </View>
-
-      {/* ── Main Content: MAP or CARDS ── */}
+      {/* Content */}
       {viewMode === 'map' ? (
-        /* MAP VIEW */
         <View style={styles.mapViewContainer}>
           <TecMapView
             style={styles.fullscreenMap}
+            theme={polarity}
             initialRegion={initialMapRegion}
           >
             {mapServices.map((item) => {
-              const cfg = statusConfig[item.status] || statusConfig.pending;
+              const cfg = getServiceStatusMeta(item.status);
               const isSelected = selectedMapService?.id === item.id;
+              const safeMarkerColor =
+                cfg.variant === 'amber'
+                  ? isDark
+                    ? COLORS.amber
+                    : palette.text
+                  : cfg.variant === 'primary'
+                    ? accentFg
+                    : COLORS.red;
 
               return (
                 <Marker
                   key={item.id}
-                  coordinate={{ latitude: item.service_lat, longitude: item.service_lon }}
+                  coordinate={{
+                    latitude: item.service_lat as number,
+                    longitude: item.service_lon as number,
+                  }}
                   title={item.title}
                   onPress={() => setSelectedMapService(item)}
                 >
-                  <FleetMarker color={cfg.color} isSelected={isSelected} />
+                  <FleetMarker
+                    color={safeMarkerColor}
+                    isSelected={isSelected}
+                    isDark={isDark}
+                  />
                 </Marker>
               );
             })}
           </TecMapView>
 
-          {/* Selected Service Floating Card */}
           {selectedMapService ? (
-            <View style={styles.mapFloatingCard}>
+            <View
+              style={[
+                styles.mapFloatingCard,
+                raisedCardStyle,
+                { backgroundColor: palette.surface, borderColor: palette.border },
+              ]}
+            >
               <View style={styles.mapFloatingHeader}>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.mapFloatingTitle} numberOfLines={1}>
+                <View style={styles.flexOne}>
+                  <Text style={[styles.mapFloatingTitle, { color: palette.text }]} numberOfLines={1}>
                     {selectedMapService.title}
                   </Text>
-                  <Text style={styles.mapFloatingSub} numberOfLines={1}>
-                    {selectedMapService.service_address || selectedMapService.service_city || "Sin dirección"}
+                  <Text
+                    style={[styles.mapFloatingSub, { color: palette.textSecondary }]}
+                    numberOfLines={1}
+                  >
+                    {selectedMapService.service_address ||
+                      selectedMapService.service_city ||
+                      'Sin dirección'}
                   </Text>
                 </View>
-                <TouchableOpacity
+                <Pressable
                   onPress={() => setSelectedMapService(null)}
-                  style={styles.mapFloatingClose}
+                  style={[
+                    styles.mapFloatingClose,
+                    { backgroundColor: palette.bgFlat, borderColor: palette.border },
+                  ]}
+                  accessibilityRole="button"
+                  accessibilityLabel="Cerrar ficha de servicio en mapa"
                 >
-                  <Ionicons name="close" size={16} color={COLORS.textSecondary} />
-                </TouchableOpacity>
+                  <Ionicons name="close" size={18} color={palette.text} />
+                </Pressable>
               </View>
 
-              <View style={styles.mapFloatingBottom}>
+              <View style={[styles.mapFloatingBottom, { borderTopColor: palette.border }]}>
                 <View style={styles.mapFloatingStatus}>
-                  <View style={[styles.miniDot, { backgroundColor: (statusConfig[selectedMapService.status] || statusConfig.pending).dot }]} />
-                  <Text style={[styles.miniStatusText, { color: (statusConfig[selectedMapService.status] || statusConfig.pending).color }]}>
-                    {(statusConfig[selectedMapService.status] || statusConfig.pending).label}
+                  <StatusLed
+                    tone={getServiceStatusMeta(selectedMapService.status).ledTone}
+                    polarity={polarity}
+                  />
+                  <Text style={[styles.miniStatusText, { color: palette.text }]}>
+                    {getServiceStatusMeta(selectedMapService.status).label}
                   </Text>
                 </View>
 
-                <TouchableOpacity
-                  onPress={() => router.push(`/(client)/service/${selectedMapService.id}` as any)}
-                  style={styles.mapFloatingBtn}
-                  activeOpacity={0.8}
+                <Pressable
+                  onPress={() =>
+                    router.push(`/(client)/service/${selectedMapService.id}` as Href)
+                  }
+                  style={({ pressed }) => [
+                    styles.mapFloatingBtn,
+                    raisedSmSurface,
+                    pressed && insetSurface,
+                  ]}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Abrir servicio ${selectedMapService.title}`}
                 >
-                  <LinearGradient
-                    colors={['#8b5cf6', '#7c3aed']}
-                    style={styles.mapFloatingGradient}
-                    start={{ x: 0, y: 0 }}
-                    end={{ x: 1, y: 0 }}
-                  >
-                    <Text style={styles.mapFloatingBtnText}>Abrir Servicio</Text>
-                    <Ionicons name="arrow-forward" size={14} color="#fff" />
-                  </LinearGradient>
-                </TouchableOpacity>
+                  <StatusLed tone="violet" polarity={polarity} />
+                  <Text style={[styles.mapFloatingBtnText, { color: palette.text }]}>
+                    Abrir Servicio →
+                  </Text>
+                </Pressable>
               </View>
             </View>
           ) : (
-            <View style={styles.mapHintBadge}>
-              <Ionicons name="information-circle-outline" size={14} color={COLORS.textSecondary} />
-              <Text style={styles.mapHintText}>
-                Toca cualquier marcador para inspeccionar el servicio
+            <View
+              style={[
+                styles.mapHintBadge,
+                { backgroundColor: palette.surface, borderColor: palette.border },
+              ]}
+            >
+              <Ionicons name="information-circle-outline" size={14} color={palette.textSecondary} />
+              <Text style={[styles.mapHintText, { color: palette.text }]}>
+                Toca un marcador para inspeccionar el servicio
               </Text>
             </View>
           )}
 
-          {/* Map Legend Overlay */}
-          <View style={styles.mapLegend}>
-            <View style={styles.mapLegendItem}>
-              <View style={[styles.mapLegendDot, { backgroundColor: '#34d399' }]} />
-              <Text style={styles.mapLegendLabel}>En Operación</Text>
+          {!selectedMapService ? (
+            <View
+              style={[
+                styles.mapLegend,
+                { backgroundColor: palette.surface, borderColor: palette.border },
+              ]}
+            >
+              <View style={styles.mapLegendItem}>
+                <StatusLed tone="amber" polarity={polarity} />
+                <Text style={[styles.mapLegendLabel, { color: palette.text }]}>En Operación</Text>
+              </View>
+              <View style={styles.mapLegendItem}>
+                <StatusLed tone="violet" polarity={polarity} />
+                <Text style={[styles.mapLegendLabel, { color: palette.text }]}>Cotizado</Text>
+              </View>
+              <View style={styles.mapLegendItem}>
+                <StatusLed tone="red" polarity={polarity} />
+                <Text style={[styles.mapLegendLabel, { color: palette.text }]}>Alerta</Text>
+              </View>
             </View>
-            <View style={styles.mapLegendItem}>
-              <View style={[styles.mapLegendDot, { backgroundColor: '#818cf8' }]} />
-              <Text style={styles.mapLegendLabel}>Cotizado</Text>
-            </View>
-            <View style={styles.mapLegendItem}>
-              <View style={[styles.mapLegendDot, { backgroundColor: '#f59e0b' }]} />
-              <Text style={styles.mapLegendLabel}>Pendiente</Text>
-            </View>
-          </View>
+          ) : null}
         </View>
       ) : (
-        /* CARDS / LIST VIEW */
         <FlatList
           data={filteredServices}
           keyExtractor={(item) => item.id?.toString()}
-          contentContainerStyle={{ paddingBottom: 120, paddingHorizontal: SPACING.md }}
+          contentContainerStyle={{ paddingBottom: DOCK_CLEARANCE, paddingHorizontal: SPACING.md }}
           refreshControl={
             <RefreshControl
               refreshing={refreshing}
               onRefresh={onRefresh}
-              tintColor={COLORS.primary}
+              tintColor={accentFg}
+              colors={[accentFg]}
+              progressBackgroundColor={palette.surface}
             />
           }
           ListHeaderComponent={
-            <>
-              {/* ── Live Mission Hero Card ── */}
-              {liveMissionService && (
-                <TouchableOpacity
-                  style={styles.heroCard}
-                  activeOpacity={0.85}
-                  onPress={() => router.push(`/(client)/service/${liveMissionService.id}` as any)}
-                >
-                  <LinearGradient
-                    colors={['rgba(96,165,250,0.18)', 'rgba(139,92,246,0.12)', 'rgba(10,14,28,0.8)']}
-                    style={styles.heroGradient}
-                    start={{ x: 0, y: 0 }}
-                    end={{ x: 1, y: 1 }}
-                  >
-                    <View style={styles.heroTopRow}>
-                      <View style={styles.heroPulseBadge}>
-                        <View style={styles.heroPulseDot} />
-                        <Text style={styles.heroPulseText}>OPERACIÓN EN CURSO // ENLACE ACTIVO</Text>
-                      </View>
-                      <View style={styles.heroStatusTag}>
-                        <Text style={styles.heroStatusText}>
-                          {(statusConfig[liveMissionService.status] || statusConfig.assigned).label}
-                        </Text>
-                      </View>
-                    </View>
-
-                    <Text style={styles.heroTitle} numberOfLines={1}>
-                      {liveMissionService.title}
+            liveMissionService ? (
+              <Pressable
+                style={({ pressed }) => [
+                  styles.heroCard,
+                  raisedCardStyle,
+                  {
+                    backgroundColor: palette.surface,
+                    borderColor: palette.border,
+                    borderLeftColor: isDark ? COLORS.amber : palette.text,
+                    opacity: pressed ? 0.9 : 1,
+                  },
+                ]}
+                onPress={() =>
+                  router.push(`/(client)/service/${liveMissionService.id}` as Href)
+                }
+                accessibilityRole="button"
+                accessibilityLabel={`Operación en curso: ${liveMissionService.title}. Abrir telemetría en vivo`}
+              >
+                <View style={styles.heroTopRow}>
+                  <View style={styles.heroPulseBadge}>
+                    <StatusLed tone="amber" polarity={polarity} />
+                    <Text style={[styles.heroPulseText, { color: palette.text }]}>
+                      OPERACIÓN EN CURSO · ENLACE ACTIVO
                     </Text>
+                  </View>
+                  {renderStatusPill(getServiceStatusMeta(liveMissionService.status))}
+                </View>
 
-                    <View style={styles.heroMetaRow}>
-                      <View style={styles.heroMetaItem}>
-                        <Ionicons name="location" size={13} color="#f87171" />
-                        <Text style={styles.heroMetaText} numberOfLines={1}>
-                          {liveMissionService.service_address || liveMissionService.service_city || "Medellín, Colombia"}
-                        </Text>
-                      </View>
+                <Text style={[styles.heroTitle, { color: palette.text }]} numberOfLines={1}>
+                  {liveMissionService.title}
+                </Text>
 
-                      {liveMissionService.scheduled_date && (
-                        <View style={styles.heroMetaItem}>
-                          <Ionicons name="time" size={13} color="#c084fc" />
-                          <Text style={styles.heroMetaText}>
-                            {formatServiceDate(liveMissionService.scheduled_date)}
-                          </Text>
-                        </View>
-                      )}
+                <View style={styles.heroMetaRow}>
+                  <View style={styles.heroMetaItem}>
+                    <Ionicons name="location-outline" size={14} color={palette.textSecondary} />
+                    <Text
+                      style={[styles.heroMetaText, { color: palette.textSecondary }]}
+                      numberOfLines={1}
+                    >
+                      {liveMissionService.service_address ||
+                        liveMissionService.service_city ||
+                        'Medellín, Colombia'}
+                    </Text>
+                  </View>
 
-                      {liveMissionService.technician?.full_name && (
-                        <View style={styles.heroMetaItem}>
-                          <Ionicons name="person" size={13} color="#60a5fa" />
-                          <Text style={styles.heroMetaText} numberOfLines={1}>
-                            {liveMissionService.technician.full_name}
-                          </Text>
-                        </View>
-                      )}
+                  {liveMissionService.scheduled_date ? (
+                    <View style={styles.heroMetaItem}>
+                      <Ionicons name="time-outline" size={14} color={palette.textSecondary} />
+                      <Text
+                        style={[
+                          styles.heroMetaText,
+                          TABULAR_NUMS,
+                          styles.monoDateText,
+                          { color: palette.textSecondary },
+                        ]}
+                      >
+                        {formatServiceDate(liveMissionService.scheduled_date)}
+                      </Text>
                     </View>
+                  ) : null}
 
-                    <View style={styles.heroActionBtn}>
-                      <Ionicons name="navigate" size={14} color="#34d399" />
-                      <Text style={styles.heroActionText}>Abrir Telemetría en Vivo</Text>
-                      <Ionicons name="chevron-forward" size={14} color="#34d399" />
+                  {liveMissionService.technician?.full_name ? (
+                    <View style={styles.heroMetaItem}>
+                      <Ionicons name="person-outline" size={14} color={palette.textSecondary} />
+                      <Text
+                        style={[styles.heroMetaText, { color: palette.textSecondary }]}
+                        numberOfLines={1}
+                      >
+                        {liveMissionService.technician.full_name}
+                      </Text>
                     </View>
-                  </LinearGradient>
-                </TouchableOpacity>
-              )}
-            </>
+                  ) : null}
+                </View>
+
+                <View
+                  style={[
+                    styles.heroActionBtn,
+                    { backgroundColor: palette.bgFlat, borderColor: palette.border },
+                  ]}
+                >
+                  <StatusLed tone="violet" polarity={polarity} />
+                  <Ionicons name="navigate" size={14} color={accentFg} />
+                  <Text style={[styles.heroActionText, { color: palette.text }]}>
+                    Abrir Telemetría en Vivo →
+                  </Text>
+                </View>
+              </Pressable>
+            ) : null
           }
           renderItem={({ item }) => {
             const isLive = ACTIVE_STATUSES.includes(item.status);
-            const cfg = statusConfig[item.status] || statusConfig.pending;
-            const typeConfig = serviceTypeConfigs[item.service_type] || serviceTypeConfigs.other;
-            const dateStr = formatServiceDate(item.scheduled_date || item.requested_date || item.created_at);
+            const cfg = getServiceStatusMeta(item.status);
+            const typeConfig =
+              serviceTypeConfigs[item.service_type || 'other'] || serviceTypeConfigs.other;
+            const dateStr = formatServiceDate(
+              item.scheduled_date || item.requested_date || item.created_at
+            );
             const formattedPrice = item.estimated_price
               ? `$${Number(item.estimated_price).toLocaleString('es-CO')}`
               : null;
 
             return (
-              <TouchableOpacity
-                style={[styles.serviceCard, isLive && styles.serviceCardLive]}
-                onPress={() => router.push(`/(client)/service/${item.id}` as any)}
-                activeOpacity={0.75}
+              <Pressable
+                style={({ pressed }) => [
+                  styles.serviceCard,
+                  raisedCardStyle,
+                  {
+                    backgroundColor: isLive ? palette.surfaceHigh : palette.surface,
+                    borderColor: palette.border,
+                    borderLeftColor: isLive
+                      ? isDark
+                        ? COLORS.amber
+                        : palette.text
+                      : item.status === 'cancelled'
+                        ? COLORS.red
+                        : accentFg,
+                    opacity: pressed ? 0.88 : 1,
+                  },
+                ]}
+                onPress={() => router.push(`/(client)/service/${item.id}` as Href)}
+                accessibilityRole="button"
+                accessibilityLabel={`${item.title}, ${cfg.label}`}
               >
-                {/* Top Row: Type Icon + Badges */}
                 <View style={styles.cardHeaderRow}>
-                  <View style={[styles.typeIconBox, { backgroundColor: typeConfig.bg }]}>
-                    <Ionicons name={typeConfig.icon} size={18} color={typeConfig.color} />
+                  <View
+                    style={[
+                      styles.typeIconBox,
+                      { backgroundColor: palette.bgFlat, borderColor: palette.border },
+                    ]}
+                  >
+                    <Ionicons name={typeConfig.icon} size={18} color={accentFg} />
                   </View>
 
                   <View style={styles.cardHeaderBadges}>
-                    {isLive && (
-                      <View style={styles.livePulsePill}>
-                        <View style={styles.livePulseDot} />
-                        <Text style={styles.livePulseText}>EN VIVO</Text>
+                    {isLive ? (
+                      <View
+                        style={[
+                          styles.livePulsePill,
+                          { backgroundColor: palette.bgFlat, borderColor: palette.border },
+                        ]}
+                      >
+                        <StatusLed tone="amber" polarity={polarity} />
+                        <Text style={[styles.livePulseText, { color: palette.text }]}>EN VIVO</Text>
                       </View>
-                    )}
-                    <View style={[styles.statusBadge, { backgroundColor: cfg.bg, borderColor: `${cfg.color}30` }]}>
-                      <View style={[styles.miniDot, { backgroundColor: cfg.dot }]} />
-                      <Text style={[styles.statusBadgeText, { color: cfg.color }]}>
-                        {cfg.label}
-                      </Text>
-                    </View>
+                    ) : null}
+                    {renderStatusPill(cfg)}
                   </View>
                 </View>
 
-                {/* Title & Service Category */}
-                <Text style={styles.cardTitle} numberOfLines={1}>
+                <Text style={[styles.cardTitle, { color: palette.text }]} numberOfLines={1}>
                   {item.title}
                 </Text>
-                <Text style={styles.cardCategory} numberOfLines={1}>
+                <Text
+                  style={[styles.cardCategory, { color: palette.textSecondary }]}
+                  numberOfLines={1}
+                >
                   {typeConfig.label}
                 </Text>
 
-                {/* Meta details: Address & Date */}
                 <View style={styles.cardMetaBlock}>
                   <View style={styles.cardMetaItem}>
-                    <Ionicons name="location-outline" size={13} color="#f87171" />
-                    <Text style={styles.cardMetaText} numberOfLines={1}>
-                      {item.service_address ? `${item.service_address}${item.service_city ? `, ${item.service_city}` : ''}` : (item.service_city || "Ubicación por definir")}
+                    <Ionicons name="location-outline" size={13} color={palette.textSecondary} />
+                    <Text
+                      style={[styles.cardMetaText, { color: palette.textSecondary }]}
+                      numberOfLines={1}
+                    >
+                      {item.service_address
+                        ? `${item.service_address}${item.service_city ? `, ${item.service_city}` : ''}`
+                        : item.service_city || 'Ubicación por definir'}
                     </Text>
                   </View>
 
                   <View style={styles.cardMetaItem}>
-                    <Ionicons name="time-outline" size={13} color="#c084fc" />
-                    <Text style={styles.cardMetaText}>
-                      {dateStr || "Fecha no programada"}
+                    <Ionicons name="time-outline" size={13} color={palette.textSecondary} />
+                    <Text
+                      style={[
+                        styles.cardMetaText,
+                        TABULAR_NUMS,
+                        styles.monoDateText,
+                        { color: palette.textSecondary },
+                      ]}
+                    >
+                      {dateStr || 'Fecha no programada'}
                     </Text>
                   </View>
                 </View>
 
-                {/* Middle Snippet: Technician or Quote notice */}
-                <View style={styles.cardMiddleRow}>
+                <View style={[styles.cardMiddleRow, { borderTopColor: palette.border }]}>
                   {item.technician ? (
                     <View style={styles.techPreviewRow}>
                       {item.technician.avatar_url ? (
                         <Image
-                          source={{ uri: item.technician.avatar_url.startsWith('http') ? item.technician.avatar_url : `${staticUrl}${item.technician.avatar_url}` }}
-                          style={styles.techAvatar}
+                          source={{
+                            uri: item.technician.avatar_url.startsWith('http')
+                              ? item.technician.avatar_url
+                              : `${staticUrl}${item.technician.avatar_url}`,
+                          }}
+                          style={[styles.techAvatar, { borderColor: palette.border }]}
+                          accessibilityLabel={`Foto de ${item.technician.full_name || 'técnico'}`}
                         />
                       ) : (
-                        <View style={styles.techInitialBox}>
-                          <Text style={styles.techInitialText}>
+                        <View
+                          style={[
+                            styles.techInitialBox,
+                            { backgroundColor: palette.bgFlat, borderColor: palette.border },
+                          ]}
+                        >
+                          <Text style={[styles.techInitialText, { color: palette.text }]}>
                             {(item.technician.full_name || 'T').charAt(0).toUpperCase()}
                           </Text>
                         </View>
                       )}
-                      <View style={{ flex: 1 }}>
-                        <Text style={styles.techNameText} numberOfLines={1}>
+                      <View style={styles.flexOne}>
+                        <Text
+                          style={[styles.techNameText, { color: palette.text }]}
+                          numberOfLines={1}
+                        >
                           {item.technician.full_name}
                         </Text>
-                        {item.technician.average_rating > 0 && (
+                        {item.technician.average_rating && item.technician.average_rating > 0 ? (
                           <View style={styles.techRatingRow}>
-                            <Ionicons name="star" size={10} color="#fbbf24" />
-                            <Text style={styles.techRatingText}>
+                            <Ionicons
+                              name="star"
+                              size={11}
+                              color={isDark ? COLORS.amber : COLORS.primary}
+                            />
+                            <Text
+                              style={[
+                                styles.techRatingText,
+                                TABULAR_NUMS,
+                                { color: palette.textSecondary },
+                              ]}
+                            >
                               {Number(item.technician.average_rating).toFixed(1)}
                             </Text>
                           </View>
-                        )}
+                        ) : null}
                       </View>
                     </View>
                   ) : item.status === 'quoted' ? (
-                    <View style={styles.noticeQuotedRow}>
-                      <Ionicons name="document-text" size={14} color="#818cf8" />
-                      <Text style={styles.noticeQuotedText}>Cotizaciones disponibles para revisar</Text>
+                    <View style={styles.noticeRow}>
+                      <Ionicons name="document-text-outline" size={14} color={accentFg} />
+                      <Text style={[styles.noticeText, { color: palette.text }]}>
+                        Cotizaciones disponibles para revisar
+                      </Text>
                     </View>
                   ) : (
-                    <View style={styles.noticeSearchingRow}>
-                      <Ionicons name="sparkles" size={13} color="#fbbf24" />
-                      <Text style={styles.noticeSearchingText}>Buscando técnicos certificados en zona</Text>
+                    <View style={styles.noticeRow}>
+                      <Ionicons name="radio-outline" size={14} color={palette.textSecondary} />
+                      <Text style={[styles.noticeText, { color: palette.textSecondary }]}>
+                        Buscando técnicos certificados en zona
+                      </Text>
                     </View>
                   )}
                 </View>
 
-                {/* Bottom Row: Price & Navigation Chevron */}
-                <View style={styles.cardBottomRow}>
+                <View style={[styles.cardBottomRow, { borderTopColor: palette.border }]}>
                   <View>
-                    <Text style={styles.cardPriceLabel}>
-                      {formattedPrice ? "PRECIO ESTIMADO" : "COTIZACIÓN"}
+                    <Text style={[styles.cardPriceLabel, { color: palette.textSecondary }]}>
+                      {formattedPrice ? 'PRECIO ESTIMADO' : 'COTIZACIÓN'}
                     </Text>
-                    <Text style={styles.cardPriceValue}>
-                      {formattedPrice || "Por definir"}
+                    <Text style={[styles.cardPriceValue, TABULAR_NUMS, { color: palette.text }]}>
+                      {formattedPrice || 'Por definir'}
                     </Text>
                   </View>
 
                   <View style={styles.cardCtaRow}>
-                    <Text style={styles.cardCtaText}>
-                      {isLive ? "Telemetría" : item.status === 'quoted' ? "Cotizaciones" : "Detalles"}
+                    <Text style={[styles.cardCtaText, { color: accentFg }]}>
+                      {isLive
+                        ? 'Telemetría →'
+                        : item.status === 'quoted'
+                          ? 'Cotizaciones →'
+                          : 'Detalles →'}
                     </Text>
-                    <Ionicons name="chevron-forward" size={15} color={COLORS.primaryLight} />
                   </View>
                 </View>
-              </TouchableOpacity>
+              </Pressable>
             );
           }}
           ListEmptyComponent={
             <View style={styles.emptyContainer}>
-              <View style={styles.emptyIconCircle}>
-                <Ionicons name="clipboard-outline" size={36} color={COLORS.primaryLight} />
+              <View
+                style={[
+                  styles.emptyIconTile,
+                  { backgroundColor: palette.bgFlat, borderColor: palette.border },
+                ]}
+              >
+                <Ionicons name="clipboard-outline" size={30} color={accentFg} />
               </View>
-              <Text style={styles.emptyTitle}>
-                {searchQuery ? "Sin resultados" : "No tienes servicios aquí"}
+              <Text style={[styles.emptyTitle, { color: palette.text }]}>
+                {searchQuery ? 'Sin resultados' : 'No tienes servicios aquí'}
               </Text>
-              <Text style={styles.emptySubtitle}>
+              <Text style={[styles.emptySubtitle, { color: palette.textSecondary }]}>
                 {searchQuery
                   ? `No encontramos coincidencias para "${searchQuery}".`
-                  : "Comienza blindando tu vehículo con instalación de GPS satelital o dashcam."}
+                  : 'Comienza blindando tu vehículo con instalación de GPS satelital o dashcam.'}
               </Text>
               {searchQuery ? (
-                <TouchableOpacity
-                  style={styles.emptyBtn}
-                  onPress={() => setSearchQuery("")}
-                  activeOpacity={0.8}
+                <Pressable
+                  style={({ pressed }) => [
+                    styles.emptyBtn,
+                    {
+                      backgroundColor: palette.surface,
+                      borderColor: palette.border,
+                      opacity: pressed ? 0.85 : 1,
+                    },
+                  ]}
+                  onPress={() => setSearchQuery('')}
+                  accessibilityRole="button"
+                  accessibilityLabel="Limpiar búsqueda"
                 >
-                  <Text style={styles.emptyBtnText}>Limpiar búsqueda</Text>
-                </TouchableOpacity>
+                  <Text style={[styles.emptyBtnText, { color: palette.text }]}>
+                    Limpiar búsqueda
+                  </Text>
+                </Pressable>
               ) : (
-                <TouchableOpacity
-                  onPress={() => router.push('/(client)/new-service' as any)}
-                  activeOpacity={0.8}
-                >
-                  <LinearGradient
-                    colors={['#8b5cf6', '#7c3aed']}
-                    style={styles.emptyNewServiceBtn}
-                  >
-                    <Ionicons name="add-circle" size={18} color="#fff" />
-                    <Text style={styles.emptyNewServiceText}>Solicitar mi primer servicio</Text>
-                  </LinearGradient>
-                </TouchableOpacity>
+                <NeuButton
+                  label="Solicitar mi primer servicio →"
+                  icon="add-circle-outline"
+                  ledTone="violet"
+                  onPress={() => router.push('/(client)/new-service' as Href)}
+                />
               )}
             </View>
           }
@@ -692,25 +910,9 @@ export default function ServicesScreen() {
   );
 }
 
-const darkMapStyle = [
-  { elementType: 'geometry', stylers: [{ color: '#1e293b' }] },
-  { elementType: 'labels.text.stroke', stylers: [{ color: '#0f172a' }] },
-  { elementType: 'labels.text.fill', stylers: [{ color: '#cbd5e1' }] },
-  { featureType: 'administrative.locality', elementType: 'labels.text.fill', stylers: [{ color: '#f8fafc' }] },
-  { featureType: 'poi', stylers: [{ visibility: 'off' }] },
-  { featureType: 'road', elementType: 'geometry', stylers: [{ color: '#334155' }] },
-  { featureType: 'road', elementType: 'geometry.stroke', stylers: [{ color: '#1e293b' }] },
-  { featureType: 'road.highway', elementType: 'geometry', stylers: [{ color: '#4f46e5' }] },
-  { featureType: 'road.highway', elementType: 'geometry.stroke', stylers: [{ color: '#3730a3' }] },
-  { featureType: 'road.highway', elementType: 'labels.text.fill', stylers: [{ color: '#c7d2fe' }] },
-  { featureType: 'transit', stylers: [{ visibility: 'off' }] },
-  { featureType: 'water', elementType: 'geometry', stylers: [{ color: '#0369a1' }] },
-  { featureType: 'water', elementType: 'labels.text.fill', stylers: [{ color: '#7dd3fc' }] },
-  { featureType: 'landscape', elementType: 'geometry', stylers: [{ color: '#0f172a' }] },
-];
-
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: COLORS.bg },
+  flexOne: { flex: 1 },
+  container: { flex: 1 },
   fullscreenMap: {
     position: 'absolute',
     top: 0,
@@ -720,114 +922,92 @@ const styles = StyleSheet.create({
     width: '100%',
     height: '100%',
   },
-  centered: { flex: 1, backgroundColor: COLORS.bg, justifyContent: 'center', alignItems: 'center' },
-  loadingText: { color: COLORS.textSecondary, marginTop: 12, fontSize: FONTS.sizes.sm },
+  centered: { flex: 1, justifyContent: 'center', alignItems: 'center' },
+  loadingText: { marginTop: 12, fontSize: 13, fontWeight: '600' },
 
-  // Header
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     paddingHorizontal: SPACING.md,
     marginBottom: SPACING.sm,
+    gap: 12,
   },
   headerTopBadge: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    marginBottom: 2,
-  },
-  headerDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: COLORS.primaryLight,
+    marginBottom: 4,
   },
   headerBadgeText: {
-    color: COLORS.primaryLight,
     fontSize: 10,
     fontWeight: '800',
+    fontFamily: MONO_FONT,
+    ...TABULAR_NUMS,
     letterSpacing: 1,
   },
   headerTitle: {
-    color: COLORS.text,
     fontSize: 24,
     fontWeight: '800',
     letterSpacing: -0.5,
   },
   headerSubtitle: {
-    color: COLORS.textSecondary,
     fontSize: 12,
     marginTop: 2,
   },
-  newButton: {
-    width: 44,
-    height: 44,
-    borderRadius: 14,
-    justifyContent: 'center',
-    alignItems: 'center',
-    shadowColor: COLORS.primary,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 8,
-  },
 
-  // Toolbar
   toolbarContainer: {
     paddingHorizontal: SPACING.md,
     marginBottom: SPACING.sm,
     gap: SPACING.sm,
   },
   searchBox: {
-    ...NEU.inset,
     flexDirection: 'row',
     alignItems: 'center',
-    borderRadius: RADIUS.md,
-    paddingHorizontal: 12,
-    height: 42,
+    borderRadius: RADIUS.control,
+    borderWidth: 1,
+    paddingLeft: 12,
+    paddingRight: 4,
+    minHeight: 44,
   },
   searchIcon: {
     marginRight: 8,
   },
   searchInput: {
     flex: 1,
-    color: COLORS.text,
     fontSize: 13,
-    paddingVertical: 0,
+    paddingVertical: 8,
   },
   searchClearBtn: {
-    padding: 4,
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   viewModeToggle: {
-    ...NEU.raisedSm,
     flexDirection: 'row',
-    borderRadius: RADIUS.md,
+    borderRadius: RADIUS.control,
+    borderWidth: 1,
     padding: 3,
+    gap: 4,
   },
   viewModeBtn: {
     flex: 1,
+    minHeight: 44,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    paddingVertical: 6,
-    borderRadius: RADIUS.sm,
-  },
-  viewModeBtnActive: {
-    backgroundColor: COLORS.primaryDark,
-    boxShadow: NEU.accent.boxShadow,
+    borderRadius: RADIUS.sharp,
+    borderWidth: 1,
   },
   viewModeText: {
-    color: COLORS.textMuted,
     fontSize: 12,
     fontWeight: '700',
-  },
-  viewModeTextActive: {
-    color: COLORS.onPrimary,
+    fontFamily: MONO_FONT,
+    ...TABULAR_NUMS,
   },
 
-  // HUD Metrics Strip (4 columns)
   hudContainer: {
     flexDirection: 'row',
     paddingHorizontal: SPACING.md,
@@ -835,10 +1015,12 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   hudCard: {
-    ...NEU.raisedSm,
     flex: 1,
-    borderRadius: RADIUS.md,
-    padding: 10,
+    minHeight: 56,
+    borderRadius: RADIUS.control,
+    borderWidth: 1,
+    borderLeftWidth: 3,
+    padding: 9,
   },
   hudHeaderRow: {
     flexDirection: 'row',
@@ -847,122 +1029,58 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   hudLabel: {
-    color: COLORS.textMuted,
     fontSize: 9,
     fontWeight: '800',
+    fontFamily: MONO_FONT,
+    ...TABULAR_NUMS,
     letterSpacing: 0.5,
   },
   hudNumber: {
-    color: COLORS.text,
     fontSize: 18,
     fontWeight: '800',
+    fontFamily: MONO_FONT,
+    ...TABULAR_NUMS,
+  },
+  monoDateText: {
+    fontFamily: MONO_FONT,
+    ...TABULAR_NUMS,
   },
 
-  // Filter Chips
-  filterChipContainer: {
-    paddingHorizontal: SPACING.md,
-    gap: 8,
-  },
-  filterChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 18,
-    backgroundColor: 'rgba(18,22,40,0.85)',
-    borderWidth: 1,
-    borderColor: 'rgba(80,60,160,0.3)',
-  },
-  filterChipActive: {
-    backgroundColor: COLORS.primary,
-    borderColor: COLORS.primary,
-  },
-  filterChipActiveGreen: {
-    backgroundColor: 'rgba(52,211,153,0.2)',
-    borderColor: '#34d399',
-  },
-  filterChipActiveIndigo: {
-    backgroundColor: 'rgba(129,140,248,0.2)',
-    borderColor: '#818cf8',
-  },
-  filterChipActiveWhite: {
-    backgroundColor: '#fff',
-    borderColor: '#fff',
-  },
-  filterChipText: {
-    color: COLORS.textSecondary,
-    fontSize: 11,
-    fontWeight: '700',
-  },
-  filterChipTextActive: {
-    color: '#fff',
-  },
-  filterChipTextActiveDark: {
-    color: '#0f172a',
-  },
-  filterDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-  },
-
-  // Hero Mission Card
   heroCard: {
-    borderRadius: 18,
-    overflow: 'hidden',
+    borderRadius: RADIUS.md,
     borderWidth: 1,
-    borderColor: 'rgba(96,165,250,0.4)',
-    marginBottom: 14,
-  },
-  heroGradient: {
+    borderLeftWidth: 3,
     padding: 14,
+    marginBottom: 14,
   },
   heroTopRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     marginBottom: 8,
+    gap: 8,
   },
   heroPulseBadge: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-  },
-  heroPulseDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: '#34d399',
+    flex: 1,
   },
   heroPulseText: {
-    color: '#34d399',
-    fontSize: 9,
-    fontWeight: '800',
-    letterSpacing: 0.5,
-  },
-  heroStatusTag: {
-    backgroundColor: 'rgba(96,165,250,0.15)',
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: 'rgba(96,165,250,0.3)',
-  },
-  heroStatusText: {
-    color: '#60a5fa',
     fontSize: 10,
-    fontWeight: '700',
+    fontWeight: '800',
+    fontFamily: MONO_FONT,
+    ...TABULAR_NUMS,
+    letterSpacing: 0.4,
   },
   heroTitle: {
-    color: '#fff',
     fontSize: 16,
     fontWeight: '800',
     marginBottom: 8,
   },
   heroMetaRow: {
     gap: 4,
-    marginBottom: 10,
+    marginBottom: 12,
   },
   heroMetaItem: {
     flexDirection: 'row',
@@ -970,37 +1088,30 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   heroMetaText: {
-    color: '#cbd5e1',
-    fontSize: 11,
+    fontSize: 12,
     flex: 1,
   },
   heroActionBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    backgroundColor: 'rgba(52,211,153,0.12)',
-    borderWidth: 1,
-    borderColor: 'rgba(52,211,153,0.3)',
-    borderRadius: 10,
-    paddingVertical: 8,
-    paddingHorizontal: 12,
     justifyContent: 'center',
+    gap: 8,
+    minHeight: 44,
+    borderRadius: RADIUS.control,
+    borderWidth: 1,
+    paddingHorizontal: 14,
   },
   heroActionText: {
-    color: '#34d399',
     fontSize: 12,
-    fontWeight: '800',
+    fontWeight: '700',
   },
 
-  // Service Card (Cuadrícula / Lista)
   serviceCard: {
-    ...NEU.raised,
-    borderRadius: RADIUS.xl,
-    padding: 16,
-    marginBottom: 14,
-  },
-  serviceCardLive: {
-    backgroundColor: COLORS.surfaceHigh,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    borderLeftWidth: 3,
+    padding: 14,
+    marginBottom: 12,
   },
   cardHeaderRow: {
     flexDirection: 'row',
@@ -1011,7 +1122,8 @@ const styles = StyleSheet.create({
   typeIconBox: {
     width: 36,
     height: 36,
-    borderRadius: 10,
+    borderRadius: RADIUS.sharp,
+    borderWidth: 1,
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -1023,51 +1135,34 @@ const styles = StyleSheet.create({
   livePulsePill: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-    backgroundColor: 'rgba(52,211,153,0.15)',
+    gap: 5,
     borderWidth: 1,
-    borderColor: 'rgba(52,211,153,0.3)',
-    borderRadius: 8,
+    borderRadius: RADIUS.sharp,
     paddingHorizontal: 6,
-    paddingVertical: 2,
-  },
-  livePulseDot: {
-    width: 5,
-    height: 5,
-    borderRadius: 3,
-    backgroundColor: '#34d399',
+    paddingVertical: 3,
   },
   livePulseText: {
-    color: '#34d399',
-    fontSize: 8,
+    fontSize: 9,
     fontWeight: '800',
+    fontFamily: MONO_FONT,
+    ...TABULAR_NUMS,
   },
   statusBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    borderRadius: 8,
+    borderRadius: RADIUS.sharp,
+    borderWidth: 1,
     paddingHorizontal: 8,
     paddingVertical: 3,
-    borderWidth: 1,
-  },
-  miniDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
   },
   statusBadgeText: {
     fontSize: 10,
     fontWeight: '700',
   },
   cardTitle: {
-    color: COLORS.text,
     fontSize: 15,
     fontWeight: '800',
     marginBottom: 2,
   },
   cardCategory: {
-    color: COLORS.textMuted,
     fontSize: 11,
     fontWeight: '600',
     marginBottom: 10,
@@ -1082,14 +1177,12 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   cardMetaText: {
-    color: COLORS.textSecondary,
-    fontSize: 11,
+    fontSize: 12,
     flex: 1,
   },
   cardMiddleRow: {
     paddingTop: 8,
     borderTopWidth: 1,
-    borderTopColor: 'rgba(80,60,160,0.15)',
     marginBottom: 10,
   },
   techPreviewRow: {
@@ -1098,57 +1191,47 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   techAvatar: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
+    width: 26,
+    height: 26,
+    borderRadius: RADIUS.sharp,
+    borderWidth: 1,
   },
   techInitialBox: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    backgroundColor: 'rgba(139,92,246,0.2)',
+    width: 26,
+    height: 26,
+    borderRadius: RADIUS.sharp,
+    borderWidth: 1,
     justifyContent: 'center',
     alignItems: 'center',
   },
   techInitialText: {
-    color: COLORS.primaryLight,
     fontSize: 11,
     fontWeight: '800',
   },
   techNameText: {
-    color: COLORS.text,
     fontSize: 12,
     fontWeight: '700',
   },
   techRatingRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 3,
-    marginTop: 1,
+    gap: 4,
+    marginTop: 2,
   },
   techRatingText: {
-    color: '#fbbf24',
     fontSize: 10,
     fontWeight: '700',
+    fontFamily: MONO_FONT,
+    ...TABULAR_NUMS,
   },
-  noticeQuotedRow: {
+  noticeRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
   },
-  noticeQuotedText: {
-    color: '#818cf8',
+  noticeText: {
     fontSize: 11,
     fontWeight: '600',
-  },
-  noticeSearchingRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  noticeSearchingText: {
-    color: COLORS.textMuted,
-    fontSize: 11,
   },
   cardBottomRow: {
     flexDirection: 'row',
@@ -1156,96 +1239,73 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingTop: 8,
     borderTopWidth: 1,
-    borderTopColor: 'rgba(80,60,160,0.15)',
   },
   cardPriceLabel: {
-    color: COLORS.textMuted,
-    fontSize: 8,
+    fontSize: 9,
     fontWeight: '800',
+    fontFamily: MONO_FONT,
+    ...TABULAR_NUMS,
     letterSpacing: 0.5,
   },
   cardPriceValue: {
-    color: COLORS.text,
-    fontSize: 13,
+    fontSize: 14,
     fontWeight: '800',
+    fontFamily: MONO_FONT,
+    ...TABULAR_NUMS,
+    marginTop: 2,
   },
   cardCtaRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 2,
   },
   cardCtaText: {
-    color: COLORS.primaryLight,
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
   },
 
-  // Map View
   mapViewContainer: {
     flex: 1,
     overflow: 'hidden',
     position: 'relative',
   },
-  mapMarkerPin: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    backgroundColor: '#0f172a',
-    borderWidth: 2.5,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  mapMarkerSelected: {
-    transform: [{ scale: 1.25 }],
-    borderColor: '#fff',
-  },
-  mapMarkerCore: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-  },
   mapFloatingCard: {
     position: 'absolute',
-    bottom: 45,
+    bottom: DOCK_CLEARANCE + 8,
     left: SPACING.md,
     right: SPACING.md,
-    backgroundColor: 'rgba(10,14,28,0.95)',
-    borderRadius: 16,
-    padding: 12,
+    borderRadius: RADIUS.md,
     borderWidth: 1,
-    borderColor: COLORS.primaryBorder,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.4,
-    shadowRadius: 10,
-    elevation: 10,
+    padding: 14,
   },
   mapFloatingHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 8,
+    gap: 10,
+    marginBottom: 10,
   },
   mapFloatingTitle: {
-    color: COLORS.text,
     fontSize: 14,
     fontWeight: '800',
   },
   mapFloatingSub: {
-    color: COLORS.textMuted,
-    fontSize: 11,
-    marginTop: 1,
+    fontSize: 12,
+    marginTop: 2,
   },
   mapFloatingClose: {
-    padding: 4,
+    width: 44,
+    height: 44,
+    borderRadius: RADIUS.control,
+    borderWidth: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   mapFloatingBottom: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingTop: 8,
+    paddingTop: 10,
     borderTopWidth: 1,
-    borderTopColor: 'rgba(80,60,160,0.2)',
   },
   mapFloatingStatus: {
     flexDirection: 'row',
@@ -1253,126 +1313,94 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   miniStatusText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
   },
   mapFloatingBtn: {
-    borderRadius: 10,
-    overflow: 'hidden',
-  },
-  mapFloatingGradient: {
+    minHeight: 44,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
+    justifyContent: 'center',
+    gap: 8,
+    borderRadius: RADIUS.control,
+    borderWidth: 1,
+    paddingHorizontal: 14,
   },
   mapFloatingBtnText: {
-    color: '#fff',
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
   },
   mapHintBadge: {
     position: 'absolute',
-    bottom: 50,
+    bottom: DOCK_CLEARANCE + 24,
     alignSelf: 'center',
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: 'rgba(10,14,28,0.85)',
     paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 16,
+    paddingVertical: 8,
+    borderRadius: RADIUS.sharp,
     borderWidth: 1,
-    borderColor: 'rgba(80,60,160,0.3)',
   },
   mapHintText: {
-    color: COLORS.textSecondary,
     fontSize: 11,
+    fontWeight: '600',
   },
   mapLegend: {
     position: 'absolute',
-    bottom: 10,
+    bottom: DOCK_CLEARANCE - 10,
     alignSelf: 'center',
     flexDirection: 'row',
     alignItems: 'center',
     gap: 14,
-    backgroundColor: 'rgba(10,14,28,0.9)',
     paddingHorizontal: 12,
-    paddingVertical: 4,
-    borderRadius: 12,
+    paddingVertical: 6,
+    borderRadius: RADIUS.sharp,
     borderWidth: 1,
-    borderColor: 'rgba(80,60,160,0.2)',
   },
   mapLegendItem: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
   },
-  mapLegendDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-  },
   mapLegendLabel: {
-    color: COLORS.textSecondary,
     fontSize: 10,
-    fontWeight: '600',
+    fontWeight: '700',
   },
 
-  // Empty state
   emptyContainer: {
     alignItems: 'center',
     paddingTop: 40,
     paddingHorizontal: SPACING.lg,
   },
-  emptyIconCircle: {
+  emptyIconTile: {
     width: 64,
     height: 64,
-    borderRadius: 32,
-    backgroundColor: 'rgba(139,92,246,0.12)',
+    borderRadius: RADIUS.control,
+    borderWidth: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    marginBottom: 12,
-    borderWidth: 1,
-    borderColor: 'rgba(139,92,246,0.3)',
+    marginBottom: 14,
   },
   emptyTitle: {
-    color: COLORS.text,
     fontSize: 16,
     fontWeight: '800',
-    marginBottom: 4,
+    marginBottom: 6,
   },
   emptySubtitle: {
-    color: COLORS.textMuted,
-    fontSize: 12,
+    fontSize: 13,
     textAlign: 'center',
-    marginBottom: 16,
-    lineHeight: 18,
+    marginBottom: 18,
+    lineHeight: 19,
   },
   emptyBtn: {
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 12,
-    backgroundColor: 'rgba(18,22,40,0.9)',
+    minHeight: 44,
+    justifyContent: 'center',
+    paddingHorizontal: 18,
+    borderRadius: RADIUS.control,
     borderWidth: 1,
-    borderColor: 'rgba(80,60,160,0.3)',
   },
   emptyBtnText: {
-    color: COLORS.textSecondary,
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  emptyNewServiceBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: 18,
-    paddingVertical: 12,
-    borderRadius: 14,
-  },
-  emptyNewServiceText: {
-    color: '#fff',
     fontSize: 13,
     fontWeight: '700',
   },

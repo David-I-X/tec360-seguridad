@@ -1,583 +1,659 @@
 "use client"
 
 import React, { useState, useEffect } from "react"
-import { motion, AnimatePresence } from "framer-motion"
-import { 
-    X, AlertCircle, ChevronDown, ChevronUp, 
-    Car, Lightbulb, Shield, Disc, Gauge, Send, Loader2, Clock, CheckCircle2
+import { motion, useReducedMotion } from "framer-motion"
+import type { LucideIcon } from "lucide-react"
+import {
+  AlertCircle,
+  ChevronDown,
+  ChevronUp,
+  Car,
+  Lightbulb,
+  Shield,
+  Disc,
+  Gauge,
+  Send,
+  Loader2,
+  Clock,
+  CheckCircle2,
+  Search,
+  Wrench,
 } from "lucide-react"
-import { Button } from "@/components/ui/button"
+import { Button, StatusLed } from "@/components/ui/button"
+import { Badge } from "@/components/ui/badge"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { Textarea } from "@/components/ui/textarea"
 import { toast } from "@/components/ui/use-toast"
 import { fetchWithAuth } from "@/lib/api"
 
 export interface InspectionCategoryDef {
-    id: string
-    title: string
-    icon: any
-    items: { key: string; label: string }[]
+  id: string
+  title: string
+  icon: LucideIcon
+  items: { key: string; label: string }[]
 }
 
 export const INSPECTION_CATEGORIES: InspectionCategoryDef[] = [
-    {
-        id: "luces",
-        title: "Sistema de Luces",
-        icon: Lightbulb,
-        items: [
-            { key: "estacionamiento", label: "Estacionamiento" },
-            { key: "bajas", label: "Luces Bajas" },
-            { key: "altas", label: "Luces Altas" },
-            { key: "freno", label: "Luz de Freno (3ª luz)" },
-            { key: "marcha_atras", label: "Marcha Atrás" },
-            { key: "viraje", label: "Direccionales / Viraje" },
-            { key: "emergencia", label: "Luces de Emergencia" },
-            { key: "patente", label: "Luz de Placa / Patente" },
-        ],
-    },
-    {
-        id: "frenos",
-        title: "Sistema de Frenos",
-        icon: Shield,
-        items: [
-            { key: "freno_mano", label: "Freno de Mano" },
-            { key: "freno_pedal", label: "Pedal de Freno" },
-        ],
-    },
-    {
-        id: "neumaticos",
-        title: "Neumáticos",
-        icon: Disc,
-        items: [
-            { key: "delantero_der", label: "Delantero Derecho" },
-            { key: "delantero_izq", label: "Delantero Izquierdo" },
-            { key: "trasero_der", label: "Trasero Derecho" },
-            { key: "trasero_izq", label: "Trasero Izquierdo" },
-            { key: "repuesto", label: "Llanta de Repuesto" },
-        ],
-    },
-    {
-        id: "carroceria",
-        title: "Carrocería y Vidrios",
-        icon: Car,
-        items: [
-            { key: "parabrisas", label: "Parabrisas y Vidrios" },
-            { key: "retrovisores", label: "Espejos Retrovisores" },
-            { key: "latoneria", label: "Pintura / Rayones Previos" },
-            { key: "parachoques", label: "Parachoques / Bómper" },
-        ],
-    },
-    {
-        id: "interior",
-        title: "Interior y Tablero",
-        icon: Gauge,
-        items: [
-            { key: "tablero", label: "Tablero / Testigos encendidos" },
-            { key: "tapiceria", label: "Tapicería y Asientos" },
-            { key: "radio", label: "Radio / Pantalla" },
-        ],
-    },
+  {
+    id: "luces",
+    title: "Sistema de Luces",
+    icon: Lightbulb,
+    items: [
+      { key: "estacionamiento", label: "Estacionamiento" },
+      { key: "bajas", label: "Luces Bajas" },
+      { key: "altas", label: "Luces Altas" },
+      { key: "freno", label: "Luz de Freno (3ª luz)" },
+      { key: "marcha_atras", label: "Marcha Atrás" },
+      { key: "viraje", label: "Direccionales / Viraje" },
+      { key: "emergencia", label: "Luces de Emergencia" },
+      { key: "patente", label: "Luz de Placa / Patente" },
+    ],
+  },
+  {
+    id: "frenos",
+    title: "Sistema de Frenos",
+    icon: Shield,
+    items: [
+      { key: "freno_mano", label: "Freno de Mano" },
+      { key: "freno_pedal", label: "Pedal de Freno" },
+    ],
+  },
+  {
+    id: "neumaticos",
+    title: "Neumáticos",
+    icon: Disc,
+    items: [
+      { key: "delantero_der", label: "Delantero Derecho" },
+      { key: "delantero_izq", label: "Delantero Izquierdo" },
+      { key: "trasero_der", label: "Trasero Derecho" },
+      { key: "trasero_izq", label: "Trasero Izquierdo" },
+      { key: "repuesto", label: "Llanta de Repuesto" },
+    ],
+  },
+  {
+    id: "carroceria",
+    title: "Carrocería y Vidrios",
+    icon: Car,
+    items: [
+      { key: "parabrisas", label: "Parabrisas y Vidrios" },
+      { key: "retrovisores", label: "Espejos Retrovisores" },
+      { key: "latoneria", label: "Pintura / Rayones Previos" },
+      { key: "parachoques", label: "Parachoques / Bómper" },
+    ],
+  },
+  {
+    id: "interior",
+    title: "Interior y Tablero",
+    icon: Gauge,
+    items: [
+      { key: "tablero", label: "Tablero / Testigos encendidos" },
+      { key: "tapiceria", label: "Tapicería y Asientos" },
+      { key: "radio", label: "Radio / Pantalla" },
+    ],
+  },
 ]
 
 export type ItemStatus = "good" | "regular" | "bad"
 
 export interface InspectionDataState {
-    [catId: string]: {
-        [itemKey: string]: {
-            status: ItemStatus
-            notes: string
-        }
+  [catId: string]: {
+    [itemKey: string]: {
+      status: ItemStatus
+      notes: string
     }
+  }
+}
+
+export interface VehicleInspectionPayload {
+  vehicle_km?: string | number
+  general_notes?: string
+  categories?: InspectionDataState
+  client_confirmed?: boolean
+  client_confirmed_at?: string
+  inspected_at?: string
+  [key: string]: unknown
 }
 
 interface VehicleInspectionModalProps {
-    isOpen: boolean
-    onClose: () => void
-    serviceId: string
-    serviceStatus?: string
-    vehicleModel?: string
-    vehiclePlate?: string
-    existingInspection?: any
-    onInspectionConfirmed: () => void
-    onInspectionSubmitted?: (inspection: any) => void
-    token?: string
+  isOpen: boolean
+  onClose: () => void
+  serviceId: string
+  serviceStatus?: string
+  vehicleModel?: string
+  vehiclePlate?: string
+  existingInspection?: VehicleInspectionPayload | null
+  onInspectionConfirmed: () => void
+  onInspectionSubmitted?: (inspection: VehicleInspectionPayload) => void
+  token?: string
 }
 
 export function VehicleInspectionModal({
-    isOpen,
-    onClose,
-    serviceId,
-    serviceStatus,
-    vehicleModel,
-    vehiclePlate,
-    existingInspection,
-    onInspectionConfirmed,
-    onInspectionSubmitted,
+  isOpen,
+  onClose,
+  serviceId,
+  serviceStatus,
+  vehicleModel,
+  vehiclePlate,
+  existingInspection,
+  onInspectionConfirmed,
+  onInspectionSubmitted,
 }: VehicleInspectionModalProps) {
-    // Initialize default categories where everything defaults to "good" (fast completion)
-    const [categoriesState, setCategoriesState] = useState<InspectionDataState>(() => {
-        if (existingInspection?.categories) {
-            return existingInspection.categories
-        }
-        const initial: InspectionDataState = {}
-        INSPECTION_CATEGORIES.forEach(cat => {
-            initial[cat.id] = {}
-            cat.items.forEach(item => {
-                initial[cat.id][item.key] = { status: "good", notes: "" }
-            })
-        })
-        return initial
+  const shouldReduceMotion = useReducedMotion()
+
+  const [categoriesState, setCategoriesState] = useState<InspectionDataState>(() => {
+    if (existingInspection?.categories) {
+      return existingInspection.categories
+    }
+    const initial: InspectionDataState = {}
+    INSPECTION_CATEGORIES.forEach((cat) => {
+      initial[cat.id] = {}
+      cat.items.forEach((item) => {
+        initial[cat.id][item.key] = { status: "good", notes: "" }
+      })
     })
+    return initial
+  })
 
-    const [vehicleKm, setVehicleKm] = useState<string>(existingInspection?.vehicle_km || "")
-    const [generalNotes, setGeneralNotes] = useState<string>(existingInspection?.general_notes || "")
-    const [expandedCategory, setExpandedCategory] = useState<string>(INSPECTION_CATEGORIES[0].id)
-    const [isSubmitting, setIsSubmitting] = useState(false)
-    const [submitError, setSubmitError] = useState<string | null>(null)
-    const [isSubmitted, setIsSubmitted] = useState(!!existingInspection)
-    const [isClientConfirmed, setIsClientConfirmed] = useState(!!existingInspection?.client_confirmed)
-    const [elapsedMinutes, setElapsedMinutes] = useState(0)
+  const [vehicleKm, setVehicleKm] = useState<string>(
+    existingInspection?.vehicle_km !== undefined ? String(existingInspection.vehicle_km) : ""
+  )
+  const [generalNotes, setGeneralNotes] = useState<string>(
+    existingInspection?.general_notes || ""
+  )
+  const [expandedCategory, setExpandedCategory] = useState<string>(INSPECTION_CATEGORIES[0].id)
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  const [submitError, setSubmitError] = useState<string | null>(null)
+  const [isSubmitted, setIsSubmitted] = useState(Boolean(existingInspection))
+  const [isClientConfirmed, setIsClientConfirmed] = useState(
+    Boolean(existingInspection?.client_confirmed)
+  )
+  const [elapsedMinutes, setElapsedMinutes] = useState(0)
 
-    // Watch existingInspection updates
-    useEffect(() => {
-        if (existingInspection) {
-            setIsSubmitted(true)
-            if (existingInspection.client_confirmed) {
-                setIsClientConfirmed(true)
-            }
-            if (existingInspection.categories) {
-                setCategoriesState(existingInspection.categories)
-            }
-        }
-    }, [existingInspection])
-
-    // Timer if waiting for client confirmation
-    useEffect(() => {
-        if (!isSubmitted || isClientConfirmed) return
-        const timer = setInterval(() => {
-            setElapsedMinutes(prev => prev + 1)
-        }, 60000)
-        return () => clearInterval(timer)
-    }, [isSubmitted, isClientConfirmed])
-
-    if (!isOpen) return null
-
-    const handleSetStatus = (catId: string, itemKey: string, status: ItemStatus) => {
-        setCategoriesState(prev => ({
-            ...prev,
-            [catId]: {
-                ...prev[catId],
-                [itemKey]: {
-                    ...prev[catId]?.[itemKey],
-                    status,
-                    notes: prev[catId]?.[itemKey]?.notes || ""
-                }
-            }
-        }))
+  useEffect(() => {
+    if (existingInspection) {
+      setIsSubmitted(true)
+      if (existingInspection.client_confirmed) {
+        setIsClientConfirmed(true)
+      }
+      if (existingInspection.categories) {
+        setCategoriesState(existingInspection.categories)
+      }
     }
+  }, [existingInspection])
 
-    const handleSetNote = (catId: string, itemKey: string, note: string) => {
-        setCategoriesState(prev => ({
-            ...prev,
-            [catId]: {
-                ...prev[catId],
-                [itemKey]: {
-                    ...prev[catId]?.[itemKey],
-                    notes: note
-                }
-            }
-        }))
+  useEffect(() => {
+    if (!isSubmitted || isClientConfirmed) return
+    const timer = setInterval(() => {
+      setElapsedMinutes((prev) => prev + 1)
+    }, 60000)
+    return () => clearInterval(timer)
+  }, [isSubmitted, isClientConfirmed])
+
+  const handleSetStatus = (catId: string, itemKey: string, status: ItemStatus) => {
+    setCategoriesState((prev) => ({
+      ...prev,
+      [catId]: {
+        ...prev[catId],
+        [itemKey]: {
+          ...prev[catId]?.[itemKey],
+          status,
+          notes: prev[catId]?.[itemKey]?.notes || "",
+        },
+      },
+    }))
+  }
+
+  const handleSetNote = (catId: string, itemKey: string, note: string) => {
+    setCategoriesState((prev) => ({
+      ...prev,
+      [catId]: {
+        ...prev[catId],
+        [itemKey]: {
+          ...prev[catId]?.[itemKey],
+          notes: note,
+        },
+      },
+    }))
+  }
+
+  const isArrivalRequired = Boolean(
+    serviceStatus && !["arrived", "in_progress"].includes(serviceStatus)
+  )
+
+  const handleSubmitInspection = async () => {
+    if (isArrivalRequired) {
+      const msg = "Debes marcar 'He llegado al lugar' antes de enviar la inspección previa."
+      setSubmitError(msg)
+      toast({ title: "Acción requerida", description: msg, variant: "destructive" })
+      return
     }
+    setSubmitError(null)
+    setIsSubmitting(true)
+    try {
+      const res = await fetchWithAuth(`/services/${serviceId}/inspection`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          vehicle_km: vehicleKm.trim() || undefined,
+          general_notes: generalNotes.trim() || undefined,
+          categories: categoriesState,
+        }),
+      })
 
-    const isArrivalRequired = Boolean(
-        serviceStatus && !["arrived", "in_progress"].includes(serviceStatus)
-    )
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}))
+        const detail = Array.isArray(err?.detail)
+          ? err.detail.map((e: { msg?: string }) => e.msg || JSON.stringify(e)).join(", ")
+          : err?.detail
+        throw new Error(detail || "Error al enviar la inspección")
+      }
 
-    const handleSubmitInspection = async () => {
-        if (isArrivalRequired) {
-            const msg = "Debes marcar 'He llegado al lugar' antes de enviar la inspección previa."
-            setSubmitError(msg)
-            toast({ title: "Acción requerida", description: msg, variant: "destructive" })
-            return
-        }
-        setSubmitError(null)
-        setIsSubmitting(true)
-        try {
-            const res = await fetchWithAuth(`/services/${serviceId}/inspection`, {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json",
-                },
-                body: JSON.stringify({
-                    vehicle_km: vehicleKm.trim() || undefined,
-                    general_notes: generalNotes.trim() || undefined,
-                    categories: categoriesState
-                })
-            })
-
-            if (!res.ok) {
-                const err = await res.json().catch(() => ({}))
-                const detail = Array.isArray(err?.detail)
-                    ? err.detail.map((e: any) => e.msg || JSON.stringify(e)).join(", ")
-                    : err?.detail
-                throw new Error(detail || "Error al enviar la inspección")
-            }
-
-            const data = await res.json().catch(() => ({}))
-            setIsSubmitted(true)
-            if (data?.inspection) {
-                onInspectionSubmitted?.(data.inspection)
-            }
-            toast({
-                title: "📋 Inspección enviada al cliente",
-                description: "Se envió una copia a la pantalla del cliente para su confirmación."
-            })
-        } catch (err: any) {
-            const message = err?.message || "No se pudo enviar la inspección. Intenta nuevamente."
-            setSubmitError(message)
-            toast({
-                title: "Error al enviar inspección",
-                description: message,
-                variant: "destructive"
-            })
-        } finally {
-            setIsSubmitting(false)
-        }
+      const data = await res.json().catch(() => ({}))
+      setIsSubmitted(true)
+      if (data?.inspection) {
+        onInspectionSubmitted?.(data.inspection)
+      }
+      toast({
+        title: "Inspección enviada al cliente",
+        description: "Se envió una copia a la pantalla del cliente para su confirmación.",
+      })
+    } catch (err: unknown) {
+      const message =
+        err instanceof Error ? err.message : "No se pudo enviar la inspección. Intenta nuevamente."
+      setSubmitError(message)
+      toast({
+        title: "Error al enviar inspección",
+        description: message,
+        variant: "destructive",
+      })
+    } finally {
+      setIsSubmitting(false)
     }
+  }
 
-    const totalItems = INSPECTION_CATEGORIES.reduce((acc, cat) => acc + cat.items.length, 0)
-    let badCount = 0
-    let regularCount = 0
-    Object.values(categoriesState).forEach(cat => {
-        Object.values(cat).forEach(item => {
-            if (item.status === "bad") badCount++
-            if (item.status === "regular") regularCount++
-        })
+  const totalItems = INSPECTION_CATEGORIES.reduce((acc, cat) => acc + cat.items.length, 0)
+  let badCount = 0
+  let regularCount = 0
+  Object.values(categoriesState).forEach((cat) => {
+    Object.values(cat).forEach((item) => {
+      if (item.status === "bad") badCount++
+      if (item.status === "regular") regularCount++
     })
+  })
 
-    return (
-        <AnimatePresence>
-            <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-md overflow-y-auto">
+  return (
+    <Dialog
+      open={isOpen}
+      onOpenChange={(open) => {
+        if (!open) onClose()
+      }}
+    >
+      <DialogContent className="sm:max-w-2xl max-h-[90vh] flex flex-col p-0 gap-0 overflow-hidden">
+        {/* Header */}
+        <DialogHeader className="shrink-0 p-4 sm:p-5 pr-14 border-b border-[#64748B] bg-[#E8ECF4] dark:bg-[#121317] text-left">
+          <div className="flex flex-wrap items-center gap-2">
+            <Search className="w-4 h-4 text-[#0B0B0D] dark:text-[#E2E8F0] shrink-0" aria-hidden="true" />
+            <DialogTitle className="font-display text-lg font-bold text-[#0B0B0D] dark:text-[#E2E8F0]">
+              Inspección de Vehículo
+            </DialogTitle>
+            <Badge variant="default">Pre-Servicio</Badge>
+          </div>
+          <DialogDescription className="text-xs font-mono text-[#334155] dark:text-[#CBD5E1] mt-0.5 tabular-telemetry">
+            {vehicleModel || "Vehículo"}
+            {vehiclePlate ? ` · Placa: ${vehiclePlate.toUpperCase()}` : ""}
+          </DialogDescription>
+        </DialogHeader>
+
+        {/* Body Content */}
+        <div className="flex-1 overflow-y-auto overscroll-contain p-4 sm:p-5 space-y-4">
+          {isSubmitted ? (
+            <div className="py-6 px-4 text-center space-y-5">
+              {isClientConfirmed ? (
                 <motion.div
-                    initial={{ opacity: 0, scale: 0.95, y: 15 }}
-                    animate={{ opacity: 1, scale: 1, y: 0 }}
-                    exit={{ opacity: 0, scale: 0.95, y: 15 }}
-                    className="relative w-full max-w-2xl bg-card border border-border/60 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]"
+                  initial={shouldReduceMotion ? false : { scale: 0.96, opacity: 0 }}
+                  animate={{ scale: 1, opacity: 1 }}
+                  transition={shouldReduceMotion ? { duration: 0 } : undefined}
+                  className="space-y-4"
                 >
-                    {/* Header */}
-                    <div className="p-4 sm:p-5 border-b border-border/40 bg-muted/20 flex items-center justify-between">
-                        <div>
-                            <div className="flex items-center gap-2">
-                                <span className="text-xl">🔍</span>
-                                <h2 className="text-lg font-bold">Inspección de Vehículo</h2>
-                                <span className="text-xs bg-blue-500/10 text-blue-400 border border-blue-500/30 px-2 py-0.5 rounded-full font-semibold">
-                                    Pre-Servicio
-                                </span>
-                            </div>
-                            <p className="text-xs text-muted-foreground mt-0.5">
-                                {vehicleModel || "Vehículo"} {vehiclePlate ? `• Placa: ${vehiclePlate}` : ""}
-                            </p>
-                        </div>
-                        <button
-                            onClick={onClose}
-                            className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted/40 transition-colors"
-                        >
-                            <X className="w-5 h-5" />
-                        </button>
-                    </div>
-
-                    {/* Body Content */}
-                    <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4">
-                        {isSubmitted ? (
-                            /* State after submission: waiting for client or confirmed */
-                            <div className="py-6 px-4 text-center space-y-5">
-                                {isClientConfirmed ? (
-                                    <motion.div
-                                        initial={{ scale: 0.8, opacity: 0 }}
-                                        animate={{ scale: 1, opacity: 1 }}
-                                        className="space-y-4"
-                                    >
-                                        <div className="w-16 h-16 rounded-full bg-green-500/20 text-green-400 border border-green-500/40 flex items-center justify-center mx-auto shadow-lg shadow-green-500/10">
-                                            <CheckCircle2 className="w-8 h-8" />
-                                        </div>
-                                        <div>
-                                            <h3 className="text-xl font-bold text-foreground">¡Inspección Confirmada por el Cliente!</h3>
-                                            <p className="text-sm text-muted-foreground mt-1 max-w-md mx-auto">
-                                                El cliente revisó y aceptó el registro del estado de su vehículo. Ya estás habilitado para comenzar el trabajo.
-                                            </p>
-                                        </div>
-                                        <div className="pt-3">
-                                            <Button
-                                                onClick={() => {
-                                                    onInspectionConfirmed()
-                                                    onClose()
-                                                }}
-                                                size="lg"
-                                                className="w-full sm:w-auto bg-green-600 hover:bg-green-700 text-white font-bold px-8 h-12 shadow-lg shadow-green-600/25"
-                                            >
-                                                🔧 Iniciar Trabajo Ahora
-                                            </Button>
-                                        </div>
-                                    </motion.div>
-                                ) : (
-                                    <div className="space-y-4">
-                                        <div className="relative w-16 h-16 mx-auto">
-                                            <div className="w-16 h-16 rounded-full bg-blue-500/20 text-blue-400 border border-blue-500/40 flex items-center justify-center animate-pulse">
-                                                <Clock className="w-8 h-8" />
-                                            </div>
-                                        </div>
-                                        <div>
-                                            <h3 className="text-lg font-bold text-foreground">Esperando confirmación del cliente</h3>
-                                            <p className="text-sm text-muted-foreground mt-1 max-w-md mx-auto">
-                                                Se ha enviado una copia en tiempo real a la pantalla del cliente. Tan pronto como presione <strong>"Confirmar"</strong>, podrás comenzar.
-                                            </p>
-                                        </div>
-
-                                        <div className="bg-muted/20 border border-border/50 rounded-xl p-3.5 max-w-md mx-auto text-xs text-muted-foreground space-y-1">
-                                            <div className="flex justify-between font-medium">
-                                                <span>Tiempo transcurrido:</span>
-                                                <span className="text-blue-400 font-mono">{elapsedMinutes} min</span>
-                                            </div>
-                                            <p className="text-[11px] text-muted-foreground/80 text-left">
-                                                ⚠️ Si el cliente no confirma en 15 minutos, podrás iniciar el trabajo automáticamente por timeout de seguridad.
-                                            </p>
-                                        </div>
-
-                                        {elapsedMinutes >= 15 && (
-                                            <Button
-                                                onClick={() => {
-                                                    onInspectionConfirmed()
-                                                    onClose()
-                                                }}
-                                                variant="outline"
-                                                className="border-amber-500/40 text-amber-400 hover:bg-amber-500/10"
-                                            >
-                                                Continuar por Timeout (15 min)
-                                            </Button>
-                                        )}
-                                    </div>
-                                )}
-                            </div>
-                        ) : (
-                            /* Checklist form */
-                            <>
-                                {/* Instructions Banner */}
-                                <div className="bg-blue-500/10 border border-blue-500/20 rounded-xl p-3 flex items-start gap-2.5">
-                                    <AlertCircle className="w-4 h-4 text-blue-400 shrink-0 mt-0.5" />
-                                    <p className="text-xs text-blue-300 leading-relaxed">
-                                        Revisa el vehículo antes de iniciar. Por defecto todos los ítems están marcados como <strong>Bueno (B)</strong>. Si encuentras un daño o desgaste previo, márcalo como <strong>Regular (R)</strong> o <strong>Malo (M)</strong> para protegerte ante reclamos.
-                                    </p>
-                                </div>
-
-                                {/* Summary metrics */}
-                                <div className="flex items-center gap-2 text-xs">
-                                    <span className="text-muted-foreground">Resumen:</span>
-                                    <span className="bg-green-500/15 text-green-400 border border-green-500/30 px-2 py-0.5 rounded-md font-semibold">
-                                        {totalItems - badCount - regularCount} Buenos
-                                    </span>
-                                    {regularCount > 0 && (
-                                        <span className="bg-amber-500/15 text-amber-400 border border-amber-500/30 px-2 py-0.5 rounded-md font-semibold">
-                                            {regularCount} Regulares
-                                        </span>
-                                    )}
-                                    {badCount > 0 && (
-                                        <span className="bg-red-500/15 text-red-400 border border-red-500/30 px-2 py-0.5 rounded-md font-semibold">
-                                            {badCount} Malos
-                                        </span>
-                                    )}
-                                </div>
-
-                                {/* Vehicle Km */}
-                                <div className="bg-muted/15 border border-border/40 rounded-xl p-3 flex items-center justify-between gap-3">
-                                    <label className="text-xs font-semibold text-foreground shrink-0">
-                                        Kilometraje actual (opcional):
-                                    </label>
-                                    <input
-                                        type="number"
-                                        value={vehicleKm}
-                                        onChange={(e) => setVehicleKm(e.target.value)}
-                                        placeholder="Ej: 45200"
-                                        className="w-36 bg-background/80 border border-border/50 rounded-lg px-3 py-1.5 text-xs font-mono font-bold text-right focus:outline-none focus:ring-1 focus:ring-blue-500"
-                                    />
-                                </div>
-
-                                {/* Accordion Categories */}
-                                <div className="space-y-2.5">
-                                    {INSPECTION_CATEGORIES.map((category) => {
-                                        const isExpanded = expandedCategory === category.id
-                                        const CatIcon = category.icon
-
-                                        // Count non-good items in this category
-                                        const issuesCount = category.items.filter(item => {
-                                            const status = categoriesState[category.id]?.[item.key]?.status
-                                            return status === "regular" || status === "bad"
-                                        }).length
-
-                                        return (
-                                            <div
-                                                key={category.id}
-                                                className="border border-border/40 rounded-xl overflow-hidden bg-card/50"
-                                            >
-                                                <button
-                                                    type="button"
-                                                    onClick={() => setExpandedCategory(isExpanded ? "" : category.id)}
-                                                    className="w-full flex items-center justify-between p-3.5 hover:bg-muted/20 transition-colors text-left"
-                                                >
-                                                    <div className="flex items-center gap-2.5">
-                                                        <div className="w-7 h-7 rounded-lg bg-blue-500/10 text-blue-400 flex items-center justify-center">
-                                                            <CatIcon className="w-4 h-4" />
-                                                        </div>
-                                                        <span className="text-sm font-bold text-foreground">
-                                                            {category.title}
-                                                        </span>
-                                                        {issuesCount > 0 && (
-                                                            <span className="text-[10px] bg-amber-500/20 text-amber-400 px-1.5 py-0.5 rounded-full font-bold">
-                                                                {issuesCount} novedades
-                                                            </span>
-                                                        )}
-                                                    </div>
-                                                    {isExpanded ? (
-                                                        <ChevronUp className="w-4 h-4 text-muted-foreground" />
-                                                    ) : (
-                                                        <ChevronDown className="w-4 h-4 text-muted-foreground" />
-                                                    )}
-                                                </button>
-
-                                                {isExpanded && (
-                                                    <div className="p-3 border-t border-border/30 bg-muted/10 space-y-2">
-                                                        {category.items.map((item) => {
-                                                            const itemState = categoriesState[category.id]?.[item.key] || { status: "good", notes: "" }
-                                                            const status = itemState.status
-
-                                                            return (
-                                                                <div
-                                                                    key={item.key}
-                                                                    className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-2 rounded-lg hover:bg-background/40 transition-colors"
-                                                                >
-                                                                    <span className="text-xs font-medium text-foreground">
-                                                                        {item.label}
-                                                                    </span>
-
-                                                                    <div className="flex items-center gap-1.5 self-end sm:self-auto">
-                                                                        {/* Bueno (B) */}
-                                                                        <button
-                                                                            type="button"
-                                                                            onClick={() => handleSetStatus(category.id, item.key, "good")}
-                                                                            className={`px-3 py-1 rounded-md text-xs font-bold transition-all ${
-                                                                                status === "good"
-                                                                                    ? "bg-green-500 text-white shadow-sm shadow-green-500/20"
-                                                                                    : "bg-muted/40 text-muted-foreground hover:text-foreground"
-                                                                            }`}
-                                                                        >
-                                                                            B
-                                                                        </button>
-
-                                                                        {/* Regular (R) */}
-                                                                        <button
-                                                                            type="button"
-                                                                            onClick={() => handleSetStatus(category.id, item.key, "regular")}
-                                                                            className={`px-3 py-1 rounded-md text-xs font-bold transition-all ${
-                                                                                status === "regular"
-                                                                                    ? "bg-amber-500 text-white shadow-sm shadow-amber-500/20"
-                                                                                    : "bg-muted/40 text-muted-foreground hover:text-foreground"
-                                                                            }`}
-                                                                        >
-                                                                            R
-                                                                        </button>
-
-                                                                        {/* Malo (M) */}
-                                                                        <button
-                                                                            type="button"
-                                                                            onClick={() => handleSetStatus(category.id, item.key, "bad")}
-                                                                            className={`px-3 py-1 rounded-md text-xs font-bold transition-all ${
-                                                                                status === "bad"
-                                                                                    ? "bg-red-500 text-white shadow-sm shadow-red-500/20"
-                                                                                    : "bg-muted/40 text-muted-foreground hover:text-foreground"
-                                                                            }`}
-                                                                        >
-                                                                            M
-                                                                        </button>
-                                                                    </div>
-
-                                                                    {/* Note input if regular or bad */}
-                                                                    {(status === "regular" || status === "bad") && (
-                                                                        <div className="w-full sm:col-span-2 pt-1">
-                                                                            <input
-                                                                                type="text"
-                                                                                placeholder="Describe la novedad encontrada..."
-                                                                                value={itemState.notes}
-                                                                                onChange={(e) => handleSetNote(category.id, item.key, e.target.value)}
-                                                                                className="w-full bg-background/60 border border-amber-500/30 rounded-lg px-2.5 py-1 text-xs text-foreground placeholder:text-muted-foreground/60 focus:outline-none focus:ring-1 focus:ring-amber-500"
-                                                                            />
-                                                                        </div>
-                                                                    )}
-                                                                </div>
-                                                            )
-                                                        })}
-                                                    </div>
-                                                )}
-                                            </div>
-                                        )
-                                    })}
-                                </div>
-
-                                {/* General Observations */}
-                                <div className="space-y-1.5 pt-1">
-                                    <label className="text-xs font-semibold text-foreground">
-                                        Observaciones Generales (opcional):
-                                    </label>
-                                    <textarea
-                                        rows={2}
-                                        value={generalNotes}
-                                        onChange={(e) => setGeneralNotes(e.target.value)}
-                                        placeholder="Ej: Rayón menor en bómper delantero, vehículo recibido sucio por lluvia..."
-                                        className="w-full bg-muted/15 border border-border/40 rounded-xl p-3 text-xs text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-1 focus:ring-blue-500"
-                                    />
-                                </div>
-                            </>
-                        )}
-                    </div>
-
-                    {/* Footer Actions */}
-                    {!isSubmitted && (
-                        <div className="p-4 border-t border-border/40 bg-muted/20 space-y-3">
-                            {(submitError || isArrivalRequired) && (
-                                <div className="flex items-start gap-2 rounded-xl bg-red-500/15 border border-red-500/40 px-3 py-2 text-xs text-red-300">
-                                    <AlertCircle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
-                                    <span>
-                                        {submitError || "Primero debes presionar '📍 He llegado al lugar' antes de enviar la inspección."}
-                                    </span>
-                                </div>
-                            )}
-                            <div className="flex gap-3">
-                                <Button
-                                    variant="outline"
-                                    onClick={onClose}
-                                    className="flex-1"
-                                    disabled={isSubmitting}
-                                >
-                                    Cancelar
-                                </Button>
-                                <Button
-                                    onClick={handleSubmitInspection}
-                                    disabled={isSubmitting || isArrivalRequired}
-                                    className="flex-1 gradient-brand text-white font-bold h-11 shadow-lg shadow-blue-500/20 disabled:opacity-50"
-                                >
-                                    {isSubmitting ? (
-                                        <>
-                                            <Loader2 className="w-4 h-4 animate-spin mr-2" />
-                                            Enviando...
-                                        </>
-                                    ) : (
-                                        <>
-                                            <Send className="w-4 h-4 mr-2" />
-                                            Enviar al Cliente
-                                        </>
-                                    )}
-                                </Button>
-                            </div>
-                        </div>
-                    )}
+                  <div className="w-14 h-14 rounded-none bg-[#E8ECF4] dark:bg-[#121317] border border-[#64748B] border-l-[3px] border-l-[#5A29E4] dark:border-l-[3px] dark:border-l-[#5A29E4] text-[#0B0B0D] dark:text-[#E2E8F0] flex items-center justify-center mx-auto">
+                    <CheckCircle2 className="w-7 h-7" aria-hidden="true" />
+                  </div>
+                  <div>
+                    <h2 className="font-display text-xl font-bold text-[#0B0B0D] dark:text-[#E2E8F0]">
+                      Inspección Confirmada por el Cliente
+                    </h2>
+                    <p className="text-sm font-sans text-[#334155] dark:text-[#CBD5E1] mt-1 max-w-md mx-auto">
+                      El cliente revisó y aceptó el registro del estado de su vehículo. Ya estás
+                      habilitado para comenzar el trabajo.
+                    </p>
+                  </div>
+                  <div className="pt-2">
+                    <Button
+                      type="button"
+                      onClick={() => {
+                        onInspectionConfirmed()
+                        onClose()
+                      }}
+                      size="lg"
+                      className="w-full sm:w-auto px-4 sm:px-8 whitespace-normal text-center h-auto min-h-12 py-2"
+                    >
+                      <Wrench className="w-4 h-4 shrink-0" aria-hidden="true" />
+                      <span>Iniciar Trabajo Ahora</span>
+                    </Button>
+                  </div>
                 </motion.div>
+              ) : (
+                <div className="space-y-4">
+                  <div className="w-14 h-14 mx-auto rounded-none bg-[#E8ECF4] dark:bg-[#121317] border border-[#64748B] border-l-[3px] border-l-[#E9A100] dark:border-l-[3px] dark:border-l-[#E9A100] text-[#0B0B0D] dark:text-[#E2E8F0] flex items-center justify-center">
+                    <Clock className="w-7 h-7" aria-hidden="true" />
+                  </div>
+                  <div>
+                    <h2 className="font-display text-lg font-bold text-[#0B0B0D] dark:text-[#E2E8F0]">
+                      Esperando confirmación del cliente
+                    </h2>
+                    <p className="text-sm font-sans text-[#334155] dark:text-[#CBD5E1] mt-1 max-w-md mx-auto">
+                      Se envió una copia en tiempo real a la pantalla del cliente. Tan pronto como
+                      presione <strong>&ldquo;Confirmar&rdquo;</strong>, podrás comenzar.
+                    </p>
+                  </div>
+
+                  <div className="bg-[#E8ECF4] dark:bg-[#121317] border border-[#64748B] rounded-none p-3.5 max-w-md mx-auto text-xs font-mono text-[#334155] dark:text-[#CBD5E1] space-y-1.5">
+                    <div className="flex justify-between font-bold text-[#0B0B0D] dark:text-[#E2E8F0] tabular-telemetry">
+                      <span>Tiempo transcurrido:</span>
+                      <span>{elapsedMinutes} min</span>
+                    </div>
+                    <p className="text-[11px] text-left leading-relaxed">
+                      Si el cliente no confirma en 15 minutos, podrás iniciar el trabajo
+                      automáticamente por protocolo de seguridad ORVA.
+                    </p>
+                  </div>
+
+                  {elapsedMinutes >= 15 && (
+                    <Button
+                      type="button"
+                      onClick={() => {
+                        onInspectionConfirmed()
+                        onClose()
+                      }}
+                      variant="outline"
+                      className="w-full sm:w-auto rounded-none whitespace-normal text-center h-auto min-h-10 py-2"
+                    >
+                      Continuar por Timeout (15 min)
+                    </Button>
+                  )}
+                </div>
+              )}
             </div>
-        </AnimatePresence>
-    )
+          ) : (
+            <>
+              {/* Instructions Banner */}
+              <div className="bg-[#E8ECF4] dark:bg-[#121317] border border-[#64748B] border-l-[3px] border-l-[#5A29E4] dark:border-l-[3px] dark:border-l-[#5A29E4] rounded-none p-3 flex items-start gap-2.5">
+                <AlertCircle
+                  className="w-4 h-4 text-[#0B0B0D] dark:text-[#E2E8F0] shrink-0 mt-0.5"
+                  aria-hidden="true"
+                />
+                <p className="text-xs font-sans text-[#334155] dark:text-[#CBD5E1] leading-relaxed">
+                  Revisa el vehículo antes de iniciar. Por defecto todos los ítems están marcados
+                  como <strong>Bueno (B)</strong>. Si encuentras un daño o desgaste previo, márcalo
+                  como <strong>Regular (R)</strong> o <strong>Malo (M)</strong>.
+                </p>
+              </div>
+
+              {/* Summary metrics */}
+              <div className="flex flex-wrap items-center gap-2 text-xs font-mono">
+                <span className="text-[#334155] dark:text-[#CBD5E1] font-bold">Resumen:</span>
+                <Badge variant="secondary" className="tabular-telemetry">
+                  {totalItems - badCount - regularCount} Buenos
+                </Badge>
+                {regularCount > 0 && (
+                  <Badge variant="amber" className="tabular-telemetry">
+                    {regularCount} Regulares
+                  </Badge>
+                )}
+                {badCount > 0 && (
+                  <Badge variant="destructive" className="tabular-telemetry">
+                    {badCount} Malos
+                  </Badge>
+                )}
+              </div>
+
+              {/* Vehicle Km */}
+              <div className="bg-[#E8ECF4] dark:bg-[#121317] border border-[#64748B] rounded-none p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3">
+                <Label
+                  htmlFor="inspection-vehicle-km"
+                  className="text-xs font-mono font-bold text-[#0B0B0D] dark:text-[#E2E8F0] sm:shrink-0"
+                >
+                  Kilometraje actual (opcional):
+                </Label>
+                <Input
+                  id="inspection-vehicle-km"
+                  type="text"
+                  inputMode="numeric"
+                  value={vehicleKm}
+                  onChange={(e) => setVehicleKm(e.target.value.replace(/[^0-9]/g, ""))}
+                  placeholder="Ej: 45200"
+                  className="w-full sm:w-36 rounded-none font-mono font-bold text-right tabular-telemetry"
+                />
+              </div>
+
+              {/* Accordion Categories */}
+              <div className="space-y-2.5">
+                {INSPECTION_CATEGORIES.map((category) => {
+                  const isExpanded = expandedCategory === category.id
+                  const CatIcon = category.icon
+
+                  const issuesCount = category.items.filter((item) => {
+                    const status = categoriesState[category.id]?.[item.key]?.status
+                    return status === "regular" || status === "bad"
+                  }).length
+
+                  return (
+                    <div
+                      key={category.id}
+                      className="border border-[#64748B] rounded-none overflow-hidden bg-[#FFFFFF] dark:bg-[#16181D]"
+                    >
+                      <button
+                        type="button"
+                        aria-expanded={isExpanded}
+                        onClick={() => setExpandedCategory(isExpanded ? "" : category.id)}
+                        className="w-full flex items-center justify-between p-3.5 hover:bg-[#E8ECF4] dark:hover:bg-[#232429] transition-colors motion-reduce:transition-none text-left cursor-pointer focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#0B0B0D] dark:focus-visible:outline-[#E2E8F0]"
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <div className="w-7 h-7 rounded-none bg-[#E8ECF4] dark:bg-[#121317] border border-[#64748B] text-[#0B0B0D] dark:text-[#E2E8F0] flex items-center justify-center shrink-0">
+                            <CatIcon className="w-4 h-4" aria-hidden="true" />
+                          </div>
+                          <span className="font-display text-sm font-bold text-[#0B0B0D] dark:text-[#E2E8F0] truncate">
+                            {category.title}
+                          </span>
+                          {issuesCount > 0 && (
+                            <Badge variant="amber" className="tabular-telemetry">
+                              {issuesCount} novedades
+                            </Badge>
+                          )}
+                        </div>
+                        {isExpanded ? (
+                          <ChevronUp
+                            className="w-4 h-4 text-[#334155] dark:text-[#CBD5E1] shrink-0"
+                            aria-hidden="true"
+                          />
+                        ) : (
+                          <ChevronDown
+                            className="w-4 h-4 text-[#334155] dark:text-[#CBD5E1] shrink-0"
+                            aria-hidden="true"
+                          />
+                        )}
+                      </button>
+
+                      {isExpanded && (
+                        <div className="p-3 border-t border-[#64748B] bg-[#E8ECF4] dark:bg-[#121317] space-y-2">
+                          {category.items.map((item) => {
+                            const itemState = categoriesState[category.id]?.[item.key] || {
+                              status: "good",
+                              notes: "",
+                            }
+                            const status = itemState.status
+
+                            return (
+                              <div
+                                key={item.key}
+                                className="flex flex-col gap-2 p-2.5 rounded-none bg-[#FFFFFF] dark:bg-[#16181D] border border-[#64748B]"
+                              >
+                                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                                  <span className="text-xs font-medium text-[#0B0B0D] dark:text-[#E2E8F0]">
+                                    {item.label}
+                                  </span>
+
+                                  <div
+                                    role="group"
+                                    aria-label={`Estado de ${item.label}`}
+                                    className="flex items-center gap-1.5 self-end sm:self-auto font-mono"
+                                  >
+                                    <button
+                                      type="button"
+                                      aria-pressed={status === "good"}
+                                      aria-label={`${item.label}: Bueno`}
+                                      onClick={() => handleSetStatus(category.id, item.key, "good")}
+                                      className={`min-h-8 min-w-8 px-2.5 py-1 rounded-none border text-xs font-bold transition-colors motion-reduce:transition-none cursor-pointer focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B0B0D] dark:focus-visible:outline-[#E2E8F0] ${
+                                        status === "good"
+                                          ? "bg-[#FFFFFF] dark:bg-[#16181D] text-[#0B0B0D] dark:text-[#E2E8F0] border-[#0B0B0D] dark:border-[#E2E8F0] border-l-[3px] border-l-[#5A29E4] dark:border-l-[#E2E8F0]"
+                                          : "bg-[#E8ECF4] dark:bg-[#121317] text-[#334155] dark:text-[#CBD5E1] border-[#64748B] hover:text-[#0B0B0D] dark:hover:text-[#E2E8F0]"
+                                      }`}
+                                    >
+                                      B
+                                    </button>
+
+                                    <button
+                                      type="button"
+                                      aria-pressed={status === "regular"}
+                                      aria-label={`${item.label}: Regular`}
+                                      onClick={() =>
+                                        handleSetStatus(category.id, item.key, "regular")
+                                      }
+                                      className={`min-h-8 min-w-8 px-2.5 py-1 rounded-none border text-xs font-bold transition-colors motion-reduce:transition-none cursor-pointer focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B0B0D] dark:focus-visible:outline-[#E2E8F0] ${
+                                        status === "regular"
+                                          ? "bg-[#FFFFFF] dark:bg-[#16181D] text-[#0B0B0D] dark:text-[#E2E8F0] border-[#0B0B0D] dark:border-[#E2E8F0] border-l-[3px] border-l-[#E9A100] dark:border-l-[#E9A100]"
+                                          : "bg-[#E8ECF4] dark:bg-[#121317] text-[#334155] dark:text-[#CBD5E1] border-[#64748B] hover:text-[#0B0B0D] dark:hover:text-[#E2E8F0]"
+                                      }`}
+                                    >
+                                      R
+                                    </button>
+
+                                    <button
+                                      type="button"
+                                      aria-pressed={status === "bad"}
+                                      aria-label={`${item.label}: Malo`}
+                                      onClick={() => handleSetStatus(category.id, item.key, "bad")}
+                                      className={`min-h-8 min-w-8 px-2.5 py-1 rounded-none border text-xs font-bold transition-colors motion-reduce:transition-none cursor-pointer focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B0B0D] dark:focus-visible:outline-[#E2E8F0] ${
+                                        status === "bad"
+                                          ? "bg-[#FFFFFF] dark:bg-[#16181D] text-[#0B0B0D] dark:text-[#E2E8F0] border-[#0B0B0D] dark:border-[#E2E8F0] border-l-[3px] border-l-[#D91E36] dark:border-l-[#D91E36]"
+                                          : "bg-[#E8ECF4] dark:bg-[#121317] text-[#334155] dark:text-[#CBD5E1] border-[#64748B] hover:text-[#0B0B0D] dark:hover:text-[#E2E8F0]"
+                                      }`}
+                                    >
+                                      M
+                                    </button>
+                                  </div>
+                                </div>
+
+                                {(status === "regular" || status === "bad") && (
+                                  <Input
+                                    type="text"
+                                    aria-label={`Descripción de novedad para ${item.label}`}
+                                    placeholder="Describe la novedad encontrada..."
+                                    value={itemState.notes}
+                                    onChange={(e) =>
+                                      handleSetNote(category.id, item.key, e.target.value)
+                                    }
+                                    className="rounded-none text-xs h-8"
+                                  />
+                                )}
+                              </div>
+                            )
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  )
+                })}
+              </div>
+
+              {/* General Observations */}
+              <div className="space-y-1.5 pt-1">
+                <Label
+                  htmlFor="inspection-general-notes"
+                  className="text-xs font-mono font-bold text-[#0B0B0D] dark:text-[#E2E8F0]"
+                >
+                  Observaciones Generales (opcional):
+                </Label>
+                <Textarea
+                  id="inspection-general-notes"
+                  rows={2}
+                  value={generalNotes}
+                  onChange={(e) => setGeneralNotes(e.target.value)}
+                  placeholder="Ej: Rayón menor en bómper delantero, vehículo recibido sucio por lluvia..."
+                  className="rounded-none text-xs"
+                />
+              </div>
+            </>
+          )}
+        </div>
+
+        {/* Footer Actions */}
+        {!isSubmitted && (
+          <div className="shrink-0 p-4 border-t border-[#64748B] bg-[#E8ECF4] dark:bg-[#121317] space-y-3">
+            {(submitError || isArrivalRequired) && (
+              <div
+                role="alert"
+                className="flex items-start gap-2 rounded-none bg-[#FFFFFF] dark:bg-[#16181D] border border-[#64748B] border-l-[3px] border-l-[#D91E36] dark:border-l-[3px] dark:border-l-[#D91E36] px-3 py-2 text-xs text-[#0B0B0D] dark:text-[#E2E8F0]"
+              >
+                <StatusLed tone="red" polarity="light" className="h-3.5 w-[4px] mt-0.5 dark:border-[#E2E8F0]" />
+                <span>
+                  {submitError ||
+                    "Primero debes presionar 'He llegado al lugar' antes de enviar la inspección."}
+                </span>
+              </div>
+            )}
+            <div className="flex flex-col-reverse sm:flex-row gap-3">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={onClose}
+                className="w-full sm:flex-1 rounded-none min-h-11"
+                disabled={isSubmitting}
+              >
+                Cancelar
+              </Button>
+              <Button
+                type="button"
+                onClick={handleSubmitInspection}
+                disabled={isSubmitting || isArrivalRequired}
+                className="w-full sm:flex-1 font-bold whitespace-normal text-center h-auto min-h-11 py-2"
+              >
+                {isSubmitting ? (
+                  <>
+                    <Loader2 className="w-4 h-4 motion-safe:animate-spin shrink-0" aria-hidden="true" />
+                    <span>Enviando...</span>
+                  </>
+                ) : (
+                  <>
+                    <Send className="w-4 h-4 shrink-0" aria-hidden="true" />
+                    <span>Enviar al Cliente</span>
+                  </>
+                )}
+              </Button>
+            </div>
+          </div>
+        )}
+      </DialogContent>
+    </Dialog>
+  )
 }

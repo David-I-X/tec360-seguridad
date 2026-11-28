@@ -7,7 +7,9 @@ from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
 from datetime import datetime
 from io import BytesIO
+from unittest.mock import MagicMock
 from app.api.images import router
+from app.core.database import get_session
 from app.core.security import get_current_user
 from app.services.image_service import image_service
 
@@ -54,6 +56,7 @@ def images_app():
     """Crea una app FastAPI de prueba"""
     app = FastAPI()
     app.include_router(router)
+    app.dependency_overrides[get_session] = lambda: MagicMock()
     return app
 
 

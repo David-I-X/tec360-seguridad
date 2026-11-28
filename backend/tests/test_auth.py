@@ -1,7 +1,6 @@
 """
 Tests para autenticación — OTP, onboarding, /me
 """
-import pytest
 from tests.conftest import auth_header
 
 

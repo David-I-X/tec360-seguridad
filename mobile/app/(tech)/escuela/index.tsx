@@ -4,63 +4,92 @@ import {
   Text,
   StyleSheet,
   ScrollView,
-  TouchableOpacity,
+  Pressable,
   ActivityIndicator,
   RefreshControl,
   Image,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { type Href, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
-import { COLORS, NEU, RADIUS, GRADIENTS } from '@/constants/theme';
-import { NeuIcon, NeuCard, NeuWell } from '@/components/neu';
+import { OrvaLogo } from '@/components/brand/orva-logo';
+import {
+  DOCK_CLEARANCE,
+  MONO_FONT,
+  NEU,
+  RADIUS,
+  TABULAR_NUMS,
+  type ThemePalette,
+} from '@/constants/theme';
+import { useAppTheme } from '@/lib/theme-context';
+import {
+  NeuButton,
+  NeuIcon,
+  NeuFlatReadout,
+  StatusLed,
+  type LedTone,
+} from '@/components/neu';
 import {
   getCoursesList,
   getMyCoursesList,
-  CourseListItem,
+  type CourseListItem,
+  type MyCourseEnrollment,
   API_URL,
 } from '@/lib/api';
 
 type IconName = keyof typeof Ionicons.glyphMap;
 
-const CATEGORIES: { id: string; label: string; icon: IconName; color: string }[] = [
-  { id: 'all', label: 'Todos', icon: 'layers-outline', color: COLORS.primaryLight },
-  { id: 'basicos', label: 'Fundamentos', icon: 'shield-checkmark-outline', color: COLORS.green },
-  { id: 'gps_alarmas', label: 'GPS y Alarmas', icon: 'radio-outline', color: COLORS.primaryLight },
-  { id: 'dashcam', label: 'Dashcams HD', icon: 'videocam-outline', color: COLORS.blue },
-  { id: 'mecanica_basica', label: 'Mecánica y Redes', icon: 'hardware-chip-outline', color: COLORS.yellow },
-  { id: 'proveedor', label: 'Proveedores', icon: 'cube-outline', color: '#ec4899' },
+interface EnrolledCourseItem extends MyCourseEnrollment {
+  course?: Pick<CourseListItem, 'title' | 'slug' | 'lessons_count'> | null;
+}
+
+const CATEGORIES: { id: string; label: string; icon: IconName; led: LedTone }[] = [
+  { id: 'all', label: 'Todos', icon: 'layers-outline', led: 'violet' },
+  { id: 'basicos', label: 'Fundamentos', icon: 'shield-checkmark-outline', led: 'violet' },
+  { id: 'gps_alarmas', label: 'GPS y Alarmas', icon: 'radio-outline', led: 'violet' },
+  { id: 'dashcam', label: 'Dashcams HD', icon: 'videocam-outline', led: 'neutral' },
+  { id: 'mecanica_basica', label: 'Mecánica y Redes', icon: 'hardware-chip-outline', led: 'amber' },
+  { id: 'proveedor', label: 'Proveedores', icon: 'cube-outline', led: 'amber' },
 ];
 
-const DIFFICULTY_MAP: Record<string, { label: string; color: string }> = {
-  beginner: { label: 'Principiante', color: COLORS.green },
-  intermediate: { label: 'Intermedio', color: COLORS.yellow },
-  advanced: { label: 'Avanzado', color: COLORS.red },
+const DIFFICULTY_MAP: Record<string, { label: string; led: LedTone }> = {
+  beginner: { label: 'Principiante', led: 'violet' },
+  intermediate: { label: 'Intermedio', led: 'amber' },
+  advanced: { label: 'Avanzado', led: 'red' },
 };
 
 export default function EscuelaCatalogScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { palette, isDark } = useAppTheme();
+  const accentFg = isDark ? palette.text : palette.primary;
+  const raisedSmSurface = isDark ? NEU.raisedSm : NEU.raisedLight;
+  const insetSurface = isDark ? NEU.inset : NEU.insetLight;
+  const styles = useMemo(() => createStyles(palette, isDark), [palette, isDark]);
+
   const [courses, setCourses] = useState<CourseListItem[]>([]);
-  const [myCourses, setMyCourses] = useState<any[]>([]);
+  const [myCourses, setMyCourses] = useState<EnrolledCourseItem[]>([]);
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [onlyRequired, setOnlyRequired] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [loadError, setLoadError] = useState(false);
 
   const staticUrl = API_URL.replace(/\/api\/?$/, '');
 
   const loadData = useCallback(async () => {
+    setLoadError(false);
     try {
       const [allRes, myRes] = await Promise.all([
         getCoursesList(),
-        getMyCoursesList().catch(() => []),
+        getMyCoursesList().catch((): EnrolledCourseItem[] => []),
       ]);
       setCourses(allRes || []);
-      setMyCourses(myRes || []);
-    } catch (err) {
-      console.error('Error cargando cursos de Escuela Tec:', err);
+      setMyCourses((myRes as EnrolledCourseItem[]) || []);
+    } catch (err: unknown) {
+      console.error('Error cargando cursos de Escuela ORVA:', err);
+      setLoadError(true);
     } finally {
       setIsLoading(false);
       setRefreshing(false);
@@ -79,9 +108,11 @@ export default function EscuelaCatalogScreen() {
     });
   }, [courses, selectedCategory, onlyRequired]);
 
-  // Active in-progress course (first uncompleted)
   const activeEnrolled = useMemo(() => {
-    return myCourses.find((item) => !item.quiz_passed && item.progress_pct > 0) || myCourses[0];
+    return (
+      myCourses.find((item) => !item.quiz_passed && (item.progress_pct || 0) > 0) ||
+      myCourses[0]
+    );
   }, [myCourses]);
 
   const handleSelectCategory = (catId: string) => {
@@ -89,46 +120,71 @@ export default function EscuelaCatalogScreen() {
     setSelectedCategory(catId);
   };
 
-  const getThumbnailUri = (url?: string) => {
+  const getThumbnailUri = (url?: string | null) => {
     if (!url) return null;
     if (url.startsWith('http')) return url;
     return `${staticUrl}${url}`;
   };
 
+  const activeSlug = activeEnrolled?.course?.slug ?? activeEnrolled?.slug ?? '';
+  const activeTitle = activeEnrolled?.course?.title ?? activeEnrolled?.title ?? 'Curso actual';
+  const activeLessonsCount =
+    activeEnrolled?.course?.lessons_count ?? activeEnrolled?.lessons_count ?? 0;
+
   return (
     <View style={[styles.container, { paddingTop: insets.top }]}>
       {/* Top Header */}
       <View style={styles.header}>
-        <TouchableOpacity
+        <Pressable
           onPress={() => router.back()}
-          style={styles.backButton}
+          style={({ pressed }) => [
+            styles.backButton,
+            raisedSmSurface,
+            pressed && insetSurface,
+          ]}
           hitSlop={8}
+          accessibilityRole="button"
           accessibilityLabel="Volver"
         >
-          <Ionicons name="arrow-back" size={22} color={COLORS.text} />
-        </TouchableOpacity>
+          <Ionicons name="arrow-back" size={20} color={palette.text} />
+        </Pressable>
+
         <View style={styles.headerTitleWrap}>
-          <Text style={styles.headerTitle}>Escuela Tec</Text>
-          <Text style={styles.headerSubtitle}>Campus Técnico y Certificaciones</Text>
+          <OrvaLogo size="sm" badgeLabel="ESCUELA" />
+          <Text style={styles.headerSubtitle} numberOfLines={1}>
+            Campus Técnico y Certificaciones
+          </Text>
         </View>
-        <TouchableOpacity
+
+        <Pressable
           onPress={() => {
             Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
             setOnlyRequired(!onlyRequired);
           }}
-          style={[styles.filterRequiredBtn, onlyRequired && styles.filterRequiredBtnActive]}
+          style={({ pressed }) => [
+            styles.filterRequiredBtn,
+            onlyRequired ? insetSurface : raisedSmSurface,
+            pressed && insetSurface,
+          ]}
           hitSlop={6}
+          accessibilityRole="button"
+          accessibilityLabel="Filtrar cursos obligatorios"
+          accessibilityState={{ selected: onlyRequired }}
         >
+          <StatusLed tone={onlyRequired ? 'amber' : 'neutral'} />
           <Ionicons
             name={onlyRequired ? 'star' : 'star-outline'}
-            size={18}
-            color={onlyRequired ? COLORS.yellow : COLORS.textMuted}
+            size={16}
+            color={palette.text}
           />
-        </TouchableOpacity>
+        </Pressable>
       </View>
 
       <ScrollView
-        contentContainerStyle={styles.contentContainer}
+        contentContainerStyle={[
+          styles.contentContainer,
+          { paddingBottom: DOCK_CLEARANCE + insets.bottom },
+        ]}
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl
@@ -137,18 +193,18 @@ export default function EscuelaCatalogScreen() {
               setRefreshing(true);
               loadData();
             }}
-            tintColor={COLORS.primaryLight}
-            colors={[COLORS.primaryLight]}
+            tintColor={accentFg}
+            colors={[accentFg]}
           />
         }
       >
         {/* Active In-Progress Hero Banner */}
-        {activeEnrolled && (
-          <NeuCard style={styles.activeCourseCard}>
+        {activeEnrolled && activeSlug ? (
+          <NeuFlatReadout style={styles.activeCourseCard}>
             <View style={styles.activeCardHeader}>
               <View style={styles.activeTag}>
-                <View style={styles.activePulseDot} />
-                <Text style={styles.activeTagText}>En curso</Text>
+                <StatusLed tone="violet" />
+                <Text style={styles.activeTagText}>EN CURSO</Text>
               </View>
               <Text style={styles.activeProgressPercent}>
                 {Math.round(activeEnrolled.progress_pct || 0)}%
@@ -156,53 +212,62 @@ export default function EscuelaCatalogScreen() {
             </View>
 
             <Text style={styles.activeCourseTitle} numberOfLines={2}>
-              {activeEnrolled.course?.title || 'Curso actual'}
+              {activeTitle}
             </Text>
 
             <View style={styles.progressTrack}>
               <View
                 style={[
                   styles.progressFill,
-                  { width: `${Math.max(5, Math.min(100, activeEnrolled.progress_pct || 0))}%` },
+                  {
+                    width: `${Math.max(5, Math.min(100, activeEnrolled.progress_pct || 0))}%`,
+                  },
                 ]}
               />
             </View>
 
             <View style={styles.activeFooter}>
               <Text style={styles.activeFooterLessons}>
-                {activeEnrolled.completed_lessons || 0} de {activeEnrolled.course?.lessons_count || 0} lecciones
+                {activeEnrolled.completed_lessons || 0} de {activeLessonsCount} lecciones
               </Text>
-              <TouchableOpacity
-                style={styles.continueBtn}
+              <Pressable
+                style={({ pressed }) => [
+                  styles.continueBtn,
+                  raisedSmSurface,
+                  pressed && insetSurface,
+                ]}
                 onPress={() => {
                   Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
-                  router.push(`/(tech)/escuela/${activeEnrolled.course?.slug}` as any);
+                  router.push(`/(tech)/escuela/${activeSlug}` as unknown as Href);
                 }}
+                accessibilityRole="button"
+                accessibilityLabel={`Continuar curso ${activeTitle}`}
               >
+                <StatusLed tone="violet" />
                 <Text style={styles.continueBtnText}>Continuar</Text>
-                <Ionicons name="arrow-forward" size={14} color={COLORS.onPrimary} />
-              </TouchableOpacity>
+                <Ionicons name="arrow-forward" size={14} color={palette.text} />
+              </Pressable>
             </View>
-          </NeuCard>
-        )}
+          </NeuFlatReadout>
+        ) : null}
 
         {/* Motivational Stats Row */}
         <View style={styles.statsRow}>
-          <NeuWell style={styles.statBox}>
-            <Ionicons name="ribbon-outline" size={20} color={COLORS.primaryLight} />
+          <NeuFlatReadout style={styles.statBox}>
+            <Ionicons name="ribbon-outline" size={20} color={accentFg} />
             <Text style={styles.statNum}>{myCourses.filter((c) => c.quiz_passed).length}</Text>
             <Text style={styles.statLabel}>Aprobados</Text>
-          </NeuWell>
-          <NeuWell style={styles.statBox}>
-            <Ionicons name="book-outline" size={20} color={COLORS.blue} />
+          </NeuFlatReadout>
+          <NeuFlatReadout style={styles.statBox}>
+            <Ionicons name="book-outline" size={20} color={palette.text} />
             <Text style={styles.statNum}>{courses.length}</Text>
             <Text style={styles.statLabel}>Disponibles</Text>
-          </NeuWell>
-          <NeuWell style={styles.statBox}>
-            <Ionicons name="trophy-outline" size={20} color={COLORS.yellow} />
+          </NeuFlatReadout>
+          <NeuFlatReadout style={styles.statBox}>
+            <Ionicons name="trophy-outline" size={20} color={accentFg} />
             <Text style={styles.statNum}>100%</Text>
-            <Text style={styles.statLabel}>Rigor SENA</Text>
-          </NeuWell>
+            <Text style={styles.statLabel}>Rigor Técnico</Text>
+          </NeuFlatReadout>
         </View>
 
         {/* Category Horizontal Filter Pills */}
@@ -212,25 +277,36 @@ export default function EscuelaCatalogScreen() {
             horizontal
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={styles.categoryScroll}
+            accessibilityRole="radiogroup"
+            accessibilityLabel="Filtrar cursos por especialidad"
           >
             {CATEGORIES.map((cat) => {
               const isSelected = selectedCategory === cat.id;
               return (
-                <TouchableOpacity
+                <Pressable
                   key={cat.id}
                   onPress={() => handleSelectCategory(cat.id)}
-                  style={[styles.categoryChip, isSelected && styles.categoryChipSelected]}
-                  activeOpacity={0.8}
+                  style={({ pressed }) => [
+                    styles.categoryChip,
+                    isSelected ? insetSurface : raisedSmSurface,
+                    pressed && insetSurface,
+                  ]}
+                  accessibilityRole="radio"
+                  accessibilityLabel={cat.label}
+                  accessibilityState={{ selected: isSelected }}
                 >
-                  <Ionicons
-                    name={cat.icon}
-                    size={16}
-                    color={isSelected ? COLORS.onPrimary : cat.color}
-                  />
-                  <Text style={[styles.categoryChipLabel, isSelected && styles.categoryChipLabelSelected]}>
+                  <StatusLed tone={isSelected ? cat.led : 'neutral'} />
+                  <Ionicons name={cat.icon} size={15} color={palette.text} />
+                  <Text
+                    style={[
+                      styles.categoryChipLabel,
+                      isSelected && styles.categoryChipLabelSelected,
+                    ]}
+                    numberOfLines={1}
+                  >
                     {cat.label}
                   </Text>
-                </TouchableOpacity>
+                </Pressable>
               );
             })}
           </ScrollView>
@@ -245,39 +321,52 @@ export default function EscuelaCatalogScreen() {
 
           {isLoading ? (
             <View style={styles.loadingContainer}>
-              <ActivityIndicator size="large" color={COLORS.primaryLight} />
+              <ActivityIndicator size="large" color={accentFg} />
               <Text style={styles.loadingText}>Cargando catálogo técnico...</Text>
             </View>
+          ) : loadError && courses.length === 0 ? (
+            <NeuFlatReadout style={styles.emptyContainer}>
+              <StatusLed tone="red" />
+              <Text style={styles.emptyTitle}>No se pudo cargar el catálogo</Text>
+              <Text style={styles.emptySubtitle}>
+                Verifica tu conexión e intenta nuevamente.
+              </Text>
+              <View style={styles.retryActionWrap}>
+                <NeuButton label="Reintentar" icon="refresh-outline" onPress={loadData} />
+              </View>
+            </NeuFlatReadout>
           ) : filteredCourses.length === 0 ? (
-            <NeuWell style={styles.emptyContainer}>
-              <NeuIcon name="search-outline" size={56} color={COLORS.textMuted} inset />
+            <NeuFlatReadout style={styles.emptyContainer}>
+              <NeuIcon name="search-outline" size={56} color={palette.textMuted} inset />
               <Text style={styles.emptyTitle}>Sin cursos encontrados</Text>
               <Text style={styles.emptySubtitle}>
                 No hay cursos disponibles para el filtro seleccionado.
               </Text>
-            </NeuWell>
+            </NeuFlatReadout>
           ) : (
             filteredCourses.map((course) => {
               const diffConfig = DIFFICULTY_MAP[course.difficulty] || DIFFICULTY_MAP.beginner;
               const thumbUri = getThumbnailUri(course.thumbnail_url);
 
               return (
-                <TouchableOpacity
+                <Pressable
                   key={course.id}
-                  activeOpacity={0.88}
                   onPress={() => {
                     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
-                    router.push(`/(tech)/escuela/${course.slug}` as any);
+                    router.push(`/(tech)/escuela/${course.slug}` as unknown as Href);
                   }}
+                  style={({ pressed }) => [pressed && styles.cardPressed]}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Abrir curso ${course.title}`}
                 >
-                  <NeuCard style={styles.courseCard}>
+                  <NeuFlatReadout style={styles.courseCard}>
                     {/* Thumbnail / Header Area */}
                     <View style={styles.courseThumbContainer}>
                       {thumbUri ? (
                         <Image source={{ uri: thumbUri }} style={styles.courseThumbImage} />
                       ) : (
                         <View style={styles.courseThumbFallback}>
-                          <Ionicons name="hardware-chip-outline" size={36} color={COLORS.primaryLight} />
+                          <Ionicons name="hardware-chip-outline" size={36} color={palette.textMuted} />
                         </View>
                       )}
 
@@ -286,19 +375,18 @@ export default function EscuelaCatalogScreen() {
                         <View style={styles.categoryPill}>
                           <Text style={styles.categoryPillText}>{course.category.toUpperCase()}</Text>
                         </View>
-                        <View style={[styles.diffPill, { borderColor: diffConfig.color }]}>
-                          <Text style={[styles.diffPillText, { color: diffConfig.color }]}>
-                            {diffConfig.label}
-                          </Text>
+                        <View style={styles.diffPill}>
+                          <StatusLed tone={diffConfig.led} polarity="dark" />
+                          <Text style={styles.diffPillText}>{diffConfig.label}</Text>
                         </View>
                       </View>
 
-                      {course.is_required_for_technicians && (
+                      {course.is_required_for_technicians ? (
                         <View style={styles.requiredBadge}>
-                          <Ionicons name="star" size={11} color="#15171D" />
-                          <Text style={styles.requiredBadgeText}>Obligatorio SENA/Tec</Text>
+                          <Ionicons name="star" size={11} color={palette.onAmber} />
+                          <Text style={styles.requiredBadgeText}>Obligatorio ORVA</Text>
                         </View>
-                      )}
+                      ) : null}
                     </View>
 
                     {/* Content Body */}
@@ -316,20 +404,18 @@ export default function EscuelaCatalogScreen() {
                       {/* Meta Info: Hours, Lessons, Points */}
                       <View style={styles.courseMetaRow}>
                         <View style={styles.metaItem}>
-                          <Ionicons name="time-outline" size={13} color={COLORS.textMuted} />
+                          <Ionicons name="time-outline" size={13} color={palette.textMuted} />
                           <Text style={styles.metaText}>{course.estimated_hours}h</Text>
                         </View>
                         <View style={styles.metaDivider} />
                         <View style={styles.metaItem}>
-                          <Ionicons name="book-outline" size={13} color={COLORS.textMuted} />
+                          <Ionicons name="book-outline" size={13} color={palette.textMuted} />
                           <Text style={styles.metaText}>{course.lessons_count} lecciones</Text>
                         </View>
                         <View style={styles.metaDivider} />
                         <View style={styles.metaItem}>
-                          <Ionicons name="trophy-outline" size={13} color={COLORS.primaryLight} />
-                          <Text style={[styles.metaText, { color: COLORS.primaryLight, fontWeight: '700' }]}>
-                            +{course.rank_points_reward} pts
-                          </Text>
+                          <Ionicons name="trophy-outline" size={13} color={accentFg} />
+                          <Text style={styles.metaPointsText}>+{course.rank_points_reward} pts</Text>
                         </View>
                       </View>
 
@@ -337,7 +423,7 @@ export default function EscuelaCatalogScreen() {
                       <View style={styles.courseActionRow}>
                         {course.is_completed ? (
                           <View style={styles.completedBadge}>
-                            <Ionicons name="checkmark-circle" size={15} color={COLORS.green} />
+                            <StatusLed tone="violet" />
                             <Text style={styles.completedText}>Aprobado con 100%</Text>
                           </View>
                         ) : course.is_enrolled ? (
@@ -350,24 +436,32 @@ export default function EscuelaCatalogScreen() {
                                 ]}
                               />
                             </View>
-                            <Text style={styles.enrolledPctText}>{Math.round(course.progress_pct || 0)}%</Text>
+                            <Text style={styles.enrolledPctText}>
+                              {Math.round(course.progress_pct || 0)}%
+                            </Text>
                           </View>
                         ) : (
                           <Text style={styles.freeAccessText}>
-                            {course.is_paid ? `$${course.price.toLocaleString('es-CO')}` : 'Acceso gratuito'}
+                            {course.is_paid
+                              ? `$${course.price.toLocaleString('es-CO')}`
+                              : 'Acceso gratuito'}
                           </Text>
                         )}
 
                         <View style={styles.openBtn}>
                           <Text style={styles.openBtnText}>
-                            {course.is_completed ? 'Certificado' : course.is_enrolled ? 'Continuar' : 'Ver temario'}
+                            {course.is_completed
+                              ? 'Certificado'
+                              : course.is_enrolled
+                                ? 'Continuar'
+                                : 'Ver temario'}
                           </Text>
-                          <Ionicons name="chevron-forward" size={14} color={COLORS.primaryLight} />
+                          <Ionicons name="chevron-forward" size={14} color={accentFg} />
                         </View>
                       </View>
                     </View>
-                  </NeuCard>
-                </TouchableOpacity>
+                  </NeuFlatReadout>
+                </Pressable>
               );
             })
           )}
@@ -377,405 +471,432 @@ export default function EscuelaCatalogScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: COLORS.bg,
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 20,
-    paddingVertical: 14,
-    gap: 12,
-  },
-  backButton: {
-    ...NEU.raisedSm,
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  headerTitleWrap: {
-    flex: 1,
-  },
-  headerTitle: {
-    color: COLORS.text,
-    fontSize: 20,
-    fontWeight: '800',
-    letterSpacing: -0.4,
-  },
-  headerSubtitle: {
-    color: COLORS.textMuted,
-    fontSize: 12,
-    marginTop: 1,
-  },
-  filterRequiredBtn: {
-    ...NEU.raisedSm,
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  filterRequiredBtnActive: {
-    backgroundColor: 'rgba(251,191,36,0.12)',
-  },
-  contentContainer: {
-    paddingHorizontal: 20,
-    paddingBottom: 40,
-  },
+function createStyles(palette: ThemePalette, isDark: boolean) {
+  const accentFg = isDark ? palette.text : palette.primary;
+  return StyleSheet.create({
+    container: {
+      flex: 1,
+      backgroundColor: palette.bg,
+    },
+    header: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingHorizontal: 20,
+      paddingVertical: 14,
+      gap: 12,
+    },
+    backButton: {
+      width: 44,
+      height: 44,
+      borderRadius: RADIUS.round,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    headerTitleWrap: {
+      flex: 1,
+      gap: 2,
+    },
+    headerSubtitle: {
+      color: palette.textMuted,
+      fontSize: 12,
+    },
+    filterRequiredBtn: {
+      minWidth: 44,
+      height: 44,
+      paddingHorizontal: 10,
+      borderRadius: RADIUS.control,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 6,
+    },
+    contentContainer: {
+      paddingHorizontal: 20,
+    },
 
-  /* Active In-Progress Course */
-  activeCourseCard: {
-    padding: 16,
-    borderRadius: RADIUS.xl,
-    marginBottom: 20,
-    borderWidth: 1,
-    borderColor: 'rgba(139,92,246,0.25)',
-  },
-  activeCardHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 8,
-  },
-  activeTag: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: 'rgba(52,211,153,0.12)',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: RADIUS.round,
-  },
-  activePulseDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: COLORS.green,
-  },
-  activeTagText: {
-    color: COLORS.green,
-    fontSize: 11,
-    fontWeight: '700',
-  },
-  activeProgressPercent: {
-    color: COLORS.primaryLight,
-    fontSize: 13,
-    fontWeight: '800',
-  },
-  activeCourseTitle: {
-    color: COLORS.text,
-    fontSize: 16,
-    fontWeight: '700',
-    marginBottom: 12,
-  },
-  progressTrack: {
-    height: 6,
-    backgroundColor: COLORS.sunken,
-    borderRadius: 3,
-    overflow: 'hidden',
-    marginBottom: 12,
-  },
-  progressFill: {
-    height: '100%',
-    backgroundColor: COLORS.primary,
-    borderRadius: 3,
-  },
-  activeFooter: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  activeFooterLessons: {
-    color: COLORS.textMuted,
-    fontSize: 12,
-  },
-  continueBtn: {
-    backgroundColor: COLORS.primaryDark,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingVertical: 8,
-    paddingHorizontal: 14,
-    borderRadius: RADIUS.md,
-  },
-  continueBtnText: {
-    color: COLORS.onPrimary,
-    fontSize: 13,
-    fontWeight: '700',
-  },
+    /* Active In-Progress Course */
+    activeCourseCard: {
+      padding: 16,
+      marginBottom: 20,
+    },
+    activeCardHeader: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      marginBottom: 8,
+    },
+    activeTag: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+    },
+    activeTagText: {
+      color: palette.text,
+      fontFamily: MONO_FONT,
+      fontSize: 11,
+      fontWeight: '800',
+      letterSpacing: 0.6,
+    },
+    activeProgressPercent: {
+      color: accentFg,
+      fontFamily: MONO_FONT,
+      ...TABULAR_NUMS,
+      fontSize: 13,
+      fontWeight: '800',
+    },
+    activeCourseTitle: {
+      color: palette.text,
+      fontSize: 16,
+      fontWeight: '700',
+      marginBottom: 12,
+    },
+    progressTrack: {
+      height: 6,
+      backgroundColor: palette.sunken,
+      borderRadius: RADIUS.none,
+      overflow: 'hidden',
+      marginBottom: 12,
+      borderWidth: 1,
+      borderColor: palette.borderNeutral,
+    },
+    progressFill: {
+      height: '100%',
+      backgroundColor: accentFg,
+      borderRadius: RADIUS.none,
+    },
+    activeFooter: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      gap: 10,
+    },
+    activeFooterLessons: {
+      color: palette.textMuted,
+      fontFamily: MONO_FONT,
+      ...TABULAR_NUMS,
+      fontSize: 12,
+      flex: 1,
+    },
+    continueBtn: {
+      minHeight: 44,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      paddingVertical: 10,
+      paddingHorizontal: 14,
+      borderRadius: RADIUS.control,
+    },
+    continueBtnText: {
+      color: palette.text,
+      fontSize: 13,
+      fontWeight: '700',
+    },
 
-  /* Stats Row */
-  statsRow: {
-    flexDirection: 'row',
-    gap: 10,
-    marginBottom: 22,
-  },
-  statBox: {
-    flex: 1,
-    alignItems: 'center',
-    paddingVertical: 12,
-    borderRadius: RADIUS.lg,
-    gap: 3,
-  },
-  statNum: {
-    color: COLORS.text,
-    fontSize: 16,
-    fontWeight: '800',
-    marginTop: 2,
-  },
-  statLabel: {
-    color: COLORS.textMuted,
-    fontSize: 10,
-    fontWeight: '600',
-  },
+    /* Stats Row */
+    statsRow: {
+      flexDirection: 'row',
+      gap: 10,
+      marginBottom: 22,
+    },
+    statBox: {
+      flex: 1,
+      alignItems: 'center',
+      paddingVertical: 12,
+      gap: 3,
+    },
+    statNum: {
+      color: palette.text,
+      fontFamily: MONO_FONT,
+      ...TABULAR_NUMS,
+      fontSize: 16,
+      fontWeight: '800',
+      marginTop: 2,
+    },
+    statLabel: {
+      color: palette.textMuted,
+      fontSize: 11,
+      fontWeight: '600',
+    },
 
-  /* Category Scroll */
-  categorySection: {
-    marginBottom: 20,
-  },
-  sectionHeaderTitle: {
-    color: COLORS.text,
-    fontSize: 17,
-    fontWeight: '800',
-    letterSpacing: -0.3,
-    marginBottom: 12,
-  },
-  categoryScroll: {
-    gap: 8,
-  },
-  categoryChip: {
-    ...NEU.raisedSm,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingVertical: 9,
-    paddingHorizontal: 14,
-    borderRadius: RADIUS.round,
-    backgroundColor: COLORS.surface,
-  },
-  categoryChipSelected: {
-    backgroundColor: COLORS.primaryDark,
-  },
-  categoryChipLabel: {
-    color: COLORS.textSecondary,
-    fontSize: 13,
-    fontWeight: '600',
-  },
-  categoryChipLabelSelected: {
-    color: COLORS.onPrimary,
-    fontWeight: '700',
-  },
+    /* Category Scroll */
+    categorySection: {
+      marginBottom: 20,
+    },
+    sectionHeaderTitle: {
+      color: palette.text,
+      fontSize: 17,
+      fontWeight: '800',
+      letterSpacing: -0.3,
+      marginBottom: 12,
+    },
+    categoryScroll: {
+      gap: 8,
+      paddingVertical: 4,
+    },
+    categoryChip: {
+      minHeight: 44,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      paddingVertical: 10,
+      paddingHorizontal: 14,
+      borderRadius: RADIUS.control,
+    },
+    categoryChipLabel: {
+      color: palette.textSecondary,
+      fontSize: 13,
+      fontWeight: '600',
+    },
+    categoryChipLabelSelected: {
+      color: palette.text,
+      fontWeight: '800',
+    },
 
-  /* Catalog */
-  catalogSection: {
-    gap: 16,
-  },
-  catalogHeaderRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  catalogCountText: {
-    color: COLORS.textMuted,
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  loadingContainer: {
-    paddingVertical: 40,
-    alignItems: 'center',
-    gap: 10,
-  },
-  loadingText: {
-    color: COLORS.textMuted,
-    fontSize: 13,
-  },
-  emptyContainer: {
-    padding: 30,
-    alignItems: 'center',
-    borderRadius: RADIUS.xl,
-    gap: 8,
-  },
-  emptyTitle: {
-    color: COLORS.text,
-    fontSize: 16,
-    fontWeight: '700',
-    marginTop: 8,
-  },
-  emptySubtitle: {
-    color: COLORS.textMuted,
-    fontSize: 13,
-    textAlign: 'center',
-  },
+    /* Catalog */
+    catalogSection: {
+      gap: 16,
+    },
+    catalogHeaderRow: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+    },
+    catalogCountText: {
+      color: palette.textMuted,
+      fontFamily: MONO_FONT,
+      ...TABULAR_NUMS,
+      fontSize: 12,
+      fontWeight: '700',
+    },
+    loadingContainer: {
+      paddingVertical: 40,
+      alignItems: 'center',
+      gap: 10,
+    },
+    loadingText: {
+      color: palette.textMuted,
+      fontSize: 13,
+    },
+    emptyContainer: {
+      padding: 30,
+      alignItems: 'center',
+      gap: 8,
+    },
+    emptyTitle: {
+      color: palette.text,
+      fontSize: 16,
+      fontWeight: '700',
+      marginTop: 8,
+    },
+    emptySubtitle: {
+      color: palette.textMuted,
+      fontSize: 13,
+      textAlign: 'center',
+    },
+    retryActionWrap: {
+      width: '100%',
+      marginTop: 8,
+    },
 
-  /* Course Card */
-  courseCard: {
-    borderRadius: RADIUS.xl,
-    overflow: 'hidden',
-  },
-  courseThumbContainer: {
-    height: 120,
-    width: '100%',
-    backgroundColor: COLORS.sunken,
-    position: 'relative',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  courseThumbImage: {
-    width: '100%',
-    height: '100%',
-    resizeMode: 'cover',
-  },
-  courseThumbFallback: {
-    width: '100%',
-    height: '100%',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#1E212B',
-  },
-  badgeOverlay: {
-    position: 'absolute',
-    top: 10,
-    left: 10,
-    right: 10,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-  },
-  categoryPill: {
-    backgroundColor: 'rgba(15,17,23,0.82)',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
-  },
-  categoryPillText: {
-    color: COLORS.primaryLight,
-    fontSize: 10,
-    fontWeight: '800',
-    letterSpacing: 0.5,
-  },
-  diffPill: {
-    backgroundColor: 'rgba(15,17,23,0.82)',
-    borderWidth: 1,
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 6,
-  },
-  diffPillText: {
-    fontSize: 10,
-    fontWeight: '700',
-  },
-  requiredBadge: {
-    position: 'absolute',
-    bottom: 8,
-    left: 10,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: COLORS.yellow,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
-  },
-  requiredBadgeText: {
-    color: '#15171D',
-    fontSize: 10,
-    fontWeight: '800',
-  },
+    /* Course Card */
+    cardPressed: {
+      opacity: 0.92,
+    },
+    courseCard: {
+      overflow: 'hidden',
+    },
+    courseThumbContainer: {
+      height: 120,
+      width: '100%',
+      backgroundColor: palette.sunken,
+      position: 'relative',
+      justifyContent: 'center',
+      alignItems: 'center',
+      borderBottomWidth: 1,
+      borderBottomColor: palette.borderNeutral,
+    },
+    courseThumbImage: {
+      width: '100%',
+      height: '100%',
+      resizeMode: 'cover',
+    },
+    courseThumbFallback: {
+      width: '100%',
+      height: '100%',
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: palette.sunken,
+    },
+    badgeOverlay: {
+      position: 'absolute',
+      top: 10,
+      left: 10,
+      right: 10,
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+    },
+    categoryPill: {
+      backgroundColor: palette.obsidian,
+      borderWidth: 1,
+      borderColor: palette.borderNeutral,
+      paddingHorizontal: 8,
+      paddingVertical: 4,
+      borderRadius: RADIUS.sharp,
+    },
+    categoryPillText: {
+      color: palette.onPrimary,
+      fontFamily: MONO_FONT,
+      fontSize: 10,
+      fontWeight: '800',
+      letterSpacing: 0.5,
+    },
+    diffPill: {
+      backgroundColor: palette.obsidian,
+      borderWidth: 1,
+      borderColor: palette.borderNeutral,
+      paddingHorizontal: 8,
+      paddingVertical: 3,
+      borderRadius: RADIUS.sharp,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+    },
+    diffPillText: {
+      color: palette.onPrimary,
+      fontSize: 10,
+      fontWeight: '700',
+    },
+    requiredBadge: {
+      position: 'absolute',
+      bottom: 8,
+      left: 10,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+      backgroundColor: palette.amber,
+      borderWidth: 1,
+      borderColor: isDark ? palette.borderNeutral : palette.obsidian,
+      paddingHorizontal: 8,
+      paddingVertical: 3,
+      borderRadius: RADIUS.sharp,
+    },
+    requiredBadgeText: {
+      color: palette.onAmber,
+      fontSize: 10,
+      fontWeight: '800',
+    },
 
-  courseCardBody: {
-    padding: 16,
-    gap: 10,
-  },
-  courseTitle: {
-    color: COLORS.text,
-    fontSize: 16,
-    fontWeight: '800',
-    lineHeight: 22,
-  },
-  courseDesc: {
-    color: COLORS.textSecondary,
-    fontSize: 12,
-    lineHeight: 17,
-  },
-  courseMetaRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingVertical: 4,
-  },
-  metaItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  metaText: {
-    color: COLORS.textMuted,
-    fontSize: 12,
-  },
-  metaDivider: {
-    width: 3,
-    height: 3,
-    borderRadius: 1.5,
-    backgroundColor: COLORS.border,
-  },
-  courseActionRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingTop: 10,
-    borderTopWidth: 1,
-    borderTopColor: COLORS.border,
-  },
-  completedBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-  },
-  completedText: {
-    color: COLORS.green,
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  enrolledRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    flex: 1,
-    marginRight: 12,
-  },
-  enrolledTrack: {
-    flex: 1,
-    height: 5,
-    backgroundColor: COLORS.sunken,
-    borderRadius: 3,
-    overflow: 'hidden',
-  },
-  enrolledFill: {
-    height: '100%',
-    backgroundColor: COLORS.primaryLight,
-    borderRadius: 3,
-  },
-  enrolledPctText: {
-    color: COLORS.primaryLight,
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  freeAccessText: {
-    color: COLORS.green,
-    fontSize: 13,
-    fontWeight: '700',
-  },
-  openBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 3,
-  },
-  openBtnText: {
-    color: COLORS.primaryLight,
-    fontSize: 13,
-    fontWeight: '700',
-  },
-});
+    courseCardBody: {
+      padding: 16,
+      gap: 10,
+    },
+    courseTitle: {
+      color: palette.text,
+      fontSize: 16,
+      fontWeight: '800',
+      lineHeight: 22,
+    },
+    courseDesc: {
+      color: palette.textSecondary,
+      fontSize: 12,
+      lineHeight: 17,
+    },
+    courseMetaRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      paddingVertical: 4,
+    },
+    metaItem: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+    },
+    metaText: {
+      color: palette.textMuted,
+      fontFamily: MONO_FONT,
+      ...TABULAR_NUMS,
+      fontSize: 12,
+    },
+    metaPointsText: {
+      color: accentFg,
+      fontFamily: MONO_FONT,
+      ...TABULAR_NUMS,
+      fontSize: 12,
+      fontWeight: '700',
+    },
+    metaDivider: {
+      width: 3,
+      height: 3,
+      borderRadius: RADIUS.none,
+      backgroundColor: palette.borderNeutral,
+    },
+    courseActionRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingTop: 10,
+      borderTopWidth: 1,
+      borderTopColor: palette.borderNeutral,
+    },
+    completedBadge: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+    },
+    completedText: {
+      color: palette.text,
+      fontFamily: MONO_FONT,
+      ...TABULAR_NUMS,
+      fontSize: 12,
+      fontWeight: '700',
+    },
+    enrolledRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      flex: 1,
+      marginRight: 12,
+    },
+    enrolledTrack: {
+      flex: 1,
+      height: 5,
+      backgroundColor: palette.sunken,
+      borderRadius: RADIUS.none,
+      overflow: 'hidden',
+      borderWidth: 1,
+      borderColor: palette.borderNeutral,
+    },
+    enrolledFill: {
+      height: '100%',
+      backgroundColor: accentFg,
+      borderRadius: RADIUS.none,
+    },
+    enrolledPctText: {
+      color: accentFg,
+      fontFamily: MONO_FONT,
+      ...TABULAR_NUMS,
+      fontSize: 12,
+      fontWeight: '700',
+    },
+    freeAccessText: {
+      color: accentFg,
+      fontFamily: MONO_FONT,
+      ...TABULAR_NUMS,
+      fontSize: 13,
+      fontWeight: '700',
+    },
+    openBtn: {
+      minHeight: 44,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 3,
+    },
+    openBtnText: {
+      color: accentFg,
+      fontSize: 13,
+      fontWeight: '700',
+    },
+  });
+}

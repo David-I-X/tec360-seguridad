@@ -1,27 +1,60 @@
-import React, { useEffect, useState, useCallback, useRef } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  View, Text, StyleSheet, TouchableOpacity, ActivityIndicator,
-  ScrollView, Image, Linking, Animated,
+  ActivityIndicator,
+  Animated,
+  Image,
+  Linking,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
 } from 'react-native';
-import { useRouter, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { LinearGradient } from 'expo-linear-gradient';
 import AnimatedRn, {
-  useSharedValue, useAnimatedStyle, withRepeat, withTiming, withSequence,
+  useAnimatedStyle,
+  useSharedValue,
+  withRepeat,
+  withSequence,
+  withTiming,
 } from 'react-native-reanimated';
-import { useAuth } from '@/lib/auth-context';
-import { getServiceById, getAuthToken, API_URL, fetchWithAuth } from '@/lib/api';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { NeuButton, StatusLed } from '@/components/neu';
+import ServiceProgressStepper from '@/components/service/ServiceProgressStepper';
+import {
+  COLORS,
+  DOCK_CLEARANCE,
+  MONO_FONT,
+  NEU,
+  RADIUS,
+  TABULAR_NUMS,
+} from '@/constants/theme';
+import { API_URL, fetchWithAuth, getAuthToken, getServiceById } from '@/lib/api';
+import { useAppTheme } from '@/lib/theme-context';
 import { serviceWebSocket } from '@/lib/websocket';
 
-const STATUS_STEPS = [
-  { key: 'assigned', label: 'Técnico asignado', emoji: '🔔' },
-  { key: 'en_route', label: 'En camino', emoji: '🚗' },
-  { key: 'arrived', label: 'Llegó', emoji: '📍' },
-  { key: 'in_progress', label: 'Trabajando', emoji: '🔧' },
-  { key: 'completed', label: 'Completado', emoji: '✅' },
-];
+interface WaitingTechnician {
+  id?: string;
+  full_name?: string;
+  avatar_url?: string | null;
+  average_rating?: number | null;
+  phone?: string;
+}
 
-// ─── ETA Progress Bar ──────────────────────────────────────────────
+interface WaitingServiceData {
+  id: string;
+  title?: string;
+  status: string;
+  service_address?: string;
+  service_city?: string;
+  vehicle_type?: string;
+  vehicle_model?: string;
+  vehicle_plate?: string;
+  technician_id?: string;
+  technician?: WaitingTechnician | null;
+}
+
 interface EtaData {
   eta_seconds: number;
   eta_minutes: number;
@@ -29,42 +62,50 @@ interface EtaData {
   distance_text: string | null;
 }
 
-function EtaProgressBar({ serviceId, techLat, techLon, status }: {
+function EtaProgressBar({
+  serviceId,
+  techLat,
+  techLon,
+  status,
+}: {
   serviceId: string;
   techLat?: number;
   techLon?: number;
   status: string;
 }) {
+  const { palette, polarity, isDark } = useAppTheme();
   const [eta, setEta] = useState<EtaData | null>(null);
   const [elapsedSec, setElapsedSec] = useState(0);
   const progressAnim = useRef(new Animated.Value(0)).current;
   const startTimeRef = useRef<number>(Date.now());
 
-  // Fetch ETA from backend
+  const accentFg = isDark ? palette.text : palette.primary;
+  const raisedCardStyle = polarity === 'light' ? NEU.raisedLight : NEU.raised;
+
   const fetchEta = useCallback(async () => {
-    if (!techLat || !techLon) return;
+    if (!techLat || !techLon || !serviceId) return;
     try {
       const res = await fetchWithAuth(
         `/services/${serviceId}/eta?tech_lat=${techLat}&tech_lon=${techLon}`
       );
       if (res.ok) {
-        const data: EtaData = await res.json();
+        const data = (await res.json()) as EtaData;
         setEta(data);
         startTimeRef.current = Date.now();
         setElapsedSec(0);
       }
-    } catch (e) { /* silent */ }
+    } catch {
+      // Silent network retry on next interval
+    }
   }, [serviceId, techLat, techLon]);
 
   useEffect(() => {
     if (status !== 'en_route') return;
     fetchEta();
-    // Refresh ETA every 45 seconds as tech moves
     const etaInterval = setInterval(fetchEta, 45000);
     return () => clearInterval(etaInterval);
   }, [status, fetchEta]);
 
-  // Tick elapsed seconds for smooth bar
   useEffect(() => {
     if (status !== 'en_route') return;
     const tick = setInterval(() => {
@@ -73,29 +114,52 @@ function EtaProgressBar({ serviceId, techLat, techLon, status }: {
     return () => clearInterval(tick);
   }, [status]);
 
-  // Animate progress bar
   useEffect(() => {
     if (!eta) return;
     const totalSec = eta.eta_seconds || 1200;
-    const progress = Math.min(elapsedSec / totalSec, 0.98); // never fully 100 until arrived
+    const progress = Math.min(elapsedSec / totalSec, 0.98);
     Animated.timing(progressAnim, {
       toValue: progress,
       duration: 1000,
       useNativeDriver: false,
     }).start();
-  }, [elapsedSec, eta]);
+  }, [elapsedSec, eta, progressAnim]);
 
   if (status === 'arrived') {
     return (
-      <LinearGradient colors={['#064e3b', '#065f46']} style={styles.etaCard}>
+      <View
+        style={[
+          styles.etaCard,
+          raisedCardStyle,
+          {
+            backgroundColor: palette.surface,
+            borderColor: palette.border,
+            borderLeftColor: COLORS.primary,
+          },
+        ]}
+      >
         <View style={styles.etaRow}>
-          <Ionicons name="location" size={22} color="#34d399" />
-          <Text style={styles.etaArrived}>¡El técnico llegó!</Text>
+          <View
+            style={[
+              styles.etaCarIcon,
+              { backgroundColor: palette.bgFlat, borderColor: palette.border },
+            ]}
+          >
+            <Ionicons name="location" size={18} color={accentFg} />
+          </View>
+          <Text style={[styles.etaArrived, { color: palette.text }]}>
+            El técnico llegó al lugar
+          </Text>
         </View>
-        <View style={[styles.etaBarTrack]}>
-          <View style={[styles.etaBarFill, { width: '100%', backgroundColor: '#34d399' }]} />
+        <View
+          style={[
+            styles.etaBarTrack,
+            { backgroundColor: palette.bgFlat, borderColor: palette.border },
+          ]}
+        >
+          <View style={[styles.etaBarFill, { width: '100%', backgroundColor: accentFg }]} />
         </View>
-      </LinearGradient>
+      </View>
     );
   }
 
@@ -106,37 +170,64 @@ function EtaProgressBar({ serviceId, techLat, techLon, status }: {
     : null;
 
   return (
-    <LinearGradient colors={['#1e1b4b', '#1e3a5f']} style={styles.etaCard}>
-      {/* Top row */}
+    <View
+      style={[
+        styles.etaCard,
+        raisedCardStyle,
+        {
+          backgroundColor: palette.surface,
+          borderColor: palette.border,
+          borderLeftColor: COLORS.amber,
+        },
+      ]}
+    >
       <View style={styles.etaRow}>
-        <View style={styles.etaCarIcon}>
-          <Ionicons name="car" size={18} color="#60a5fa" />
+        <View
+          style={[
+            styles.etaCarIcon,
+            { backgroundColor: palette.bgFlat, borderColor: palette.border },
+          ]}
+        >
+          <Ionicons name="car" size={18} color={isDark ? COLORS.amber : accentFg} />
         </View>
-        <View style={{ flex: 1 }}>
-          <Text style={styles.etaLabel}>Técnico en camino</Text>
-          {eta && (
-            <Text style={styles.etaTimeText}>
-              {remainingMin !== null
-                ? `~${remainingMin} min de espera`
-                : eta.eta_text}
+        <View style={styles.flexOne}>
+          <Text style={[styles.etaLabel, { color: palette.textSecondary }]}>TÉCNICO EN CAMINO</Text>
+          {eta ? (
+            <Text style={[styles.etaTimeText, TABULAR_NUMS, { color: palette.text }]}>
+              {remainingMin !== null ? `~${remainingMin} min de espera` : eta.eta_text}
               {eta.distance_text ? ` · ${eta.distance_text}` : ''}
             </Text>
+          ) : (
+            <Text style={[styles.etaLoading, { color: palette.textSecondary }]}>
+              Calculando ruta...
+            </Text>
           )}
-          {!eta && <Text style={styles.etaLoading}>Calculando ruta...</Text>}
         </View>
-        {eta && (
-          <View style={styles.etaBadge}>
-            <Text style={styles.etaBadgeText}>{eta.eta_text}</Text>
+        {eta ? (
+          <View
+            style={[
+              styles.etaBadge,
+              { backgroundColor: palette.bgFlat, borderColor: palette.border },
+            ]}
+          >
+            <Text style={[styles.etaBadgeText, TABULAR_NUMS, { color: palette.text }]}>
+              {eta.eta_text}
+            </Text>
           </View>
-        )}
+        ) : null}
       </View>
 
-      {/* Progress bar */}
-      <View style={styles.etaBarTrack}>
+      <View
+        style={[
+          styles.etaBarTrack,
+          { backgroundColor: palette.bgFlat, borderColor: palette.border },
+        ]}
+      >
         <Animated.View
           style={[
             styles.etaBarFill,
             {
+              backgroundColor: accentFg,
               width: progressAnim.interpolate({
                 inputRange: [0, 1],
                 outputRange: ['0%', '100%'],
@@ -144,63 +235,83 @@ function EtaProgressBar({ serviceId, techLat, techLon, status }: {
             },
           ]}
         />
-        {/* Animated car dot */}
         <Animated.View
           style={[
             styles.etaCarDot,
             {
+              backgroundColor: palette.surface,
+              borderColor: palette.border,
               left: progressAnim.interpolate({
                 inputRange: [0, 1],
-                outputRange: ['0%', '94%'],
+                outputRange: ['0%', '90%'],
               }),
             },
           ]}
         >
-          <Text style={{ fontSize: 12 }}>🚗</Text>
+          <Ionicons name="car" size={13} color={accentFg} />
         </Animated.View>
       </View>
 
       <View style={styles.etaFooter}>
-        <Text style={styles.etaFooterText}>📍 Origen</Text>
-        <Text style={styles.etaFooterText}>Destino 🏁</Text>
+        <View style={styles.etaFooterItem}>
+          <Ionicons name="location-outline" size={12} color={palette.textSecondary} />
+          <Text style={[styles.etaFooterText, { color: palette.textSecondary }]}>Origen</Text>
+        </View>
+        <View style={styles.etaFooterItem}>
+          <Text style={[styles.etaFooterText, { color: palette.textSecondary }]}>Destino</Text>
+          <Ionicons name="flag-outline" size={12} color={palette.textSecondary} />
+        </View>
       </View>
-    </LinearGradient>
+    </View>
   );
 }
 
-// ─── Main Screen ──────────────────────────────────────────────────
 export default function WaitingScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { user } = useAuth();
-  const [service, setService] = useState<any>(null);
+  const { palette, polarity, isDark } = useAppTheme();
+
+  const [service, setService] = useState<WaitingServiceData | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [techLocation, setTechLocation] = useState<{ lat: number; lon: number } | null>(null);
 
-  // Pulse animation
+  const accentFg = isDark ? palette.text : palette.primary;
+  const raisedCardStyle = polarity === 'light' ? NEU.raisedLight : NEU.raised;
+  const raisedSmSurface = isDark ? NEU.raisedSm : NEU.raisedLight;
+  const insetSurface = isDark ? NEU.inset : NEU.insetLight;
+
   const pulse = useSharedValue(1);
   useEffect(() => {
-    pulse.value = withRepeat(withSequence(
-      withTiming(1.15, { duration: 1000 }),
-      withTiming(1, { duration: 1000 }),
-    ), -1, true);
-  }, []);
+    pulse.value = withRepeat(
+      withSequence(withTiming(1.12, { duration: 1000 }), withTiming(1, { duration: 1000 })),
+      -1,
+      true
+    );
+  }, [pulse]);
   const pulseStyle = useAnimatedStyle(() => ({ transform: [{ scale: pulse.value }] }));
 
   const loadService = useCallback(async () => {
+    if (!id) {
+      setIsLoading(false);
+      return;
+    }
     try {
-      const data = await getServiceById(id!);
+      const data = await getServiceById<
+        { service?: WaitingServiceData } & WaitingServiceData
+      >(id);
       setService(data.service || data);
-    } catch (e) {
-      console.error(e);
+    } catch (e: unknown) {
+      console.error('[Waiting] Error loading service:', e);
     } finally {
       setIsLoading(false);
     }
   }, [id]);
 
-  useEffect(() => { loadService(); }, [loadService]);
+  useEffect(() => {
+    loadService();
+  }, [loadService]);
 
-  // WebSocket for real-time updates
   useEffect(() => {
     if (!id) return;
     let unsubscribe: (() => void) | undefined;
@@ -211,15 +322,19 @@ export default function WaitingScreen() {
 
       serviceWebSocket.connect(id, token);
       unsubscribe = serviceWebSocket.onMessage((msg) => {
-        if (msg.type === 'status_update') {
-          setService((prev: any) => prev ? { ...prev, status: msg.data.status } : prev);
-          if (['in_progress'].includes(msg.data.status)) {
-            router.push(`/(client)/service/${id}` as any);
+        if (msg.type === 'status_update' && msg.data?.status) {
+          const nextStatus = msg.data.status;
+          setService((prev) => (prev ? { ...prev, status: nextStatus } : prev));
+          if (['in_progress'].includes(nextStatus)) {
+            router.push(`/(client)/service/${id}` as Href);
           }
         }
-        // Capture tech location from WebSocket
-        if (msg.type === 'location_update') {
-          setTechLocation({ lat: msg.data.lat, lon: msg.data.lon });
+        if (msg.type === 'location_update' && msg.data) {
+          const lat = Number(msg.data.lat);
+          const lon = Number(msg.data.lon ?? msg.data.lng);
+          if (Number.isFinite(lat) && Number.isFinite(lon)) {
+            setTechLocation({ lat, lon });
+          }
         }
       });
     })();
@@ -232,234 +347,408 @@ export default function WaitingScreen() {
 
   if (isLoading) {
     return (
-      <View style={styles.centered}>
-        <ActivityIndicator size="large" color="#8b5cf6" />
+      <View style={[styles.centered, { backgroundColor: palette.bg }]}>
+        <ActivityIndicator size="large" color={accentFg} />
       </View>
     );
   }
 
   const tech = service?.technician;
-  const currentStep = STATUS_STEPS.findIndex(s => s.key === service?.status);
   const staticUrl = API_URL.replace(/\/api\/?$/, '');
   const isEnRoute = service?.status === 'en_route';
   const isArrived = service?.status === 'arrived';
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={{ paddingBottom: 100 }}>
+    <ScrollView
+      style={[styles.container, { backgroundColor: palette.bg }]}
+      contentContainerStyle={{
+        paddingTop: Math.max(insets.top, 16) + 8,
+        paddingBottom: DOCK_CLEARANCE,
+      }}
+    >
       {/* Header */}
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()}>
-          <Ionicons name="arrow-back" size={24} color="#f0f0f5" />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>Estado del Servicio</Text>
-        <View style={{ width: 24 }} />
+        <Pressable
+          onPress={() => router.back()}
+          accessibilityRole="button"
+          accessibilityLabel="Volver atrás"
+          style={({ pressed }) => [
+            styles.backBtn,
+            {
+              backgroundColor: palette.surface,
+              borderColor: palette.border,
+              opacity: pressed ? 0.85 : 1,
+            },
+          ]}
+        >
+          <Ionicons name="arrow-back" size={20} color={palette.text} />
+        </Pressable>
+        <Text style={[styles.headerTitle, { color: palette.text }]}>Estado del Servicio</Text>
+        <View style={styles.headerSpacer} />
       </View>
 
-      {/* Radar animation */}
+      {/* Radar Status Indicator */}
       <View style={styles.radarContainer}>
-        <AnimatedRn.View style={[styles.radarOuter, pulseStyle]}>
-          <LinearGradient colors={['#8b5cf6', '#a855f7']} style={styles.radarInner}>
-            <Text style={styles.radarEmoji}>{isEnRoute ? '🚗' : isArrived ? '📍' : '🛡️'}</Text>
-          </LinearGradient>
+        <AnimatedRn.View
+          style={[styles.radarOuter, { borderColor: palette.border }, pulseStyle]}
+        >
+          <View style={[styles.radarInner, raisedSmSurface]}>
+            <Ionicons
+              name={isEnRoute ? 'car-outline' : isArrived ? 'location-outline' : 'shield-outline'}
+              size={28}
+              color={accentFg}
+            />
+          </View>
         </AnimatedRn.View>
-        <Text style={styles.radarText}>
-          {service?.status === 'pending' ? 'Buscando técnicos disponibles...' :
-            service?.status === 'assigned' ? 'Técnico asignado — preparándose' :
-              service?.status === 'en_route' ? '¡Tu técnico viene en camino!' :
-                service?.status === 'arrived' ? '¡Tu técnico llegó al lugar!' :
-                  'Servicio en progreso'}
-        </Text>
+        <View style={styles.radarLabelRow}>
+          <StatusLed tone={isEnRoute ? 'amber' : 'violet'} polarity={polarity} />
+          <Text style={[styles.radarText, { color: palette.text }]}>
+            {service?.status === 'pending'
+              ? 'Buscando técnicos disponibles...'
+              : service?.status === 'assigned'
+                ? 'Técnico asignado — preparándose'
+                : service?.status === 'en_route'
+                  ? 'Tu técnico viene en camino'
+                  : service?.status === 'arrived'
+                    ? 'Tu técnico llegó al lugar'
+                    : 'Servicio en progreso'}
+          </Text>
+        </View>
       </View>
 
-      {/* ⭐ ETA Bar — only when en_route or arrived */}
-      {(isEnRoute || isArrived) && (
+      {(isEnRoute || isArrived) && id ? (
         <EtaProgressBar
-          serviceId={id!}
+          serviceId={id}
           techLat={techLocation?.lat}
           techLon={techLocation?.lon}
-          status={service?.status}
+          status={service?.status ?? ''}
         />
-      )}
+      ) : null}
 
       {/* Status Stepper */}
-      <View style={styles.stepperCard}>
-        {STATUS_STEPS.map((step, i) => {
-          const done = i < currentStep;
-          const active = i === currentStep;
-          return (
-            <View key={step.key} style={[styles.stepRow, { opacity: i > currentStep ? 0.3 : 1 }]}>
-              <View style={[styles.stepCircle, done && styles.stepDone, active && styles.stepActive]}>
-                {done ? <Ionicons name="checkmark" size={14} color="#fff" /> : <Text style={styles.stepEmoji}>{step.emoji}</Text>}
-              </View>
-              <Text style={[styles.stepText, active && styles.stepTextActive]}>{step.label}</Text>
-              {i < STATUS_STEPS.length - 1 && <View style={[styles.stepLine, done && styles.stepLineDone]} />}
-            </View>
-          );
-        })}
+      <View
+        style={[
+          styles.stepperCard,
+          raisedCardStyle,
+          { backgroundColor: palette.surface, borderColor: palette.border },
+        ]}
+      >
+        <ServiceProgressStepper status={service?.status ?? 'assigned'} compactLabels />
       </View>
 
       {/* Technician Card */}
-      {tech && (
-        <View style={styles.techCard}>
-          <Text style={styles.techSectionTitle}>Tu Técnico</Text>
+      {tech ? (
+        <View
+          style={[
+            styles.techCard,
+            raisedCardStyle,
+            {
+              backgroundColor: palette.surface,
+              borderColor: palette.border,
+              borderLeftColor: COLORS.primary,
+            },
+          ]}
+        >
+          <Text style={[styles.techSectionTitle, { color: palette.textSecondary }]}>TU TÉCNICO</Text>
           <View style={styles.techRow}>
             {tech.avatar_url ? (
               <Image
-                source={{ uri: tech.avatar_url.startsWith('http') ? tech.avatar_url : `${staticUrl}${tech.avatar_url}` }}
-                style={styles.techAvatar}
+                source={{
+                  uri: tech.avatar_url.startsWith('http')
+                    ? tech.avatar_url
+                    : `${staticUrl}${tech.avatar_url}`,
+                }}
+                style={[styles.techAvatar, { borderColor: palette.border }]}
+                accessibilityLabel={`Foto de ${tech.full_name || 'técnico'}`}
               />
             ) : (
-              <LinearGradient colors={['#8b5cf6', '#a855f7']} style={styles.techAvatar}>
-                <Text style={styles.techInitial}>{tech.full_name?.[0] || 'T'}</Text>
-              </LinearGradient>
+              <View
+                style={[
+                  styles.techAvatar,
+                  { backgroundColor: palette.bgFlat, borderColor: palette.border },
+                ]}
+              >
+                <Text style={[styles.techInitial, { color: palette.text }]}>
+                  {(tech.full_name?.[0] || 'T').toUpperCase()}
+                </Text>
+              </View>
             )}
             <View style={styles.techInfo}>
-              <Text style={styles.techName}>{tech.full_name || 'Técnico'}</Text>
+              <Text style={[styles.techName, { color: palette.text }]}>
+                {tech.full_name || 'Técnico'}
+              </Text>
               <View style={styles.ratingRow}>
-                <Ionicons name="star" size={14} color="#eab308" />
-                <Text style={styles.ratingText}>{tech.average_rating?.toFixed(1) || '—'}</Text>
+                <Ionicons name="star" size={14} color={isDark ? COLORS.amber : COLORS.primary} />
+                <Text style={[styles.ratingText, TABULAR_NUMS, { color: palette.text }]}>
+                  {tech.average_rating?.toFixed(1) || '—'}
+                </Text>
               </View>
             </View>
           </View>
 
           <View style={styles.techActions}>
-            <TouchableOpacity
-              style={styles.callButton}
+            <Pressable
+              style={({ pressed }) => [
+                styles.secondaryActionBtn,
+                raisedSmSurface,
+                pressed && insetSurface,
+                !tech.phone && styles.btnDisabledOpacity,
+              ]}
+              disabled={!tech.phone}
               onPress={() => tech.phone && Linking.openURL(`tel:${tech.phone}`)}
+              accessibilityRole="button"
+              accessibilityLabel="Llamar al técnico"
+              accessibilityState={{ disabled: !tech.phone }}
             >
-              <Ionicons name="call" size={18} color="#22c55e" />
-              <Text style={styles.callText}>Llamar</Text>
-            </TouchableOpacity>
-            <TouchableOpacity style={styles.profileButton}>
-              <Ionicons name="person" size={18} color="#8b5cf6" />
-              <Text style={styles.profileText}>Ver Perfil</Text>
-            </TouchableOpacity>
+              <Ionicons name="call-outline" size={17} color={accentFg} />
+              <Text style={[styles.secondaryActionText, { color: palette.text }]}>Llamar</Text>
+            </Pressable>
+
+            <Pressable
+              style={({ pressed }) => [
+                styles.secondaryActionBtn,
+                raisedSmSurface,
+                pressed && insetSurface,
+                !tech.id && !service?.technician_id && styles.btnDisabledOpacity,
+              ]}
+              onPress={() => {
+                const targetTechId = tech.id || service?.technician_id;
+                if (targetTechId) {
+                  router.push(`/(client)/tech-profile/${targetTechId}` as Href);
+                }
+              }}
+              disabled={!tech.id && !service?.technician_id}
+              accessibilityRole="button"
+              accessibilityLabel="Ver perfil del técnico"
+              accessibilityState={{ disabled: !tech.id && !service?.technician_id }}
+            >
+              <Ionicons name="person-outline" size={17} color={accentFg} />
+              <Text style={[styles.secondaryActionText, { color: palette.text }]}>Ver Perfil</Text>
+            </Pressable>
           </View>
 
-          {/* Chat Button */}
-          <TouchableOpacity
-            style={styles.chatButton}
-            onPress={() => router.push(`/(client)/chat/${id}` as any)}
-            activeOpacity={0.8}
-          >
-            <LinearGradient colors={['#8b5cf6', '#7c3aed']} style={styles.chatButtonGradient}>
-              <Ionicons name="chatbubbles" size={20} color="#fff" />
-              <Text style={styles.chatButtonText}>Chat con Técnico</Text>
-            </LinearGradient>
-          </TouchableOpacity>
+          <NeuButton
+            label="CHAT CON TÉCNICO →"
+            icon="chatbubbles-outline"
+            ledTone="violet"
+            style={styles.chatButtonWrap}
+            onPress={() => router.push(`/(client)/chat/${id ?? ''}` as Href)}
+          />
         </View>
-      )}
+      ) : null}
 
-      {/* Chat Button (standalone, if no tech card) */}
-      {!tech && service?.status !== 'pending' && (
-        <TouchableOpacity
-          style={styles.chatButtonStandalone}
-          onPress={() => router.push(`/(client)/chat/${id}` as any)}
-          activeOpacity={0.8}
-        >
-          <LinearGradient colors={['#8b5cf6', '#7c3aed']} style={styles.chatButtonGradient}>
-            <Ionicons name="chatbubbles" size={20} color="#fff" />
-            <Text style={styles.chatButtonText}>Chat con Técnico</Text>
-          </LinearGradient>
-        </TouchableOpacity>
-      )}
+      {!tech && service?.status !== 'pending' ? (
+        <NeuButton
+          label="CHAT CON TÉCNICO →"
+          icon="chatbubbles-outline"
+          ledTone="violet"
+          style={styles.chatButtonStandaloneWrap}
+          onPress={() => router.push(`/(client)/chat/${id ?? ''}` as Href)}
+        />
+      ) : null}
 
       {/* Service Info */}
-      <View style={styles.infoCard}>
-        <Text style={styles.infoTitle}>{service?.title}</Text>
+      <View
+        style={[
+          styles.infoCard,
+          raisedCardStyle,
+          { backgroundColor: palette.surface, borderColor: palette.border },
+        ]}
+      >
+        <Text style={[styles.infoTitle, { color: palette.text }]}>{service?.title}</Text>
         <View style={styles.infoRow}>
-          <Ionicons name="location" size={16} color="#555872" />
-          <Text style={styles.infoText}>{service?.service_address || service?.service_city}</Text>
+          <Ionicons name="location-outline" size={16} color={palette.textSecondary} />
+          <Text style={[styles.infoText, { color: palette.textSecondary }]}>
+            {service?.service_address || service?.service_city}
+          </Text>
         </View>
-        {service?.vehicle_plate && (
+        {service?.vehicle_plate ? (
           <View style={styles.infoRow}>
-            <Ionicons name="car" size={16} color="#555872" />
-            <Text style={styles.infoText}>{service.vehicle_type} {service.vehicle_model} — {service.vehicle_plate}</Text>
+            <Ionicons name="car-outline" size={16} color={palette.textSecondary} />
+            <Text style={[styles.infoText, TABULAR_NUMS, { color: palette.textSecondary }]}>
+              {service.vehicle_type} {service.vehicle_model} — {service.vehicle_plate}
+            </Text>
           </View>
-        )}
+        ) : null}
       </View>
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#050810' },
-  centered: { flex: 1, backgroundColor: '#050810', justifyContent: 'center', alignItems: 'center' },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingTop: 60, paddingBottom: 16 },
-  headerTitle: { color: '#f0f0f5', fontSize: 18, fontWeight: '700' },
+  flexOne: { flex: 1 },
+  container: { flex: 1 },
+  centered: { flex: 1, justifyContent: 'center', alignItems: 'center' },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 20,
+    paddingBottom: 16,
+  },
+  backBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: RADIUS.control,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  headerTitle: { fontSize: 18, fontWeight: '800' },
+  headerSpacer: { width: 44 },
 
-  radarContainer: { alignItems: 'center', paddingVertical: 30 },
-  radarOuter: { width: 100, height: 100, borderRadius: 50, borderWidth: 2, borderColor: 'rgba(139,92,246,0.3)', justifyContent: 'center', alignItems: 'center', marginBottom: 16 },
-  radarInner: { width: 64, height: 64, borderRadius: 32, justifyContent: 'center', alignItems: 'center', shadowColor: '#8b5cf6', shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.4, shadowRadius: 12, elevation: 10 },
-  radarEmoji: { fontSize: 28 },
-  radarText: { color: '#8b8fa3', fontSize: 15, fontWeight: '600' },
+  radarContainer: { alignItems: 'center', paddingVertical: 24, paddingHorizontal: 20 },
+  radarOuter: {
+    width: 96,
+    height: 96,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 14,
+  },
+  radarInner: {
+    width: 62,
+    height: 62,
+    borderRadius: RADIUS.control,
+    borderWidth: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  radarLabelRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  radarText: { fontSize: 15, fontWeight: '700', textAlign: 'center' },
 
-  // ETA Card
   etaCard: {
-    marginHorizontal: 20, borderRadius: 20, padding: 18, marginBottom: 16,
-    borderWidth: 1, borderColor: 'rgba(59,130,246,0.25)',
+    marginHorizontal: 20,
+    borderRadius: RADIUS.md,
+    padding: 16,
+    marginBottom: 16,
+    borderWidth: 1,
+    borderLeftWidth: 3,
   },
   etaRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 14 },
   etaCarIcon: {
-    width: 38, height: 38, borderRadius: 12,
-    backgroundColor: 'rgba(59,130,246,0.15)', justifyContent: 'center', alignItems: 'center',
-    borderWidth: 1, borderColor: 'rgba(59,130,246,0.25)',
+    width: 38,
+    height: 38,
+    borderRadius: RADIUS.sharp,
+    borderWidth: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
-  etaLabel: { color: '#93c5fd', fontSize: 12, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.5 },
-  etaTimeText: { color: '#f0f0f5', fontSize: 14, fontWeight: '600', marginTop: 2 },
-  etaLoading: { color: '#6b7280', fontSize: 13, marginTop: 2 },
+  etaLabel: {
+    fontSize: 10,
+    fontWeight: '800',
+    fontFamily: MONO_FONT,
+    ...TABULAR_NUMS,
+    letterSpacing: 0.6,
+  },
+  etaTimeText: { fontSize: 14, fontWeight: '700', fontFamily: MONO_FONT, ...TABULAR_NUMS, marginTop: 2 },
+  etaLoading: { fontSize: 13, marginTop: 2 },
   etaBadge: {
-    backgroundColor: 'rgba(59,130,246,0.2)', borderRadius: 20,
-    paddingHorizontal: 12, paddingVertical: 6, borderWidth: 1, borderColor: 'rgba(59,130,246,0.35)',
+    borderRadius: RADIUS.sharp,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderWidth: 1,
   },
-  etaBadgeText: { color: '#60a5fa', fontSize: 13, fontWeight: '800' },
+  etaBadgeText: { fontSize: 12, fontWeight: '800', fontFamily: MONO_FONT, ...TABULAR_NUMS },
 
   etaBarTrack: {
-    height: 10, backgroundColor: 'rgba(255,255,255,0.08)',
-    borderRadius: 10, overflow: 'visible', position: 'relative',
+    height: 12,
+    borderRadius: RADIUS.sharp,
+    borderWidth: 1,
+    overflow: 'visible',
+    position: 'relative',
   },
   etaBarFill: {
-    height: 10, borderRadius: 10,
-    backgroundColor: '#3b82f6',
+    height: 10,
+    borderRadius: 1,
   },
   etaCarDot: {
-    position: 'absolute', top: -8,
+    position: 'absolute',
+    top: -7,
+    width: 24,
+    height: 24,
+    borderRadius: RADIUS.sharp,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  etaArrived: { color: '#34d399', fontSize: 16, fontWeight: '800', flex: 1 },
-  etaFooter: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 8 },
-  etaFooterText: { color: '#4b5563', fontSize: 11 },
+  etaArrived: { fontSize: 16, fontWeight: '800', flex: 1 },
+  etaFooter: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 10 },
+  etaFooterItem: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  etaFooterText: { fontSize: 11, fontWeight: '600' },
 
-  stepperCard: { marginHorizontal: 20, backgroundColor: 'rgba(10,14,28,0.8)', borderRadius: 20, padding: 20, marginBottom: 16, borderWidth: 1, borderColor: 'rgba(80,60,160,0.2)' },
-  stepRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 14 },
-  stepCircle: { width: 32, height: 32, borderRadius: 16, justifyContent: 'center', alignItems: 'center', backgroundColor: 'rgba(80,60,160,0.3)', borderWidth: 2, borderColor: 'rgba(80,60,160,0.4)' },
-  stepDone: { backgroundColor: '#22c55e', borderColor: '#22c55e' },
-  stepActive: { backgroundColor: 'rgba(139,92,246,0.2)', borderColor: '#8b5cf6' },
-  stepEmoji: { fontSize: 14 },
-  stepText: { color: '#8b8fa3', fontSize: 14, fontWeight: '600', flex: 1 },
-  stepTextActive: { color: '#f0f0f5' },
-  stepLine: { position: 'absolute', left: 15, top: 34, width: 2, height: 14, backgroundColor: 'rgba(80,60,160,0.3)' },
-  stepLineDone: { backgroundColor: '#22c55e' },
+  stepperCard: {
+    marginHorizontal: 20,
+    borderRadius: RADIUS.md,
+    padding: 18,
+    marginBottom: 16,
+    borderWidth: 1,
+  },
 
-  techCard: { marginHorizontal: 20, backgroundColor: 'rgba(10,14,28,0.8)', borderRadius: 20, padding: 20, marginBottom: 16, borderWidth: 1, borderColor: 'rgba(80,60,160,0.2)' },
-  techSectionTitle: { color: '#555872', fontSize: 12, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 1, marginBottom: 14 },
+  techCard: {
+    marginHorizontal: 20,
+    borderRadius: RADIUS.md,
+    padding: 18,
+    marginBottom: 16,
+    borderWidth: 1,
+    borderLeftWidth: 3,
+  },
+  techSectionTitle: {
+    fontSize: 11,
+    fontWeight: '800',
+    fontFamily: MONO_FONT,
+    ...TABULAR_NUMS,
+    letterSpacing: 0.9,
+    marginBottom: 14,
+  },
   techRow: { flexDirection: 'row', alignItems: 'center', gap: 14, marginBottom: 16 },
-  techAvatar: { width: 56, height: 56, borderRadius: 28, justifyContent: 'center', alignItems: 'center', overflow: 'hidden' },
-  techInitial: { color: '#fff', fontSize: 20, fontWeight: '800' },
+  techAvatar: {
+    width: 52,
+    height: 52,
+    borderRadius: RADIUS.control,
+    borderWidth: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    overflow: 'hidden',
+  },
+  techInitial: { fontSize: 20, fontWeight: '800' },
   techInfo: { flex: 1 },
-  techName: { color: '#f0f0f5', fontSize: 17, fontWeight: '700' },
-  ratingRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 4 },
-  ratingText: { color: '#eab308', fontSize: 14, fontWeight: '600' },
+  techName: { fontSize: 16, fontWeight: '700' },
+  ratingRow: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 4 },
+  ratingText: { fontSize: 13, fontWeight: '700', fontFamily: MONO_FONT, ...TABULAR_NUMS },
   techActions: { flexDirection: 'row', gap: 10 },
-  callButton: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 12, borderRadius: 14, backgroundColor: 'rgba(34,197,94,0.1)', borderWidth: 1, borderColor: 'rgba(34,197,94,0.2)' },
-  callText: { color: '#22c55e', fontSize: 14, fontWeight: '700' },
-  profileButton: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 12, borderRadius: 14, backgroundColor: 'rgba(139,92,246,0.1)', borderWidth: 1, borderColor: 'rgba(139,92,246,0.2)' },
-  profileText: { color: '#8b5cf6', fontSize: 14, fontWeight: '700' },
-  infoCard: { marginHorizontal: 20, backgroundColor: 'rgba(10,14,28,0.8)', borderRadius: 20, padding: 20, borderWidth: 1, borderColor: 'rgba(80,60,160,0.2)' },
-  infoTitle: { color: '#f0f0f5', fontSize: 17, fontWeight: '700', marginBottom: 12 },
+  secondaryActionBtn: {
+    flex: 1,
+    minHeight: 44,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    borderRadius: RADIUS.control,
+    borderWidth: 1,
+  },
+  secondaryActionText: { fontSize: 13, fontWeight: '700' },
+  btnDisabledOpacity: { opacity: 0.5 },
+  chatButtonWrap: {
+    marginTop: 12,
+  },
+  chatButtonStandaloneWrap: {
+    marginHorizontal: 20,
+    marginBottom: 16,
+  },
+
+  infoCard: {
+    marginHorizontal: 20,
+    borderRadius: RADIUS.md,
+    padding: 18,
+    borderWidth: 1,
+  },
+  infoTitle: { fontSize: 16, fontWeight: '800', marginBottom: 12 },
   infoRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 },
-  infoText: { color: '#8b8fa3', fontSize: 14 },
-  chatButton: { marginTop: 14, borderRadius: 14, overflow: 'hidden' },
-  chatButtonStandalone: { marginHorizontal: 20, marginBottom: 16, borderRadius: 14, overflow: 'hidden' },
-  chatButtonGradient: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, paddingVertical: 14, borderRadius: 14 },
-  chatButtonText: { color: '#fff', fontSize: 15, fontWeight: '700' },
+  infoText: { fontSize: 13, fontFamily: MONO_FONT, ...TABULAR_NUMS, flex: 1 },
 });

@@ -2,29 +2,40 @@
 <!DOCTYPE properties SYSTEM 'http://java.sun.com/dtd/properties.dtd'>
 <properties>
 
-    <!-- Base de datos PostgreSQL -->
-    <entry key='database.driver'>org.postgresql.Driver</entry>
-    <entry key='database.url'>jdbc:postgresql://traccar_db:5432/traccar</entry>
-    <entry key='database.user'>traccar</entry>
-    <entry key='database.password'>traccar_secret_pass_2026</entry>
+    <!--
+        Las credenciales de base de datos y URLs de webhook se inyectan mediante
+        variables de entorno (CONFIG_USE_ENVIRONMENT_VARIABLES=true en docker-compose.yml).
+    -->
 
-    <!-- Web Server & API -->
+    <!-- Web Server & API (solo acceso interno desde Rose Diamond) -->
     <entry key='web.port'>8082</entry>
-    <entry key='web.origin'>*</entry>
 
-    <!-- Geocoder y Reverse Geocoding (OpenStreetMap Nominatim) -->
-    <entry key='geocoder.enable'>true</entry>
-    <entry key='geocoder.type'>nominatim</entry>
-    <entry key='geocoder.url'>https://nominatim.openstreetmap.org/reverse</entry>
+    <!-- Desactivar Nominatim público (su límite de 1 req/s colapsa flotas grandes) -->
+    <entry key='geocoder.enable'>false</entry>
+
+    <!-- Filtros de alto rendimiento: reduce ~80% tráfico inútil cuando el vehículo está quieto -->
+    <entry key='filter.enable'>true</entry>
+    <entry key='filter.duplicate'>true</entry>
+    <entry key='filter.zero'>true</entry>
+    <entry key='filter.distance'>15</entry>
+    <entry key='filter.skipLimit'>300</entry>
+
+    <!-- Retención histórica de posiciones y eventos (90 días) -->
+    <entry key='database.historyDays'>90</entry>
 
     <!-- Logging -->
     <entry key='logger.level'>info</entry>
     <entry key='logger.file'>/opt/traccar/logs/tracker-server.log</entry>
 
-    <!-- Notificaciones / Webhook a Tec360 Backend (Instancia Rose Diamond) -->
-    <!--
+    <!-- Reenvío de posiciones en tiempo real a Tec360 Backend (Rose Diamond) -->
+    <entry key='forward.enable'>true</entry>
+    <entry key='forward.type'>json</entry>
+    <entry key='forward.retry.enable'>true</entry>
+    <entry key='forward.retry.delay'>200</entry>
+    <entry key='forward.retry.count'>5</entry>
+    <entry key='forward.retry.limit'>500</entry>
+
+    <!-- Reenvío de eventos/alertas en tiempo real a Tec360 Backend -->
     <entry key='event.forward.enable'>true</entry>
-    <entry key='event.forward.url'>http://10.0.0.180:8000/api/webhooks/traccar</entry>
-    -->
 
 </properties>

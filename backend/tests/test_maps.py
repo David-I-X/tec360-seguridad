@@ -6,6 +6,7 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from app.api.maps import router
+from app.core.security import get_current_user
 from app.services.maps_service import maps_service
 
 
@@ -15,8 +16,12 @@ from app.services.maps_service import maps_service
 
 @pytest.fixture
 def maps_app():
-    """Crea una app FastAPI de prueba"""
+    """Crea una app FastAPI de prueba con usuario autenticado por defecto"""
     app = FastAPI()
+    app.dependency_overrides[get_current_user] = lambda: {
+        "id": "00000000-0000-0000-0000-000000000001",
+        "role": "client",
+    }
     app.include_router(router)
     return app
 
@@ -540,21 +545,15 @@ class TestMapsHealth:
     def test_maps_health_ok(
         self,
         maps_app,
-        mock_geocode_response,
         monkeypatch
     ):
-        """Test API funcionando"""
+        """Test API configurada sin consumir cuota externa de geocode"""
         # Simular que gmaps existe
         monkeypatch.setattr(maps_service, "gmaps", True)
-        
-        async def mock_geocode(address, country):
-            return mock_geocode_response
-        
-        monkeypatch.setattr(maps_service, "geocode_address", mock_geocode)
-        
+
         client = TestClient(maps_app)
         response = client.get("/maps/health")
-        
+
         assert response.status_code == 200
         data = response.json()
         assert data["status"] == "healthy"
