@@ -12,7 +12,7 @@ pydantic-settings==2.5.2
 
 # --- Base de datos (PostgreSQL propio) ---
 sqlmodel==0.0.22
-sqlalchemy[asyncio]==2.0.36
+sqlalchemy[asyncio]==2.1.9
 psycopg2-binary==2.9.10
 geoalchemy2==0.15.2
 shapely==2.0.6
