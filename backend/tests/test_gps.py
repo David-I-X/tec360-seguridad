@@ -55,6 +55,7 @@ from app.services.gps_install_service import GPS_CERT_COURSE_SLUG, build_sms_com
 from app.services.gps_live_cache import gps_live_cache  # noqa: E402
 from app.services.gps_seed import seed_gps_catalog  # noqa: E402
 from app.services.gps_subscription_service import gps_subscription_service  # noqa: E402
+from app.services.quiz_seed import seed_quiz_questions  # noqa: E402
 from app.services.sms_service import sms_service  # noqa: E402
 from app.services.traccar_service import traccar_service  # noqa: E402
 
@@ -107,6 +108,9 @@ def gps_db_fixture():
 
         seed_courses(session)
         seed_gps_catalog(session)
+        # El wipe borra el banco de quiz sembrado por conftest (session-scoped);
+        # re-sembrarlo evita que test_verification reciba 404 al pedir el quiz.
+        seed_quiz_questions(session)
         yield session
 
 

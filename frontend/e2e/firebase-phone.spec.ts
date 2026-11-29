@@ -6,7 +6,7 @@ test.describe('Flujo de Autenticación Telefónica con Firebase', () => {
 
     // Verificar título y descripción
     await expect(page.getByText(/ingresa tu número/i)).toBeVisible();
-    await expect(page.getByText(/código de verificación por sms/i)).toBeVisible();
+    await expect(page.getByText(/código de acceso de 6 dígitos/i)).toBeVisible();
 
     // El contenedor invisible de reCAPTCHA debe existir en el DOM
     const recaptchaContainer = page.locator('#recaptcha-container');

@@ -5,7 +5,7 @@ test.describe('Autenticación', () => {
     await page.goto('/login');
     
     // Debe mostrar bienvenida y botón para continuar con teléfono
-    const heading = page.getByText(/bienvenido|tec360/i).first();
+    const heading = page.getByText(/acceso a consola orva/i).first();
     await expect(heading).toBeVisible();
 
     const phoneBtn = page.getByRole('link', { name: /continuar con teléfono/i })

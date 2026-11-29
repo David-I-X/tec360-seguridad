@@ -77,7 +77,9 @@ export const useAuth = () => useContext(AuthContext);
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState(true);
-  const segments = useSegments();
+  // Cast a string[]: sin `.expo/types` generados (CI), expo-router tipa los
+  // segmentos como una tupla literal y las comparaciones por pantalla fallan.
+  const segments = useSegments() as unknown as string[];
   const router = useRouter();
   const navigationState = useRootNavigationState();
 

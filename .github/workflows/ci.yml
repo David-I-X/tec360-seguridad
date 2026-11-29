@@ -78,6 +78,10 @@ jobs:
       SECRET_KEY: test-secret-key
       ENVIRONMENT: test
       SKIP_CONFIG_VALIDATION: "true"
+      # Credenciales dummy: SMSService instancia el cliente Twilio al importar
+      TWILIO_ACCOUNT_SID: ACtest00000000000000000000000000
+      TWILIO_AUTH_TOKEN: test-token
+      TWILIO_PHONE_NUMBER: "+15005550006"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
