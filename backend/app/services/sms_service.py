@@ -13,17 +13,21 @@ class SMSService:
     """Service for sending SMS messages via Twilio"""
     
     def __init__(self):
-        """Initialize Twilio client"""
+        """Initialize Twilio client (opcional: sin credenciales el SMS queda deshabilitado)"""
+        self.client = None
+        self.from_number = settings.TWILIO_PHONE_NUMBER
+        if not settings.TWILIO_ACCOUNT_SID or not settings.TWILIO_AUTH_TOKEN:
+            logger.warning("Twilio credentials not configured — SMS disabled")
+            return
         try:
             self.client = Client(
                 settings.TWILIO_ACCOUNT_SID,
                 settings.TWILIO_AUTH_TOKEN
             )
-            self.from_number = settings.TWILIO_PHONE_NUMBER
             logger.info("Twilio client initialized successfully")
         except Exception as e:
             logger.error(f"Failed to initialize Twilio client: {e}")
-            raise
+            self.client = None
     
     async def send_otp(self, phone: str, code: str) -> bool:
         """
@@ -36,6 +40,9 @@ class SMSService:
         Returns:
             bool: True if sent successfully, False otherwise
         """
+        if self.client is None:
+            logger.info(f"[SMS DEV MODE] To={phone} | OTP={code}")
+            return False
         try:
             message_body = (
                 f"Tu código de verificación para Tec360 es: {code}\n\n"
@@ -70,6 +77,9 @@ class SMSService:
         Returns:
             bool: True if sent successfully
         """
+        if self.client is None:
+            logger.info(f"[SMS DEV MODE] Welcome SMS skipped for {phone}")
+            return False
         try:
             message_body = (
                 f"¡Bienvenido a Tec360, {name}! 🎉\n\n"
