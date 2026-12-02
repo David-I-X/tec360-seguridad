@@ -465,3 +465,16 @@ def test_ca8_cloudflare_security_audit_and_securitywork_pipeline(tmp_path):
     assert "securitywork" in portable_readme
     assert "Securitywork Pipeline" in agents_md
     assert ".security-audit/" in gitignore_txt
+
+
+def test_ca7_nginx_https_www_canonical_redirect_to_root_domain():
+    """CA-7: HTTPS en www.tec-360.tech redirige con 301 fijo a tec-360.tech sin reflejar $host."""
+    nginx_conf = (ROOT_DIR / "nginx" / "nginx.conf").read_text(encoding="utf-8")
+
+    # Bloque HTTPS dedicado exclusivamente a www.tec-360.tech -> 301 tec-360.tech
+    assert "server_name www.tec-360.tech;" in nginx_conf
+    assert "server_name tec-360.tech;" in nginx_conf
+    assert "server_name tec-360.tech www.tec-360.tech;\n\n        # --- SSL Certificates ---" not in nginx_conf
+    assert "return 301 https://tec-360.tech$request_uri;" in nginx_conf
+    assert "https://$host$request_uri" not in nginx_conf
+

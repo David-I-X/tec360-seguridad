@@ -146,7 +146,7 @@ function PhoneAuthContent() {
     } else if (value.startsWith("+57")) {
       setSelectedCountry("CO")
       value = value.slice(0, 13)
-    } else if (value.match(/^3\d*$/)) {
+    } else if (selectedCountry === "CO" && value.match(/^3\d*$/)) {
       setSelectedCountry("CO")
       value = `+57${value}`.slice(0, 13)
     } else if (selectedCountry === "MX") {
@@ -226,6 +226,8 @@ function PhoneAuthContent() {
       if (err.code === "auth/invalid-app-credential") {
         setRecaptchaSize("normal")
         errorMessage = "La verificación automática reCAPTCHA fue bloqueada por el navegador. Se ha activado el captcha visible: marca la casilla 'No soy un robot' y presiona de nuevo 'Enviar código de verificación'."
+      } else if (err.code === "auth/unauthorized-domain") {
+        errorMessage = "Este dominio no está autorizado para verificación SMS. Ingresa desde https://tec-360.tech e intenta de nuevo."
       } else if (err.code === "auth/operation-not-allowed" || err.message?.includes("SMS unable to be sent until this region enabled")) {
         errorMessage = `La región (${currentCountry.dialCode} ${currentCountry.name}) o el proveedor telefónico no está habilitado en Firebase. Activa la región en Firebase Console (Authentication > Sign-in method > Teléfono > SMS Region Policy) o registra el número en 'Números de teléfono para pruebas'.`
       } else if (err.code === "auth/billing-not-enabled") {
