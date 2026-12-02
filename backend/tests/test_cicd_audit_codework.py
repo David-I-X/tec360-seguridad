@@ -154,6 +154,8 @@ def test_deploy_mobile_and_db_admin_and_dependabot():
     bld_idx = next((i for i, r in enumerate(step_runs) if "eas build" in r), None)
     assert tsc_idx is not None and ota_idx is not None and bld_idx is not None
     assert tsc_idx < ota_idx and tsc_idx < bld_idx
+    assert "--channel preview" in step_runs[ota_idx]
+    assert "--platform android" in step_runs[ota_idx]
 
     raw_mob = (ROOT_DIR / ".github/workflows/deploy-mobile.yml").read_text(encoding="utf-8")
     assert "sha256sum" in raw_mob

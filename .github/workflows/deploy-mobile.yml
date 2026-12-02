@@ -65,7 +65,7 @@ jobs:
         working-directory: ./mobile
         env:
           OTA_MESSAGE: ${{ github.event.inputs.message }}
-        run: eas update --auto --message "$OTA_MESSAGE"
+        run: eas update --channel preview --platform android --message "$OTA_MESSAGE" --non-interactive
 
       # --- FULL BUILD MODE ---
       - name: 🏗 Build APK (espera a que termine)
