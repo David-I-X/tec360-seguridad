@@ -299,3 +299,16 @@ def test_gps_suite_is_isolated_without_global_metadata_mutation():
     assert "col.type =" not in gps_src
     assert "seed_quiz_questions" not in gps_src
 
+
+def test_web_tech_photo_upload_normalizes_jpg_and_api_401_no_deadlock():
+    tech_page = (ROOT_DIR / "frontend/src/app/tecnicos/servicio/[id]/page.tsx").read_text(encoding="utf-8")
+    assert "${stage}.jpg" in tech_page
+    assert "galleryInputRef" in tech_page
+    assert "orva_pending_photo_" in tech_page
+    assert "sessionStorage" in tech_page
+
+    web_api = (ROOT_DIR / "frontend/src/lib/api.ts").read_text(encoding="utf-8")
+    assert "onRefreshFailed" in web_api
+    assert "return await fetch(endpointUrl" in web_api
+
+

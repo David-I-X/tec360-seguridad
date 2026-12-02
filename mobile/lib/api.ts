@@ -186,16 +186,26 @@ export async function getUser(): Promise<StoredUser | null> {
 // FETCH WITH AUTH (Auto-Refresh)
 // ============================================
 
+interface RefreshSubscriber {
+  resolve: (token: string) => void;
+  reject: (err: unknown) => void;
+}
+
 let isRefreshing = false;
-let refreshSubscribers: ((token: string) => void)[] = [];
+let refreshSubscribers: RefreshSubscriber[] = [];
 
 function onRefreshed(token: string) {
-  refreshSubscribers.forEach((cb) => cb(token));
+  refreshSubscribers.forEach((sub) => sub.resolve(token));
   refreshSubscribers = [];
 }
 
-function addRefreshSubscriber(cb: (token: string) => void) {
-  refreshSubscribers.push(cb);
+function onRefreshFailed(err: unknown) {
+  refreshSubscribers.forEach((sub) => sub.reject(err));
+  refreshSubscribers = [];
+}
+
+function addRefreshSubscriber(resolve: (token: string) => void, reject: (err: unknown) => void) {
+  refreshSubscribers.push({ resolve, reject });
 }
 
 export async function fetchWithAuth(url: string, options: RequestInit = {}): Promise<Response> {
@@ -217,7 +227,7 @@ export async function fetchWithAuth(url: string, options: RequestInit = {}): Pro
       endpointUrl = `${base}${cleanPath}`;
     }
   }
-  let response = await fetch(endpointUrl, { ...options, headers });
+  const response = await fetch(endpointUrl, { ...options, headers });
 
   if (response.status === 401) {
     if (!isRefreshing) {
@@ -226,21 +236,30 @@ export async function fetchWithAuth(url: string, options: RequestInit = {}): Pro
         const { access_token } = await refreshToken();
         isRefreshing = false;
         onRefreshed(access_token);
+        headers.set("Authorization", `Bearer ${access_token}`);
+        return await fetch(endpointUrl, { ...options, headers });
       } catch (err) {
         isRefreshing = false;
         await clearTokens();
+        onRefreshFailed(err);
         throw err;
       }
     }
 
-    const retryOriginalRequest = new Promise<Response>((resolve) => {
-      addRefreshSubscriber(async (newToken) => {
-        headers.set("Authorization", `Bearer ${newToken}`);
-        const retryResponse = await fetch(endpointUrl, { ...options, headers });
-        resolve(retryResponse);
-      });
+    return new Promise<Response>((resolve, reject) => {
+      addRefreshSubscriber(
+        async (newToken) => {
+          try {
+            headers.set("Authorization", `Bearer ${newToken}`);
+            const retryResponse = await fetch(endpointUrl, { ...options, headers });
+            resolve(retryResponse);
+          } catch (retryErr) {
+            reject(retryErr);
+          }
+        },
+        (err) => reject(err)
+      );
     });
-    return retryOriginalRequest;
   }
 
   return response;

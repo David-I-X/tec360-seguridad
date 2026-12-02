@@ -652,3 +652,31 @@ test("Ola UX3-16: Transversal unification extracts status-meta + ServiceProgress
   assert.match(techGpsSrc, /__DEV__\s*\?\s*\([\s\S]*?SIMULAR FIX →/, "tech/gps.tsx must guard SIMULAR FIX behind __DEV__")
   assert.match(techGpsSrc, /getFleetStatusMeta/, "tech/gps.tsx must translate device statuses via getFleetStatusMeta")
 })
+
+test("Codework: Android camera recovery, camera/gallery picker, and 401 refresh retry without deadlock", () => {
+  const pendingPhotoPath = path.join(mobileRoot, "lib/pending-photo.ts")
+  assert.ok(fs.existsSync(pendingPhotoPath), "lib/pending-photo.ts must exist")
+
+  const pendingPhotoSrc = read("lib/pending-photo.ts")
+  assert.match(pendingPhotoSrc, /expo-secure-store/, "pending-photo.ts must persist context in SecureStore")
+  assert.match(pendingPhotoSrc, /export async function savePendingServicePhoto/, "pending-photo.ts must export savePendingServicePhoto")
+  assert.match(pendingPhotoSrc, /export async function getPendingServicePhoto/, "pending-photo.ts must export getPendingServicePhoto")
+  assert.match(pendingPhotoSrc, /export async function clearPendingServicePhoto/, "pending-photo.ts must export clearPendingServicePhoto")
+
+  const indexSrc = read("app/index.tsx")
+  assert.match(indexSrc, /getPendingServicePhoto/, "app/index.tsx must check getPendingServicePhoto before redirecting to dashboard")
+  assert.match(indexSrc, /\/\(tech\)\/service\/\[id\]/, "app/index.tsx must resume pending technician service route after camera activity recreation")
+
+  const techServiceSrc = read("app/(tech)/service/[id].tsx")
+  assert.match(techServiceSrc, /requestCameraPermissionsAsync/, "tech/service/[id].tsx must request camera permission")
+  assert.match(techServiceSrc, /requestMediaLibraryPermissionsAsync/, "tech/service/[id].tsx must request gallery permission")
+  assert.match(techServiceSrc, /launchImageLibraryAsync/, "tech/service/[id].tsx must allow choosing photo from gallery")
+  assert.match(techServiceSrc, /getPendingResultAsync/, "tech/service/[id].tsx must recover lost Android photo via getPendingResultAsync")
+  assert.match(techServiceSrc, /savePendingServicePhoto/, "tech/service/[id].tsx must persist pending photo before opening picker")
+  assert.match(techServiceSrc, /clearPendingServicePhoto/, "tech/service/[id].tsx must clear pending photo after completion/cancellation")
+
+  const apiSrc = read("lib/api.ts")
+  assert.match(apiSrc, /onRefreshFailed/, "mobile/lib/api.ts must reject queued subscribers when refresh fails")
+  assert.match(apiSrc, /if\s*\(!isRefreshing\)[\s\S]{0,450}return await fetch\(endpointUrl/, "mobile/lib/api.ts must retry and return directly inside if (!isRefreshing) without deadlocking")
+})
+

@@ -25,6 +25,13 @@ import * as ImagePicker from 'expo-image-picker';
 import * as ImageManipulator from 'expo-image-manipulator';
 import { API_URL, fetchWithAuth, getAuthToken, getServiceById } from '@/lib/api';
 import {
+  clearPendingServicePhoto,
+  getPendingServicePhoto,
+  savePendingServicePhoto,
+  type PendingNextStatus,
+  type PendingPhotoStage,
+} from '@/lib/pending-photo';
+import {
   getClientObservations,
   getMobileImageUrl,
   requiresVehicleInspection,
@@ -453,36 +460,186 @@ export default function TechServiceScreen() {
     ? inspection?.client_confirmed || false
     : true;
 
-  const capturePhoto = async (): Promise<string | null> => {
-    const result = await ImagePicker.launchCameraAsync({ quality: 0.8, allowsEditing: false });
-    if (result.canceled || !result.assets[0]) return null;
+  const compressPhotoUri = useCallback(async (uri: string): Promise<string> => {
     const compressed = await ImageManipulator.manipulateAsync(
-      result.assets[0].uri,
+      uri,
       [{ resize: { width: 1024 } }],
       { compress: 0.7, format: ImageManipulator.SaveFormat.JPEG }
     );
     return compressed.uri;
+  }, []);
+
+  const uploadEvidence = useCallback(
+    async (uri: string, stage: PendingPhotoStage) => {
+      const filePart: UploadPhotoPart = {
+        uri,
+        name: `${stage}.jpg`,
+        type: 'image/jpeg',
+      };
+      const formData = new FormData();
+      formData.append('file', filePart as unknown as Blob);
+      formData.append('service_id', id ?? '');
+      formData.append('image_type', stage);
+      const res = await fetchWithAuth('/uploads/service-photo', {
+        method: 'POST',
+        body: formData,
+      });
+      if (!res.ok) {
+        const errData = (await res.json().catch(() => ({}))) as { detail?: string };
+        throw new Error(errData.detail || 'Error al subir fotografía de evidencia');
+      }
+    },
+    [id]
+  );
+
+  const applyStatusPatch = useCallback(
+    async (nextStatus: StatusFlow) => {
+      const res = await fetchWithAuth(`/services/${id}/status?new_status=${nextStatus}`, {
+        method: 'PATCH',
+      });
+      if (!res.ok) {
+        const errData = (await res.json().catch(() => ({}))) as { detail?: string };
+        throw new Error(errData.detail || 'No se pudo actualizar el estado del servicio');
+      }
+      setService((prev) => (prev ? { ...prev, status: nextStatus } : prev));
+
+      if (nextStatus === 'completed') {
+        Alert.alert(
+          'Servicio completado',
+          'Ya puedes registrar el cobro al cliente mientras esperas su confirmación de conformidad.'
+        );
+      }
+    },
+    [id]
+  );
+
+  const completePhotoTransition = useCallback(
+    async (rawUri: string, stage: PendingPhotoStage, nextStatus: PendingNextStatus) => {
+      const compressedUri = await compressPhotoUri(rawUri);
+      await uploadEvidence(compressedUri, stage);
+      await applyStatusPatch(nextStatus);
+    },
+    [applyStatusPatch, compressPhotoUri, uploadEvidence]
+  );
+
+  const selectPhotoSource = (stage: PendingPhotoStage): Promise<'camera' | 'library' | null> => {
+    const title = stage === 'before' ? 'Foto de inicio del servicio' : 'Foto final del servicio';
+    return new Promise((resolve) => {
+      let settled = false;
+      const done = (choice: 'camera' | 'library' | null) => {
+        if (settled) return;
+        settled = true;
+        resolve(choice);
+      };
+      Alert.alert(
+        title,
+        'Elige cómo deseas adjuntar la evidencia fotográfica:',
+        [
+          { text: 'Tomar foto (Cámara)', onPress: () => done('camera') },
+          { text: 'Elegir de galería', onPress: () => done('library') },
+          { text: 'Cancelar', style: 'cancel', onPress: () => done(null) },
+        ],
+        { cancelable: true, onDismiss: () => done(null) }
+      );
+    });
   };
 
-  const uploadEvidence = async (uri: string, stage: string) => {
-    const filePart: UploadPhotoPart = {
-      uri,
-      name: `${stage}.jpg`,
-      type: 'image/jpeg',
-    };
-    const formData = new FormData();
-    formData.append('file', filePart as unknown as Blob);
-    formData.append('service_id', id ?? '');
-    formData.append('image_type', stage);
-    const res = await fetchWithAuth('/uploads/service-photo', {
-      method: 'POST',
-      body: formData,
+  const captureOrPickPhoto = async (
+    stage: PendingPhotoStage,
+    nextStatus: PendingNextStatus
+  ): Promise<string | null> => {
+    const source = await selectPhotoSource(stage);
+    if (!source) return null;
+
+    if (source === 'camera') {
+      const perm = await ImagePicker.requestCameraPermissionsAsync();
+      if (perm.status !== 'granted') {
+        Alert.alert(
+          'Permiso requerido',
+          'Activa el permiso de cámara o usa la opción de galería.'
+        );
+        return null;
+      }
+    } else {
+      const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (perm.status !== 'granted') {
+        Alert.alert('Permiso requerido', 'Necesitamos acceso a tus fotos para elegir una imagen.');
+        return null;
+      }
+    }
+
+    await savePendingServicePhoto({
+      serviceId: id ?? '',
+      stage,
+      nextStatus,
     });
-    if (!res.ok) {
-      const errData = (await res.json().catch(() => ({}))) as { detail?: string };
-      throw new Error(errData.detail || 'Error al subir fotografía de evidencia');
+
+    try {
+      const pickerOptions: ImagePicker.ImagePickerOptions = {
+        mediaTypes: ['images'],
+        quality: 0.7,
+        allowsEditing: false,
+      };
+      const result =
+        source === 'camera'
+          ? await ImagePicker.launchCameraAsync(pickerOptions)
+          : await ImagePicker.launchImageLibraryAsync(pickerOptions);
+      if (result.canceled || !result.assets[0]?.uri) return null;
+      return result.assets[0].uri;
+    } finally {
+      await clearPendingServicePhoto();
     }
   };
+
+  // Recover Android camera/gallery result when MainActivity was killed by OS
+  useEffect(() => {
+    if (Platform.OS !== 'android' || !id) return;
+    let active = true;
+
+    (async () => {
+      const pending = await getPendingServicePhoto();
+      if (!active || !pending || pending.serviceId !== id) return;
+
+      const pendingResult = await ImagePicker.getPendingResultAsync();
+      await clearPendingServicePhoto();
+      if (!active || !pendingResult) return;
+
+      const first = Array.isArray(pendingResult) ? pendingResult[0] : pendingResult;
+      if (!first) return;
+
+      if ('code' in first) {
+        Alert.alert(
+          'Foto interrumpida',
+          'No se pudo recuperar la fotografía de la cámara. Intenta de nuevo o selecciona una foto desde la galería.'
+        );
+        return;
+      }
+
+      if ('assets' in first && !first.canceled && first.assets?.[0]?.uri) {
+        setIsUpdating(true);
+        try {
+          await completePhotoTransition(
+            first.assets[0].uri,
+            pending.stage,
+            pending.nextStatus
+          );
+          Alert.alert(
+            'Evidencia recuperada',
+            'Tu fotografía se subió correctamente y el servicio avanzó al siguiente paso.'
+          );
+        } catch (err: unknown) {
+          const msg = err instanceof Error ? err.message : 'No se pudo subir la fotografía';
+          Alert.alert('Error', msg);
+        } finally {
+          if (active) setIsUpdating(false);
+        }
+      }
+    })();
+
+    return () => {
+      active = false;
+    };
+  }, [id, completePhotoTransition]);
 
   const handleStatusChange = async () => {
     const action = service?.status ? STATUS_ACTIONS[service.status] : undefined;
@@ -497,35 +654,16 @@ export default function TechServiceScreen() {
 
     try {
       if (action.next === 'in_progress' || action.next === 'completed') {
-        const stage = action.next === 'in_progress' ? 'before' : 'after';
-        const photo = await capturePhoto();
-        if (!photo) {
-          Alert.alert(
-            'Foto requerida',
-            `Necesitas tomar una foto ${stage === 'before' ? 'antes de iniciar' : 'del resultado final'}.`
-          );
+        const stage: PendingPhotoStage = action.next === 'in_progress' ? 'before' : 'after';
+        const rawPhotoUri = await captureOrPickPhoto(stage, action.next);
+        if (!rawPhotoUri) {
           return;
         }
         setIsUpdating(true);
-        await uploadEvidence(photo, stage);
+        await completePhotoTransition(rawPhotoUri, stage, action.next);
       } else {
         setIsUpdating(true);
-      }
-
-      const res = await fetchWithAuth(`/services/${id}/status?new_status=${action.next}`, {
-        method: 'PATCH',
-      });
-      if (!res.ok) {
-        const errData = (await res.json().catch(() => ({}))) as { detail?: string };
-        throw new Error(errData.detail || 'No se pudo actualizar el estado del servicio');
-      }
-      setService((prev) => (prev ? { ...prev, status: action.next } : prev));
-
-      if (action.next === 'completed') {
-        Alert.alert(
-          'Servicio completado',
-          'Ya puedes registrar el cobro al cliente mientras esperas su confirmación de conformidad.'
-        );
+        await applyStatusPatch(action.next);
       }
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'No se pudo actualizar el estado';

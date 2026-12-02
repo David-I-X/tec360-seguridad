@@ -17,6 +17,7 @@ import {
   Loader2,
   CheckCircle,
   Camera,
+  ImagePlus,
   X,
   AlertCircle,
   AlertTriangle,
@@ -262,15 +263,26 @@ function PhotoRequiredModal({
   onCapture: (file: File) => Promise<void>
   onCancel: () => void
 }) {
-  const inputRef = useRef<HTMLInputElement>(null)
+  const cameraInputRef = useRef<HTMLInputElement>(null)
+  const galleryInputRef = useRef<HTMLInputElement>(null)
   const [isUploading, setIsUploading] = useState(false)
   const [preview, setPreview] = useState<string | null>(null)
   const [selectedFile, setSelectedFile] = useState<File | null>(null)
 
+  useEffect(() => {
+    return () => {
+      if (preview) URL.revokeObjectURL(preview)
+    }
+  }, [preview])
+
   const handleFile = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
+    e.target.value = ""
     if (!file) return
-    setPreview(URL.createObjectURL(file))
+    setPreview((prev) => {
+      if (prev) URL.revokeObjectURL(prev)
+      return URL.createObjectURL(file)
+    })
     setSelectedFile(file)
   }
 
@@ -350,10 +362,18 @@ function PhotoRequiredModal({
           )}
 
           <input
-            ref={inputRef}
+            ref={cameraInputRef}
             type="file"
             accept="image/*"
             capture="environment"
+            tabIndex={-1}
+            className="hidden"
+            onChange={handleFile}
+          />
+          <input
+            ref={galleryInputRef}
+            type="file"
+            accept="image/*"
             tabIndex={-1}
             className="hidden"
             onChange={handleFile}
@@ -362,21 +382,34 @@ function PhotoRequiredModal({
 
         <div className="shrink-0 p-5 border-t border-[#64748B] bg-[#E8ECF4] dark:bg-[#121317]">
           {!selectedFile ? (
-            <Button
-              type="button"
-              onClick={() => inputRef.current?.click()}
-              disabled={isUploading}
-              size="lg"
-              className="w-full text-xs font-bold whitespace-normal text-center h-auto min-h-12 py-2"
-            >
-              <Camera className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span>Abrir cámara o galería</span>
-            </Button>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <Button
+                type="button"
+                onClick={() => cameraInputRef.current?.click()}
+                disabled={isUploading}
+                size="lg"
+                className="w-full text-xs font-bold whitespace-normal text-center h-auto min-h-12 py-2"
+              >
+                <Camera className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>Tomar con cámara</span>
+              </Button>
+              <Button
+                type="button"
+                onClick={() => galleryInputRef.current?.click()}
+                disabled={isUploading}
+                variant="outline"
+                size="lg"
+                className="w-full rounded-none text-xs font-bold whitespace-normal text-center h-auto min-h-12 py-2"
+              >
+                <ImagePlus className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>Elegir de galería</span>
+              </Button>
+            </div>
           ) : (
             <div className="flex flex-col-reverse sm:flex-row gap-3">
               <Button
                 type="button"
-                onClick={() => inputRef.current?.click()}
+                onClick={() => galleryInputRef.current?.click()}
                 disabled={isUploading}
                 variant="outline"
                 size="lg"
@@ -530,6 +563,52 @@ function TechnicianServiceContent() {
   })
   const [pendingPhotoFor, setPendingPhotoFor] = useState<PhotoStage | null>(null)
   const pendingStatusRef = useRef<string | null>(null)
+  const pendingStorageKey = `orva_pending_photo_${params.id}`
+
+  const openPhotoModal = (stage: PhotoStage, nextStatus: string) => {
+    pendingStatusRef.current = nextStatus
+    setPendingPhotoFor(stage)
+    if (typeof window !== "undefined") {
+      try {
+        sessionStorage.setItem(
+          pendingStorageKey,
+          JSON.stringify({ stage, nextStatus })
+        )
+      } catch {
+        // ignore storage quota/privacy mode error
+      }
+    }
+  }
+
+  const closePhotoModal = () => {
+    pendingStatusRef.current = null
+    setPendingPhotoFor(null)
+    if (typeof window !== "undefined") {
+      try {
+        sessionStorage.removeItem(pendingStorageKey)
+      } catch {
+        // ignore storage error
+      }
+    }
+  }
+
+  useEffect(() => {
+    if (typeof window === "undefined") return
+    try {
+      const saved = sessionStorage.getItem(pendingStorageKey)
+      if (!saved) return
+      const parsed = JSON.parse(saved) as { stage?: PhotoStage; nextStatus?: string }
+      if (
+        parsed.stage &&
+        (parsed.stage === "before" || parsed.stage === "during" || parsed.stage === "after")
+      ) {
+        pendingStatusRef.current = parsed.nextStatus ?? null
+        setPendingPhotoFor(parsed.stage)
+      }
+    } catch {
+      sessionStorage.removeItem(pendingStorageKey)
+    }
+  }, [pendingStorageKey])
 
   const API_URL = getApiBaseUrl()
   const [token, setToken] = useState<string | null>(null)
@@ -799,7 +878,8 @@ function TechnicianServiceContent() {
   const uploadPhoto = async (stage: PhotoStage, file: File): Promise<void> => {
     try {
       const compressedBlob = await compressImage(file)
-      const compressedFile = new File([compressedBlob], file.name, {
+      // Normalizar nombre a .jpg porque la compresión Canvas genera JPEG (evita rechazo .heic en backend)
+      const compressedFile = new File([compressedBlob], `${stage}.jpg`, {
         type: "image/jpeg",
         lastModified: Date.now(),
       })
@@ -823,11 +903,11 @@ function TechnicianServiceContent() {
       setPhotos((prev) => ({ ...prev, [stage]: url }))
       toast({ title: `Foto "${STAGE_META[stage].label}" guardada` })
 
-      if (pendingStatusRef.current) {
-        await updateStatus(pendingStatusRef.current)
-        pendingStatusRef.current = null
+      const nextStatus = pendingStatusRef.current
+      closePhotoModal()
+      if (nextStatus) {
+        await updateStatus(nextStatus)
       }
-      setPendingPhotoFor(null)
     } catch (err: unknown) {
       const message =
         err instanceof Error ? err.message : "Ocurrió un error al subir la fotografía"
@@ -841,8 +921,7 @@ function TechnicianServiceContent() {
 
   const handleArrived = () => {
     if (!isRecovery && !photos.before) {
-      pendingStatusRef.current = "arrived"
-      setPendingPhotoFor("before")
+      openPhotoModal("before", "arrived")
     } else {
       void updateStatus("arrived")
     }
@@ -872,8 +951,7 @@ function TechnicianServiceContent() {
     }
 
     if (!isRecovery && !photos.during) {
-      pendingStatusRef.current = "in_progress"
-      setPendingPhotoFor("during")
+      openPhotoModal("during", "in_progress")
     } else {
       void updateStatus("in_progress")
     }
@@ -881,8 +959,7 @@ function TechnicianServiceContent() {
 
   const handleComplete = () => {
     if (!photos.after) {
-      pendingStatusRef.current = "completed"
-      setPendingPhotoFor("after")
+      openPhotoModal("after", "completed")
     } else if (!confirmComplete) {
       setConfirmComplete(true)
     } else {
@@ -954,10 +1031,7 @@ function TechnicianServiceContent() {
       <PhotoRequiredModal
         stage={pendingPhotoFor}
         onCapture={(file) => uploadPhoto(pendingPhotoFor as PhotoStage, file)}
-        onCancel={() => {
-          pendingStatusRef.current = null
-          setPendingPhotoFor(null)
-        }}
+        onCancel={closePhotoModal}
       />
 
       {/* Vehicle Inspection Modal */}
