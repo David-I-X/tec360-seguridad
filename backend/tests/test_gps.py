@@ -1,9 +1,8 @@
 """
 Pruebas de integración y reglas de negocio para Tec360 GPS.
 
-Detecta automáticamente si PostgreSQL local está activo en `settings.DATABASE_URL`;
-si no lo está (entorno sandbox offline), ejecuta contra SQLite `:memory:` adaptando
-las columnas espaciales PostGIS (`users`, `services`, `technicians`) de forma aislada.
+Ejecuta contra un engine SQLite `:memory:` aislado por prueba (sin tocar
+la base PostgreSQL compartida ni mutar `SQLModel.metadata.tables`).
 """
 from datetime import datetime, timedelta
 import inspect
@@ -24,7 +23,8 @@ from fastapi.encoders import jsonable_encoder  # noqa: E402
 from fastapi.routing import APIRoute  # noqa: E402
 from pydantic import BaseModel  # noqa: E402
 import pytest  # noqa: E402
-from sqlalchemy import JSON, String, text  # noqa: E402
+from sqlalchemy import event  # noqa: E402
+from sqlalchemy.dialects.sqlite.base import SQLiteTypeCompiler  # noqa: E402
 from sqlalchemy.pool import StaticPool  # noqa: E402
 from sqlmodel import Session, SQLModel, create_engine, select  # noqa: E402
 from starlette.routing import Match  # noqa: E402
@@ -55,63 +55,51 @@ from app.services.gps_install_service import GPS_CERT_COURSE_SLUG, build_sms_com
 from app.services.gps_live_cache import gps_live_cache  # noqa: E402
 from app.services.gps_seed import seed_gps_catalog  # noqa: E402
 from app.services.gps_subscription_service import gps_subscription_service  # noqa: E402
-from app.services.quiz_seed import seed_quiz_questions  # noqa: E402
 from app.services.sms_service import sms_service  # noqa: E402
 from app.services.traccar_service import traccar_service  # noqa: E402
 
 
-def _build_test_engine():
-    """Usa PostgreSQL si responde; de lo contrario crea SQLite `:memory:` sin hooks GeoAlchemy2."""
-    try:
-        pg_engine = create_engine(settings.DATABASE_URL, connect_args={"connect_timeout": 2})
-        with pg_engine.connect() as conn:
-            conn.execute(text("SELECT 1"))
-        SQLModel.metadata.create_all(pg_engine)
-        return pg_engine, "postgres"
-    except Exception:
-        sqlite_engine = create_engine(
-            "sqlite://",
-            connect_args={"check_same_thread": False},
-            poolclass=StaticPool,
-        )
-        for table in SQLModel.metadata.tables.values():
-            for col in table.columns:
-                col_type_repr = repr(col.type)
-                if "Geometry" in col_type_repr:
-                    col.type = String()
-                elif "JSONB" in col_type_repr:
-                    col.type = JSON()
-            table.indexes = {
-                idx
-                for idx in table.indexes
-                if not any("Geometry" in repr(c.type) for c in idx.columns)
-                and idx.dialect_options.get("postgresql", {}).get("using") != "gist"
-            }
-        SQLModel.metadata.create_all(sqlite_engine)
-        return sqlite_engine, "sqlite"
+def _create_isolated_sqlite_engine():
+    """Crea un engine SQLite `:memory:` aislado con soporte JSONB y stubs SpatiaLite."""
+    SQLiteTypeCompiler.visit_JSONB = SQLiteTypeCompiler.visit_JSON
+    engine = create_engine(
+        "sqlite://",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
 
+    @event.listens_for(engine, "connect")
+    def _register_spatialite_stubs(dbapi_conn, _connection_record):
+        for fn_name in (
+            "RecoverGeometryColumn",
+            "CheckSpatialMetaData",
+            "AddGeometryColumn",
+            "DiscardGeometryColumn",
+            "DisableSpatialIndex",
+            "CreateSpatialIndex",
+        ):
+            dbapi_conn.create_function(fn_name, -1, lambda *args: 1)
+        for fn_name in ("AsEWKB", "ST_AsEWKB", "GeomFromEWKT", "ST_GeomFromEWKT"):
+            dbapi_conn.create_function(fn_name, -1, lambda *args: args[0] if args else None)
 
-TEST_ENGINE, DB_BACKEND = _build_test_engine()
+    SQLModel.metadata.create_all(engine)
+    return engine
 
 
 @pytest.fixture(name="gps_db")
 def gps_db_fixture():
-    """Sesión limpia por prueba con catálogo GPS y curso de certificación sembrados."""
+    """Sesión SQLite `:memory:` aislada por prueba con catálogo GPS y cursos sembrados."""
     gps_live_cache.states.clear()
     gps_live_cache.dirty_unique_ids.clear()
 
-    with Session(TEST_ENGINE) as session:
-        # Limpiar datos previos en orden seguro si compartimos tablas en memoria/pg
-        for tbl in reversed(SQLModel.metadata.sorted_tables):
-            session.execute(tbl.delete())
-        session.commit()
-
-        seed_courses(session)
-        seed_gps_catalog(session)
-        # El wipe borra el banco de quiz sembrado por conftest (session-scoped);
-        # re-sembrarlo evita que test_verification reciba 404 al pedir el quiz.
-        seed_quiz_questions(session)
-        yield session
+    engine = _create_isolated_sqlite_engine()
+    try:
+        with Session(engine) as session:
+            seed_courses(session)
+            seed_gps_catalog(session)
+            yield session
+    finally:
+        engine.dispose()
 
 
 def _run_coro(coro):

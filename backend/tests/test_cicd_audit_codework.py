@@ -227,3 +227,75 @@ def test_local_storage_backend_portable_in_test_and_upload_dir(monkeypatch, tmp_
     backend_test = LocalStorageBackend()
     assert backend_test.BASE_DIR == os.path.join(str(tmp_path), "uploads")
     assert (tmp_path / "uploads").exists()
+
+
+def _run_coro_sync(coro):
+    """Drives pure async service methods without creating OS event-loop sockets."""
+    try:
+        while True:
+            coro.send(None)
+    except StopIteration as exc:
+        return exc.value
+    except Exception:
+        coro.close()
+        raise
+
+
+def test_ci_does_not_inject_dummy_twilio_credentials():
+    ci = _load_yaml(".github/workflows/ci.yml")
+    test_env = ci["jobs"]["backend-test"].get("env", {})
+    for key in ("TWILIO_ACCOUNT_SID", "TWILIO_AUTH_TOKEN", "TWILIO_PHONE_NUMBER"):
+        assert key not in test_env, f"ci.yml no debe enmascarar SMSService con {key} dummy"
+
+
+def test_deploy_ensures_firebase_credentials_permissions_and_smoke_check():
+    deploy = _load_yaml(".github/workflows/deploy.yml")
+    ssh_steps = [
+        s for s in deploy["jobs"]["deploy"]["steps"]
+        if "appleboy/ssh-action" in str(s.get("uses", ""))
+    ]
+    assert ssh_steps
+    script = ssh_steps[0]["with"]["script"]
+    assert "backend/credentials/firebase-credentials.json" in script
+    assert "10001" in script and "640" in script
+    assert "firebase_service.is_configured()" in script
+
+
+def test_sms_service_optional_safe_and_no_prod_otp_leak(monkeypatch, caplog):
+    import logging
+    from app.core.config import settings
+    from app.services.sms_service import SMSService
+
+    monkeypatch.setattr(settings, "TWILIO_ACCOUNT_SID", None)
+    monkeypatch.setattr(settings, "TWILIO_AUTH_TOKEN", None)
+    monkeypatch.setattr(settings, "TWILIO_PHONE_NUMBER", None)
+
+    svc = SMSService()
+    assert svc.client is None
+
+    # Simular caso de borde: env vars presentes pero Twilio Client falló en __init__
+    monkeypatch.setattr(settings, "TWILIO_ACCOUNT_SID", "AC_broken")
+    monkeypatch.setattr(settings, "TWILIO_AUTH_TOKEN", "tok_broken")
+    monkeypatch.setattr(settings, "TWILIO_PHONE_NUMBER", "+15005550006")
+    monkeypatch.setattr(settings, "ENVIRONMENT", "production")
+
+    caplog.clear()
+    with caplog.at_level(logging.INFO):
+        assert _run_coro_sync(svc.send_otp("+573001112233", "987654")) is False
+        assert _run_coro_sync(svc.send_welcome("+573001112233", "Ana")) is False
+        assert _run_coro_sync(svc.send_custom_sms("+573001112233", "Mensaje secreto")) is False
+
+    joined = caplog.text
+    assert "987654" not in joined
+    assert "Mensaje secreto" not in joined
+    assert "+573001112233" not in joined
+    assert "skipped" in joined
+
+
+def test_gps_suite_is_isolated_without_global_metadata_mutation():
+    gps_src = (ROOT_DIR / "backend/tests/test_gps.py").read_text(encoding="utf-8")
+    assert "settings.DATABASE_URL" not in gps_src
+    assert "tbl.delete()" not in gps_src
+    assert "col.type =" not in gps_src
+    assert "seed_quiz_questions" not in gps_src
+

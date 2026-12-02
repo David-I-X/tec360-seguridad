@@ -29,6 +29,14 @@ class SMSService:
             logger.error(f"Failed to initialize Twilio client: {e}")
             self.client = None
     
+    def _handle_unconfigured(self, channel: str, dev_detail: str) -> bool:
+        """Log safe warning in production (no phone/OTP/body) or dev hint in non-prod."""
+        if settings.ENVIRONMENT == "production":
+            logger.warning(f"Twilio client not configured — {channel} skipped")
+        else:
+            logger.info(f"[SMS DEV MODE] {dev_detail}")
+        return False
+
     async def send_otp(self, phone: str, code: str) -> bool:
         """
         Send OTP code via SMS
@@ -40,9 +48,8 @@ class SMSService:
         Returns:
             bool: True if sent successfully, False otherwise
         """
-        if self.client is None:
-            logger.info(f"[SMS DEV MODE] To={phone} | OTP={code}")
-            return False
+        if self.client is None or not self.from_number:
+            return self._handle_unconfigured("SMS OTP", f"To={phone} | OTP={code}")
         try:
             message_body = (
                 f"Tu código de verificación para Tec360 es: {code}\n\n"
@@ -77,9 +84,8 @@ class SMSService:
         Returns:
             bool: True if sent successfully
         """
-        if self.client is None:
-            logger.info(f"[SMS DEV MODE] Welcome SMS skipped for {phone}")
-            return False
+        if self.client is None or not self.from_number:
+            return self._handle_unconfigured("Welcome SMS", f"Welcome SMS skipped for {phone}")
         try:
             message_body = (
                 f"¡Bienvenido a Tec360, {name}! 🎉\n\n"
@@ -103,9 +109,8 @@ class SMSService:
 
     async def send_custom_sms(self, phone: str, message_body: str) -> bool:
         """Send an arbitrary transactional SMS message via Twilio."""
-        if not settings.TWILIO_ACCOUNT_SID or not settings.TWILIO_AUTH_TOKEN or not settings.TWILIO_PHONE_NUMBER:
-            logger.info(f"[SMS DEV MODE] To={phone} | Body={message_body}")
-            return False
+        if self.client is None or not self.from_number:
+            return self._handle_unconfigured("Custom SMS", f"To={phone} | Body={message_body}")
         try:
             message = self.client.messages.create(
                 body=message_body,

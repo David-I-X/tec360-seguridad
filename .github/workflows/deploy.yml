@@ -236,6 +236,11 @@ jobs:
             # 5.5 Inicializar permisos deterministas UID/GID 10001:10001 para uploads_data antes del arranque non-root
             echo "🔐 Verificando permisos de uploads_data (UID/GID 10001:10001)..."
             docker compose -f docker-compose.prod.yml --env-file .env.production run --rm --no-deps --user root --entrypoint "" backend sh -c "mkdir -p /opt/tec360-seguridad/uploads/_private/topups /opt/tec360-seguridad/uploads/_private/documents && chown -R 10001:10001 /opt/tec360-seguridad/uploads && chmod -R u+rwX,go+rX /opt/tec360-seguridad/uploads"
+            if [ -f "backend/credentials/firebase-credentials.json" ]; then
+              echo "🔐 Verificando permisos de credenciales Firebase (grupo 10001, modo 640)..."
+              sudo -n chown "$(id -u):10001" backend/credentials/firebase-credentials.json
+              sudo -n chmod 640 backend/credentials/firebase-credentials.json
+            fi
 
             # 6. Run database migrations before starting the app
             echo "🔄 Ejecutando migraciones de base de datos..."
@@ -270,6 +275,13 @@ jobs:
               echo "🚨 Health check fallido: api=$API_STATUS web=$WEB_STATUS tras 60 segundos!"
               rollback
             fi
+
+            echo "🔥 Verificando inicialización de Firebase Admin SDK..."
+            if ! docker compose -f docker-compose.prod.yml --env-file .env.production exec -T backend python -c "from app.services.firebase_service import firebase_service; assert firebase_service.is_configured(), 'Firebase Admin SDK no configurado'"; then
+              echo "🚨 Firebase Admin SDK no está configurado en el contenedor backend!"
+              rollback
+            fi
+            echo "✅ Firebase Admin SDK verificado y activo."
 
             # 9. Cleanup rollback tags & dangling images sólo tras verificación exitosa
             docker rmi "${IMG_PREFIX}/backend:rollback" "${IMG_PREFIX}/frontend:rollback" 2>/dev/null || true

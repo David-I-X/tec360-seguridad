@@ -359,6 +359,7 @@ async def health():
         logger.error(f"Healthcheck database ping failed: {e}")
         db_status = "error"
 
+    from app.services.firebase_service import firebase_service
     uptime_seconds = int(time.time() - _start_time)
 
     return {
@@ -370,6 +371,7 @@ async def health():
         "features": {
             "sms_enabled": bool(settings.TWILIO_ACCOUNT_SID),
             "maps_enabled": bool(settings.GOOGLE_MAPS_API_KEY),
+            "firebase_configured": firebase_service.is_configured(),
             "docs_enabled": docs_url is not None,
         },
     }
@@ -378,12 +380,15 @@ async def health():
 # Event handlers
 @app.on_event("startup")
 async def startup_event():
+    from app.services.firebase_service import firebase_service
+
     print("\n" + "=" * 50)
     print(" Tec360 Seguridad API iniciada")
     print("=" * 50)
     print(f" Entorno: {settings.ENVIRONMENT}")
     print(f" Database: {'configurada' if settings.DATABASE_URL else ' no configurada'}")
     print(f" Twilio: {'OK' if settings.TWILIO_ACCOUNT_SID else 'Falta'}")
+    print(f" Firebase: {'OK' if firebase_service.is_configured() else 'Falta'}")
     print(f" Google Maps: {'OK' if settings.GOOGLE_MAPS_API_KEY else 'Falta'}")
     print(f" CORS origins: {', '.join(settings.ALLOWED_ORIGINS)}")
     if docs_url:
