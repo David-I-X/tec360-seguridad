@@ -1,6 +1,6 @@
 # --- Framework principal ---
 fastapi==0.115.5
-uvicorn[standard]==0.32.0
+uvicorn[standard]==0.54.0
 gunicorn==21.2.0
 
 # Variables de entorno
