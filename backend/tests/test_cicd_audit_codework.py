@@ -314,3 +314,19 @@ def test_web_tech_photo_upload_normalizes_jpg_and_api_401_no_deadlock():
     assert "return await fetch(endpointUrl" in web_api
 
 
+def test_web_auth_recaptcha_reset_and_no_prod_legacy_otp_fallback():
+    fb_src = (ROOT_DIR / "frontend/src/lib/firebase.ts").read_text(encoding="utf-8")
+    assert "export function resetRecaptcha" in fb_src
+    assert 'container.innerHTML = ""' in fb_src
+    assert 'document.createElement("div")' in fb_src
+
+    phone_src = (ROOT_DIR / "frontend/src/app/auth/phone/page.tsx").read_text(encoding="utf-8")
+    assert 'resetRecaptcha("recaptcha-container")' in phone_src
+
+    verify_src = (ROOT_DIR / "frontend/src/app/auth/verify/page.tsx").read_text(encoding="utf-8")
+    assert 'data.code !== "123456"' not in verify_src
+    assert "recaptcha-verify-container" in verify_src
+    assert "resetRecaptcha" in verify_src
+
+
+

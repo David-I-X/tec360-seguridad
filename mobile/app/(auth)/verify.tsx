@@ -64,10 +64,15 @@ export default function VerifyScreen() {
     if (code.length < 6) return;
     setIsLoading(true);
     try {
-      const result =
-        provider !== 'legacy' && getConfirmationResult()
-          ? await verifyFirebaseToken(await confirmMobileFirebaseOTP(code))
-          : await verifyOTP(phone || '', code);
+      let result;
+      if (provider === 'legacy' && __DEV__) {
+        result = await verifyOTP(phone || '', code);
+      } else {
+        if (!getConfirmationResult()) {
+          throw new Error('La sesión de verificación expiró. Vuelve atrás y solicita un nuevo código.');
+        }
+        result = await verifyFirebaseToken(await confirmMobileFirebaseOTP(code));
+      }
 
       if (result.access_token) {
         await saveTokens(result.access_token, result.refresh_token);

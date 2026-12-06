@@ -39,6 +39,27 @@ if (typeof window !== "undefined") {
 export { app, auth }
 
 /**
+ * Limpia cualquier instancia previa de reCAPTCHA y vacía el contenedor DOM
+ * para evitar "reCAPTCHA has already been rendered in this element" al reintentar.
+ */
+export function resetRecaptcha(containerId?: string): void {
+  if (typeof window === "undefined") return
+  const existing = (window as any).recaptchaVerifier
+  if (existing) {
+    try {
+      existing.clear()
+    } catch {}
+    ;(window as any).recaptchaVerifier = null
+  }
+  if (containerId) {
+    const container = document.getElementById(containerId)
+    if (container) {
+      container.innerHTML = ""
+    }
+  }
+}
+
+/**
  * Configura el verificador reCAPTCHA (invisible o normal con checkbox)
  */
 export async function setupRecaptcha(
@@ -49,15 +70,17 @@ export async function setupRecaptcha(
     throw new Error("reCAPTCHA solo puede inicializarse en el navegador")
   }
 
-  // Si ya existía un reCAPTCHA en window, lo limpiamos para evitar duplicados
-  const existing = (window as any).recaptchaVerifier
-  if (existing) {
-    try {
-      existing.clear()
-    } catch (_) {}
+  resetRecaptcha(containerId)
+
+  const container = document.getElementById(containerId)
+  if (!container) {
+    throw new Error(`No se encontró el contenedor reCAPTCHA (${containerId})`)
   }
 
-  const verifier = new RecaptchaVerifier(auth, containerId, {
+  const widgetHost = document.createElement("div")
+  container.appendChild(widgetHost)
+
+  const verifier = new RecaptchaVerifier(auth, widgetHost, {
     size,
     callback: () => {
       // reCAPTCHA resuelto automáticamente
@@ -67,9 +90,14 @@ export async function setupRecaptcha(
     },
   })
 
-  await verifier.render()
-  ;(window as any).recaptchaVerifier = verifier
-  return verifier
+  try {
+    await verifier.render()
+    ;(window as any).recaptchaVerifier = verifier
+    return verifier
+  } catch (err) {
+    resetRecaptcha(containerId)
+    throw err
+  }
 }
 
 /**

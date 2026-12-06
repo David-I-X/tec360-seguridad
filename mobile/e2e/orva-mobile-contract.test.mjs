@@ -680,3 +680,14 @@ test("Codework: Android camera recovery, camera/gallery picker, and 401 refresh 
   assert.match(apiSrc, /if\s*\(!isRefreshing\)[\s\S]{0,450}return await fetch\(endpointUrl/, "mobile/lib/api.ts must retry and return directly inside if (!isRefreshing) without deadlocking")
 })
 
+test("Codework: Mobile auth surfaces Firebase billing/config errors and restricts legacy OTP fallback to __DEV__", () => {
+  const loginSrc = read("app/(auth)/login.tsx")
+  assert.match(loginSrc, /auth\/billing-not-enabled/, "login.tsx must map auth/billing-not-enabled clearly")
+  assert.match(loginSrc, /auth\/operation-not-allowed/, "login.tsx must map auth/operation-not-allowed clearly")
+  assert.match(loginSrc, /if\s*\(__DEV__\)[\s\S]{0,160}requestOTP\(/, "login.tsx must only fallback to requestOTP in __DEV__")
+
+  const verifySrc = read("app/(auth)/verify.tsx")
+  assert.match(verifySrc, /provider === 'legacy' && __DEV__/, "verify.tsx must only call legacy verifyOTP when provider === 'legacy' && __DEV__")
+})
+
+

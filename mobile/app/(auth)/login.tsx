@@ -84,7 +84,7 @@ export default function LoginScreen() {
         await sendMobileFirebaseOTP(fullPhone);
         router.push({ pathname: '/(auth)/verify', params: { phone: fullPhone, provider: 'firebase' } });
       } catch (fbErr: unknown) {
-        console.warn('Firebase Phone Auth error, intentando fallback:', fbErr);
+        console.warn('Firebase Phone Auth error:', fbErr);
         const code = getFirebaseErrorCode(fbErr);
         if (code === 'auth/invalid-phone-number') {
           throw new Error('El número telefónico no es válido para envío de SMS.');
@@ -92,9 +92,19 @@ export default function LoginScreen() {
           throw new Error('Demasiados intentos. Espera unos minutos antes de volver a intentar.');
         } else if (code === 'auth/quota-exceeded') {
           throw new Error('Cuota de SMS superada temporalmente.');
+        } else if (code === 'auth/billing-not-enabled') {
+          throw new Error('El servicio SMS de Firebase requiere Plan Blaze activo en la consola de Firebase.');
+        } else if (code === 'auth/operation-not-allowed') {
+          throw new Error('El proveedor de autenticación por teléfono o la región no están habilitados en Firebase.');
+        } else if (code === 'auth/app-not-authorized' || code === 'auth/missing-client-identifier') {
+          throw new Error('La app móvil no está autorizada en Firebase (verifica SHA-1/SHA-256 y Play Integrity).');
         }
-        await requestOTP(fullPhone);
-        router.push({ pathname: '/(auth)/verify', params: { phone: fullPhone, provider: 'legacy' } });
+        if (__DEV__) {
+          await requestOTP(fullPhone);
+          router.push({ pathname: '/(auth)/verify', params: { phone: fullPhone, provider: 'legacy' } });
+        } else {
+          throw new Error(getErrorMessage(fbErr, 'No se pudo enviar el código SMS por Firebase.'));
+        }
       }
     } catch (err: unknown) {
       const message = getErrorMessage(err, 'Error al enviar el código');

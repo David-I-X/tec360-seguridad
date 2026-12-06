@@ -8,7 +8,7 @@ import { otpSchema, maskPhoneNumber } from "@/lib/validations"
 import type { OTPFormData } from "@/lib/validations"
 import { useAuth, PublicOnlyRoute } from "@/lib/auth-context"
 import { useToast } from "@/components/ui/use-toast"
-import { isFirebaseConfigured } from "@/lib/firebase"
+import { setupRecaptcha, resetRecaptcha, isFirebaseConfigured } from "@/lib/firebase"
 import { Button, StatusLed } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -141,14 +141,21 @@ function VerifyOTPContent() {
       const confirmationResult = typeof window !== "undefined" ? (window as any).confirmationResult : null
       const authProvider = typeof window !== "undefined" ? sessionStorage.getItem("auth_provider") : null
 
-      if (authProvider === "firebase" && confirmationResult && data.code !== "123456") {
+      const canUseLocalOtp = isLocalHost && authProvider === "local" && data.code === "123456"
+
+      if (!canUseLocalOtp && (authProvider === "firebase" || !isLocalHost)) {
+        if (!confirmationResult) {
+          throw new Error(
+            "La sesión de verificación SMS expiró o se recargó la página. Vuelve atrás y solicita un nuevo código."
+          )
+        }
         try {
           const { confirmFirebaseOTP } = await import("@/lib/firebase")
           const idToken = await confirmFirebaseOTP(confirmationResult, data.code)
           response = await loginWithFirebaseToken(idToken)
           delete (window as any).confirmationResult
         } catch (firebaseErr: any) {
-          if (isLocalHost || data.code === "123456") {
+          if (isLocalHost && data.code === "123456") {
             console.warn("Fallback suave a verifyOTP local tras error de Firebase:", firebaseErr)
             response = await verifyOTP(phone, data.code)
           } else {
@@ -192,10 +199,20 @@ function VerifyOTPContent() {
 
       const authProvider = typeof window !== "undefined" ? sessionStorage.getItem("auth_provider") : null
 
-      if (!isLocalHost && authProvider === "firebase" && isFirebaseConfigured && (window as any).recaptchaVerifier) {
+      if (!isLocalHost && isFirebaseConfigured) {
         const { sendFirebaseOTP } = await import("@/lib/firebase")
-        const confirmation = await sendFirebaseOTP(phone, (window as any).recaptchaVerifier)
+        const verifier = await setupRecaptcha("recaptcha-verify-container", "invisible")
+        const confirmation = await sendFirebaseOTP(phone, verifier)
         ;(window as any).confirmationResult = confirmation
+        sessionStorage.setItem("auth_provider", "firebase")
+      } else if (isLocalHost && authProvider === "local") {
+        await requestOTP(phone)
+      } else if (isFirebaseConfigured) {
+        const { sendFirebaseOTP } = await import("@/lib/firebase")
+        const verifier = await setupRecaptcha("recaptcha-verify-container", "invisible")
+        const confirmation = await sendFirebaseOTP(phone, verifier)
+        ;(window as any).confirmationResult = confirmation
+        sessionStorage.setItem("auth_provider", "firebase")
       } else {
         await requestOTP(phone)
       }
@@ -208,7 +225,14 @@ function VerifyOTPContent() {
         description: isLocalHost ? "Código activo en local: 123456" : "Hemos emitido un nuevo código SMS a tu línea.",
       })
     } catch (err: any) {
-      setError(err.message || "Error al reenviar código")
+      resetRecaptcha("recaptcha-verify-container")
+      let errorMessage = err.message || "Error al reenviar código"
+      if (err.code === "auth/billing-not-enabled") {
+        errorMessage = "El servicio SMS de Firebase requiere activar el Plan Blaze. Para pruebas usa +573000000000 (código 123456)."
+      } else if (err.code === "auth/too-many-requests") {
+        errorMessage = "Demasiados intentos en poco tiempo. Espera unos minutos."
+      }
+      setError(errorMessage)
     } finally {
       setIsLoading(false)
     }
@@ -355,6 +379,7 @@ function VerifyOTPContent() {
           </form>
 
           <div className="mt-6 text-center">
+            <div id="recaptcha-verify-container" className="flex justify-center mb-3" />
             {canResend ? (
               <Button
                 type="button"

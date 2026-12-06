@@ -7,7 +7,7 @@ import { zodResolver } from "@hookform/resolvers/zod"
 import { phoneSchema, formatPhoneNumber } from "@/lib/validations"
 import type { PhoneFormData } from "@/lib/validations"
 import { useAuth, PublicOnlyRoute } from "@/lib/auth-context"
-import { setupRecaptcha, sendFirebaseOTP, isFirebaseConfigured } from "@/lib/firebase"
+import { setupRecaptcha, resetRecaptcha, sendFirebaseOTP, isFirebaseConfigured } from "@/lib/firebase"
 import { Button, StatusLed } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -222,6 +222,7 @@ function PhoneAuthContent() {
       router.push("/auth/verify")
     } catch (err: any) {
       console.error("Error al enviar OTP:", err)
+      resetRecaptcha("recaptcha-container")
       let errorMessage = "Error al enviar código. Intenta de nuevo."
       if (err.code === "auth/invalid-app-credential") {
         setRecaptchaSize("normal")
