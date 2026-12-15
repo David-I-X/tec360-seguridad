@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -13,8 +13,18 @@ import {
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { requestOTP } from '@/lib/api';
-import { sendMobileFirebaseOTP } from '@/lib/firebase-auth';
+import {
+  getCurrentUser,
+  requestOTP,
+  saveTokens,
+  saveUser,
+  verifyFirebaseToken,
+} from '@/lib/api';
+import {
+  sendMobileFirebaseOTP,
+  subscribeMobileFirebaseAutoVerify,
+} from '@/lib/firebase-auth';
+import { useAuth } from '@/lib/auth-context';
 import { useAppTheme } from '@/lib/theme-context';
 import { MONO_FONT, RADIUS, TABULAR_NUMS } from '@/constants/theme';
 import { OrvaLogo } from '@/components/brand/orva-logo';
@@ -64,10 +74,12 @@ export default function LoginScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { polarity, palette } = useAppTheme();
+  const { loginUser } = useAuth();
   const [selectedCountry, setSelectedCountry] = useState<CountryKey>('CO');
   const [phone, setPhone] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
+  const handledRef = useRef(false);
 
   const currentCountry = COUNTRIES[selectedCountry];
 
@@ -78,12 +90,41 @@ export default function LoginScreen() {
     }
     setIsLoading(true);
     setError('');
+    handledRef.current = false;
+    let unsubscribeAutoVerify: (() => void) | null = null;
     try {
       const fullPhone = phone.startsWith('+') ? phone : `${currentCountry.dialCode}${phone}`;
+      unsubscribeAutoVerify = subscribeMobileFirebaseAutoVerify(fullPhone, async (idToken) => {
+        if (handledRef.current) return;
+        handledRef.current = true;
+        try {
+          const result = await verifyFirebaseToken(idToken);
+          if (result.access_token) {
+            await saveTokens(result.access_token, result.refresh_token);
+            const userRes = await getCurrentUser();
+            if (userRes.user) {
+              await saveUser(userRes.user);
+              loginUser(userRes.user);
+            }
+          }
+        } catch (autoErr: unknown) {
+          handledRef.current = false;
+          const autoMsg = getErrorMessage(autoErr, 'No se pudo completar el inicio de sesión.');
+          Alert.alert('Error', autoMsg);
+          setError(autoMsg);
+        } finally {
+          setIsLoading(false);
+        }
+      });
+
       try {
         await sendMobileFirebaseOTP(fullPhone);
-        router.push({ pathname: '/(auth)/verify', params: { phone: fullPhone, provider: 'firebase' } });
+        if (!handledRef.current) {
+          handledRef.current = true;
+          router.push({ pathname: '/(auth)/verify', params: { phone: fullPhone, provider: 'firebase' } });
+        }
       } catch (fbErr: unknown) {
+        if (handledRef.current) return;
         console.warn('Firebase Phone Auth error:', fbErr);
         const code = getFirebaseErrorCode(fbErr);
         if (code === 'auth/invalid-phone-number') {
@@ -98,6 +139,14 @@ export default function LoginScreen() {
           throw new Error('El proveedor de autenticación por teléfono o la región no están habilitados en Firebase.');
         } else if (code === 'auth/app-not-authorized' || code === 'auth/missing-client-identifier') {
           throw new Error('La app móvil no está autorizada en Firebase (verifica SHA-1/SHA-256 y Play Integrity).');
+        } else if (code === 'auth/captcha-check-failed') {
+          throw new Error('No se pudo validar el reCAPTCHA en el navegador del dispositivo. Verifica la firma SHA-256 o intenta de nuevo.');
+        } else if (code === 'auth/web-context-cancelled') {
+          throw new Error('Se cerró la ventana de verificación reCAPTCHA antes de completar el envío.');
+        } else if (code === 'auth/network-request-failed') {
+          throw new Error('Sin conexión estable para contactar Firebase. Verifica tu internet e intenta de nuevo.');
+        } else if (code === 'auth/timeout') {
+          throw new Error('La verificación reCAPTCHA tardó demasiado o no devolvió respuesta. Intenta nuevamente.');
         }
         if (__DEV__) {
           await requestOTP(fullPhone);
@@ -107,10 +156,13 @@ export default function LoginScreen() {
         }
       }
     } catch (err: unknown) {
-      const message = getErrorMessage(err, 'Error al enviar el código');
-      Alert.alert('Error', message);
-      setError(message);
+      if (!handledRef.current) {
+        const message = getErrorMessage(err, 'Error al enviar el código');
+        Alert.alert('Error', message);
+        setError(message);
+      }
     } finally {
+      unsubscribeAutoVerify?.();
       setIsLoading(false);
     }
   };

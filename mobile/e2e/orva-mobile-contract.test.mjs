@@ -720,5 +720,22 @@ test("Codework: Mobile global ServiceAcceptedBanner listens to /api/ws/user and 
   assert.match(bannerSrc, /minHeight:\s*44/, "ServiceAcceptedBanner controls must meet 44pt touch target")
 })
 
+test("Codework: Mobile Firebase Phone Auth handles reCAPTCHA timeout, auto-verification, and captcha error codes", () => {
+  const fbSrc = read("lib/firebase-auth.ts")
+  const loginSrc = read("app/(auth)/login.tsx")
+
+  assert.match(fbSrc, /FIREBASE_OTP_TIMEOUT_MS/, "firebase-auth.ts must define explicit OTP timeout")
+  assert.match(fbSrc, /Promise\.race\(/, "firebase-auth.ts must race signInWithPhoneNumber against timeout")
+  assert.match(fbSrc, /subscribeMobileFirebaseAutoVerify/, "firebase-auth.ts must expose auto-verify subscription")
+  assert.match(fbSrc, /onAuthStateChanged/, "firebase-auth.ts must listen to onAuthStateChanged for instant Android verification")
+
+  assert.match(loginSrc, /auth\/captcha-check-failed/, "login.tsx must map auth/captcha-check-failed")
+  assert.match(loginSrc, /auth\/web-context-cancelled/, "login.tsx must map auth/web-context-cancelled")
+  assert.match(loginSrc, /auth\/network-request-failed/, "login.tsx must map auth/network-request-failed")
+  assert.match(loginSrc, /auth\/timeout/, "login.tsx must map auth/timeout")
+  assert.match(loginSrc, /subscribeMobileFirebaseAutoVerify/, "login.tsx must handle Android auto-verification")
+  assert.match(loginSrc, /verifyFirebaseToken/, "login.tsx must exchange auto-verified Firebase idToken with backend")
+})
+
 
 
