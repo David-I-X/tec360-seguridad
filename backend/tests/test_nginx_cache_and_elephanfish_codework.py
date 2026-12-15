@@ -478,3 +478,18 @@ def test_ca7_nginx_https_www_canonical_redirect_to_root_domain():
     assert "return 301 https://tec-360.tech$request_uri;" in nginx_conf
     assert "https://$host$request_uri" not in nginx_conf
 
+
+def test_ca8_nginx_ignores_nextjs_year_smaxage_and_deploy_purges_cache():
+    """CA-8: Nginx ignora s-maxage=31536000 de Next.js en HTML público y deploy.yml purga /var/cache/nginx."""
+    nginx_conf = (ROOT_DIR / "nginx" / "nginx.conf").read_text(encoding="utf-8")
+    deploy_yml = (ROOT_DIR / ".github" / "workflows" / "deploy.yml").read_text(encoding="utf-8")
+
+    # Extraer el bloque HTTPS location / { ... } para verificar directivas dentro del bloque exacto
+    location_root = nginx_conf.rsplit("location / {", maxsplit=1)[1]
+    assert "proxy_ignore_headers Cache-Control;" in location_root
+    assert "proxy_hide_header Cache-Control;" in location_root
+    assert 'add_header Cache-Control "public, max-age=0, must-revalidate" always;' in location_root
+
+    # El despliegue debe limpiar /var/cache/nginx/* antes de levantar nginx actualizado
+    assert "rm -rf /var/cache/nginx/*" in deploy_yml
+

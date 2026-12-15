@@ -253,6 +253,9 @@ jobs:
             echo "🔍 Validando sintaxis de nginx.conf..."
             docker compose -f docker-compose.prod.yml --env-file .env.production run --rm --no-deps --entrypoint nginx nginx -t
 
+            echo "🧹 Purgando caché persistente de Nginx (/var/cache/nginx)..."
+            docker compose -f docker-compose.prod.yml --env-file .env.production run --rm --no-deps --entrypoint sh nginx -c "rm -rf /var/cache/nginx/*"
+
             echo "🚀 Recargando proxy Nginx..."
             docker compose -f docker-compose.prod.yml --env-file .env.production up -d --force-recreate --no-deps --remove-orphans nginx
 
