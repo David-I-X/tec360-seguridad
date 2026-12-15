@@ -59,11 +59,11 @@ function CertificateVerifierInner() {
       if (res && res.data) {
         setCertData(res.data)
       } else {
-        setErrorMsg("Certificado no encontrado en el registro de ORVA Academia.")
+        setErrorMsg("Certificado no encontrado en el registro de KROVAL Academia.")
       }
     } catch (err: unknown) {
       console.error("Error verificando certificado:", err)
-      setErrorMsg("El código ingresado no corresponde a ningún certificado emitido por ORVA Academia.")
+      setErrorMsg("El código ingresado no corresponde a ningún certificado emitido por KROVAL Academia.")
     } finally {
       setIsSearching(false)
     }
@@ -100,7 +100,7 @@ function CertificateVerifierInner() {
             className="hover:text-[#5A29E4] dark:hover:text-[#FFFFFF] transition-colors motion-reduce:transition-none flex items-center gap-1 font-bold text-[#0B0B0D] dark:text-[#E2E8F0] focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B0B0D] dark:focus-visible:outline-[#E2E8F0]"
           >
             <ArrowLeft className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-            Volver a ORVA Academia
+            Volver a KROVAL Academia
           </Link>
           <span aria-hidden="true">/</span>
           <span className="text-[#334155] dark:text-[#CBD5E1]">Verificación de Certificados</span>
@@ -114,7 +114,7 @@ function CertificateVerifierInner() {
 
           <div className="space-y-2 max-w-lg mx-auto">
             <p className="font-mono text-[11px] font-bold uppercase tracking-[0.14em] text-[#5A29E4] dark:text-[#E2E8F0]">
-              ORVA ACADEMIA · VALIDACIÓN PÚBLICA
+              KROVAL ACADEMIA · VALIDACIÓN PÚBLICA
             </p>
             <h1 className="text-2xl md:text-4xl font-extrabold text-[#0B0B0D] dark:text-[#E2E8F0] tracking-tight">
               Verificador de Certificados
@@ -175,7 +175,7 @@ function CertificateVerifierInner() {
                       Certificado Válido
                     </Badge>
                     <h2 className="text-xl font-bold text-[#0B0B0D] dark:text-[#E2E8F0]">
-                      Acreditación ORVA Academia
+                      Acreditación KROVAL Academia
                     </h2>
                   </div>
                 </div>
@@ -273,7 +273,7 @@ function CertificateVerifierInner() {
               {/* Download PDF Action */}
               <div className="pt-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-t border-[#64748B]">
                 <p className="text-xs text-[#334155] dark:text-[#CBD5E1]">
-                  Documento emitido y respaldado por ORVA.
+                  Documento emitido y respaldado por KROVAL.
                 </p>
 
                 <Button
@@ -328,7 +328,7 @@ export default function CertificateVerifierPage() {
     <Suspense
       fallback={
         <main className="min-h-screen bg-[#D8DEE9] dark:bg-[#0B0B0D] text-[#0B0B0D] dark:text-[#E2E8F0] pt-24 pb-20 px-4 text-center">
-          <h1 className="sr-only">Verificador de Certificados ORVA</h1>
+          <h1 className="sr-only">Verificador de Certificados KROVAL</h1>
           <div role="status" aria-live="polite" className="max-w-md mx-auto py-20 space-y-4">
             <div className="w-12 h-12 rounded-[2px] bg-[#FFFFFF] dark:bg-[#16181D] border border-[#64748B] mx-auto" />
             <p className="text-[#334155] dark:text-[#CBD5E1] text-sm">Cargando verificador oficial...</p>

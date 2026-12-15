@@ -123,7 +123,7 @@ export default function AdminOverview() {
   if (loading) {
     return (
       <div className="space-y-6">
-        <h1 className="sr-only">Panel Administrativo ORVA</h1>
+        <h1 className="sr-only">Panel Administrativo KROVAL</h1>
         <div
           role="status"
           aria-live="polite"
@@ -184,7 +184,7 @@ export default function AdminOverview() {
       ["Metrica", "Valor"],
       ["Total Usuarios", String(m.users.total)],
       ["Clientes", String(m.users.clients)],
-      ["Tecnicos Certificados ORVA", String(m.users.technicians)],
+      ["Tecnicos Certificados KROVAL", String(m.users.technicians)],
       ["Equipo Reaccion 24/7", String(m.users.reaction_team)],
       ["Verificaciones Pendientes", String(m.users.pending_verifications ?? 0)],
       ["Total Servicios", String(m.services.total)],
@@ -219,7 +219,7 @@ export default function AdminOverview() {
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-2 border-b border-[#64748B]">
         <div>
           <p className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#5A29E4] dark:text-[#E2E8F0]">
-            ORVA ADMIN · MÉTRICAS EJECUTIVAS
+            KROVAL ADMIN · MÉTRICAS EJECUTIVAS
           </p>
           <h1 className="text-xl sm:text-2xl font-extrabold text-[#0B0B0D] dark:text-[#E2E8F0] tracking-tight mt-0.5">
             Centro de Control Administrativo
@@ -498,7 +498,7 @@ export default function AdminOverview() {
                 </span>
               </div>
               <p className="text-[11px] font-mono text-[#334155] dark:text-[#CBD5E1] tabular-telemetry">
-                {m.quick_mechanics?.active ?? 0} activas · {m.users.technicians} Técnicos ORVA
+                {m.quick_mechanics?.active ?? 0} activas · {m.users.technicians} Técnicos KROVAL
               </p>
             </div>
           </div>
@@ -573,7 +573,7 @@ export default function AdminOverview() {
                         </>
                       )}
                       {" — Cliente: "}
-                      <strong>{svc.client_name || "Titular ORVA"}</strong>
+                      <strong>{svc.client_name || "Titular KROVAL"}</strong>
                       {svc.technician_name && (
                         <>
                           {" · Especialista: "}
@@ -594,7 +594,7 @@ export default function AdminOverview() {
         <div className="pt-3 border-t border-[#64748B] flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-[11px] font-mono text-[#334155] dark:text-[#CBD5E1]">
           <span className="flex items-center gap-1.5">
             <Lock className="w-3.5 h-3.5 text-[#5A29E4] dark:text-[#E2E8F0] shrink-0" aria-hidden="true" />
-            Centro de Control ORVA · Custodia Escrow · Red de Especialistas Certificados ORVA
+            Centro de Control KROVAL · Custodia Escrow · Red de Especialistas Certificados KROVAL
           </span>
           <div className="flex flex-wrap items-center gap-3">
             <Link href="/admin/finanzas" className="hover:text-[#5A29E4] dark:hover:text-[#FFFFFF] underline">

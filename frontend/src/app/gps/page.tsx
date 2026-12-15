@@ -707,7 +707,7 @@ export default function UnifiedGpsPage() {
         }
       )
       if (!res.ok) throw new Error("No se pudo simular señal GPS")
-      toast.success("Señal GPS verificada en ORVA Live")
+      toast.success("Señal GPS verificada en KROVAL Live")
       await handleCheckSignal()
       await loadTechData()
     } catch (err) {
@@ -828,7 +828,7 @@ export default function UnifiedGpsPage() {
 
             {loadingClient ? (
               <div className="flat-readout-light dark:flat-readout-dark p-10 text-center font-mono text-xs uppercase tracking-widest text-[#334155] dark:text-[#CBD5E1]">
-                Sincronizando flota ORVA Live...
+                Sincronizando flota KROVAL Live...
               </div>
             ) : myDevices.length === 0 ? (
               <div className="flat-readout-light dark:flat-readout-dark p-10 text-center space-y-4">
@@ -1012,7 +1012,7 @@ export default function UnifiedGpsPage() {
                           </p>
                           <p className="tabular-telemetry text-xs text-[#0B0B0D] dark:text-[#E2E8F0] mt-2 inline-flex items-center gap-2 border border-[#64748B] bg-[#E8ECF4] dark:bg-[#121317] px-2.5 py-1">
                             <MicroLed tone={selectedDevice.is_online ? "amber" : "neutral"} />
-                            ORVA LIVE · {formatCoord(selectedDevice.telemetry.lat, selectedDevice.telemetry.lng)}
+                            KROVAL LIVE · {formatCoord(selectedDevice.telemetry.lat, selectedDevice.telemetry.lng)}
                           </p>
                         </div>
 
@@ -1401,8 +1401,8 @@ export default function UnifiedGpsPage() {
                     </div>
                     <div className="text-xs text-[#334155] dark:text-[#CBD5E1]">
                       {catalog?.is_certified
-                        ? "Autorizado para registrar IMEIs y provisionar hacia ORVA Live."
-                        : "Aprueba el módulo en Escuela ORVA para activar instalaciones."}
+                        ? "Autorizado para registrar IMEIs y provisionar hacia KROVAL Live."
+                        : "Aprueba el módulo en Escuela KROVAL para activar instalaciones."}
                     </div>
                   </div>
                 </div>
@@ -1411,7 +1411,7 @@ export default function UnifiedGpsPage() {
                     href="/escuela"
                     className="neu-raised-light dark:neu-raised-dark rounded-[6px] px-3 py-2 font-mono text-xs font-bold uppercase text-[#0B0B0D] dark:text-[#E2E8F0] whitespace-nowrap"
                   >
-                    Escuela ORVA →
+                    Escuela KROVAL →
                   </Link>
                 )}
               </div>
@@ -1441,7 +1441,7 @@ export default function UnifiedGpsPage() {
                     { n: 1 as const, label: "1. Hardware & IMEI" },
                     { n: 2 as const, label: "2. SIM & Titular" },
                     { n: 3 as const, label: "3. Comandos SMS" },
-                    { n: 4 as const, label: "4. Señal ORVA Live" },
+                    { n: 4 as const, label: "4. Señal KROVAL Live" },
                   ].map((s) => {
                     const stepBlocked = (s.n === 3 || s.n === 4) && !installResult
                     const isStepActive = wizardStep === s.n
@@ -1692,7 +1692,7 @@ export default function UnifiedGpsPage() {
                         htmlFor={`${baseId}-wiz-svc`}
                         className="block font-mono text-[10px] uppercase text-[#334155] dark:text-[#CBD5E1]"
                       >
-                        Vincular a servicio ORVA (opcional)
+                        Vincular a servicio KROVAL (opcional)
                       </label>
                       <select
                         id={`${baseId}-wiz-svc`}
@@ -1752,7 +1752,7 @@ export default function UnifiedGpsPage() {
                 <div className="space-y-4">
                   <div className="flat-readout-light dark:flat-readout-dark bg-[#E8ECF4] dark:bg-[#121317] p-4 font-mono text-xs text-[#334155] dark:text-[#CBD5E1] flex flex-wrap justify-between gap-2">
                     <div>
-                      UniqueID ORVA Live:{" "}
+                      UniqueID KROVAL Live:{" "}
                       <strong className="text-[#0B0B0D] dark:text-[#E2E8F0]">{installResult.traccar_unique_id}</strong>{" "}
                       · {installResult.protocol}:{installResult.port}
                     </div>
@@ -1805,7 +1805,7 @@ export default function UnifiedGpsPage() {
                       className="neu-raised-light dark:neu-raised-dark rounded-[6px] px-4 py-2 font-mono text-xs font-bold uppercase text-[#0B0B0D] dark:text-[#E2E8F0] inline-flex items-center gap-2 cursor-pointer"
                     >
                       <MicroLed tone="violet" />
-                      <span>Verificar Señal en ORVA Live →</span>
+                      <span>Verificar Señal en KROVAL Live →</span>
                     </button>
                   </div>
                 </div>

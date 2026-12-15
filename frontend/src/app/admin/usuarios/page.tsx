@@ -192,7 +192,7 @@ export default function AdminUsersPage() {
             Gestión Central de Usuarios
           </h1>
           <p className="text-xs font-mono text-[#334155] dark:text-[#CBD5E1] mt-1">
-            Directorio de clientes, especialistas certificados ORVA, equipo de reacción y permisos.
+            Directorio de clientes, especialistas certificados KROVAL, equipo de reacción y permisos.
           </p>
         </div>
         <Button
@@ -245,13 +245,13 @@ export default function AdminUsersPage() {
         >
           <span className="text-[11px] font-mono font-bold tracking-wider text-[#334155] dark:text-[#CBD5E1] flex items-center gap-1.5 mb-2">
             <ShieldCheck className="w-3.5 h-3.5 text-[#5A29E4] dark:text-[#E2E8F0] shrink-0" aria-hidden="true" />
-            ESPECIALISTAS ORVA
+            ESPECIALISTAS KROVAL
           </span>
           <p className="text-2xl sm:text-3xl font-extrabold font-mono text-[#0B0B0D] dark:text-[#E2E8F0] tabular-telemetry">
             {techCount.toLocaleString("es-CO")}
           </p>
           <p className="text-[11px] font-mono text-[#334155] dark:text-[#CBD5E1] mt-1.5 truncate">
-            Técnicos Certificados ORVA
+            Técnicos Certificados KROVAL
           </p>
         </button>
 
@@ -361,7 +361,7 @@ export default function AdminUsersPage() {
         >
           <table className="w-full text-xs font-mono text-left">
             <caption id="admin-users-table-caption" className="sr-only">
-              Directorio de usuarios registrados en ORVA
+              Directorio de usuarios registrados en KROVAL
             </caption>
             <thead>
               <tr className="border-b border-[#64748B] uppercase tracking-wider text-[#0B0B0D] dark:text-[#E2E8F0] bg-[#E8ECF4] dark:bg-[#121317]">
@@ -469,7 +469,7 @@ export default function AdminUsersPage() {
                             {user.is_verified ? (
                               <Badge variant="default">
                                 <ShieldCheck className="w-3 h-3" aria-hidden="true" />
-                                Certificado ORVA
+                                Certificado KROVAL
                               </Badge>
                             ) : (
                               <Link
@@ -553,7 +553,7 @@ export default function AdminUsersPage() {
 
         {/* Table Footer */}
         <div className="px-5 py-3 border-t border-[#64748B] bg-[#E8ECF4] dark:bg-[#121317] flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-[11px] font-mono text-[#334155] dark:text-[#CBD5E1]">
-          <span>Directorio centralizado ORVA · Permisos RBAC y trazabilidad de identidad</span>
+          <span>Directorio centralizado KROVAL · Permisos RBAC y trazabilidad de identidad</span>
           <span className="tabular-telemetry">
             Mostrando {filteredUsers.length} de {total} usuarios registrados
           </span>

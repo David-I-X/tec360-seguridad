@@ -92,7 +92,7 @@ function DetailCourseImage({
       <div className="w-full h-full flex flex-col items-center justify-center bg-[#E8ECF4] dark:bg-[#121317] p-4 text-center">
         <GraduationCap className="w-10 h-10 text-[#5A29E4] dark:text-[#E2E8F0] mb-1.5" aria-hidden="true" />
         <span className="font-mono text-[10px] font-bold uppercase tracking-[0.12em] text-[#334155] dark:text-[#CBD5E1]">
-          {CATEGORY_NAMES[category] || "ORVA Academia"}
+          {CATEGORY_NAMES[category] || "KROVAL Academia"}
         </span>
       </div>
     )
@@ -164,7 +164,7 @@ export default function CourseDetailPage() {
     return (
       <ProtectedRoute>
         <main className="min-h-screen bg-[#D8DEE9] dark:bg-[#0B0B0D] text-[#0B0B0D] dark:text-[#E2E8F0] pt-24 pb-20 px-4 md:px-8">
-          <h1 className="sr-only">Cargando curso ORVA Academia</h1>
+          <h1 className="sr-only">Cargando curso KROVAL Academia</h1>
           <div role="status" aria-live="polite" className="sr-only">
             Cargando detalles del curso...
           </div>
@@ -217,7 +217,7 @@ export default function CourseDetailPage() {
               className="hover:text-[#5A29E4] dark:hover:text-[#FFFFFF] transition-colors motion-reduce:transition-none flex items-center gap-1 font-bold text-[#0B0B0D] dark:text-[#E2E8F0] focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B0B0D] dark:focus-visible:outline-[#E2E8F0]"
             >
               <ArrowLeft className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              ORVA Academia
+              KROVAL Academia
             </Link>
             <span aria-hidden="true">/</span>
             <span className="text-[#334155] dark:text-[#CBD5E1] truncate">{course.title}</span>
@@ -349,7 +349,7 @@ export default function CourseDetailPage() {
                 ) : null}
 
                 <p className="text-[11px] text-[#334155] dark:text-[#CBD5E1]">
-                  Acceso 24/7 en plataforma web y app móvil ORVA.
+                  Acceso 24/7 en plataforma web y app móvil KROVAL.
                 </p>
               </div>
             </div>

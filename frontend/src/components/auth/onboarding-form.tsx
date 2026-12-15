@@ -157,7 +157,7 @@ export function OnboardingForm() {
     return (
         <GlassCard className="max-w-lg mx-auto p-6 md:p-8" gradient>
             <div className="mb-6 text-center">
-                <h2 className="text-2xl font-bold tracking-tight">Bienvenido a ORVA</h2>
+                <h2 className="text-2xl font-bold tracking-tight">Bienvenido a KROVAL</h2>
                 <p className="text-muted-foreground mt-2 text-sm">
                     Selecciona tu tipo de cuenta y completa tu perfil para continuar
                 </p>

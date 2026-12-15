@@ -6,11 +6,11 @@ import path from "node:path"
 const root = path.resolve(import.meta.dirname, "..", "src")
 const read = (rel) => fs.readFileSync(path.join(root, rel), "utf8")
 
-test("brand lockup uses ORVA wordmark and preserves compatibility exports", () => {
+test("brand lockup uses KROVAL wordmark and preserves compatibility exports", () => {
   const logoSrc = read("components/brand/tec360-logo.tsx")
   const markSrc = read("components/brand/tec360-mark.tsx")
 
-  assert.match(logoSrc, />\s*ORVA\s*</, "Logo wordmark must render ORVA")
+  assert.match(logoSrc, />\s*KROVAL\s*</, "Logo wordmark must render KROVAL")
   assert.doesNotMatch(logoSrc, />\s*TEC 360\s*</, "Legacy TEC 360 wordmark must be removed")
   assert.match(logoSrc, /export function OrvaLogo\b/, "Must export OrvaLogo")
   assert.match(logoSrc, /export function Tec360Logo\b/, "Must preserve Tec360Logo alias")
@@ -51,19 +51,19 @@ test("navbar removes backdrop-blur, numbered landing links, transparent #64748B 
   assert.match(nav, /h-14 lg:h-16/)
   assert.match(nav, /useReducedMotion/)
   assert.match(nav, /"SERVICIOS"/)
-  assert.match(nav, /"ORVA LIVE"/)
-  assert.match(nav, /"ORVA FLOTAS"/)
-  assert.match(nav, /aria-label="ORVA — Inicio"/)
+  assert.match(nav, /"KROVAL LIVE"/)
+  assert.match(nav, /"KROVAL FLOTAS"/)
+  assert.match(nav, /aria-label="KROVAL — Inicio"/)
   assert.match(nav, /dark bg-\[#16181D\] border-\[#64748B\] text-\[#E2E8F0\] focus-visible:outline-\[#E2E8F0\]/)
 })
 
-test("hero renders ORVA monumental identity and pure Fleet Trio plate without overlaid HUD boxes", () => {
+test("hero renders KROVAL monumental identity and pure Fleet Trio plate without overlaid HUD boxes", () => {
   const hero = read("components/hero.tsx")
 
   assert.match(hero, /hero-fleet-trio-desktop-v4\.png/)
   assert.match(hero, /hero-fleet-trio-v4\.png/)
   assert.match(hero, /width=\{1376\}/)
-  assert.match(hero, /ORVA/)
+  assert.match(hero, /KROVAL/)
   assert.match(hero, /CONTROL &(?:amp;)? ASISTENCIA VEHICULAR/)
   assert.doesNotMatch(hero, /TEC 360/, "Legacy TEC 360 must not appear in Hero")
   assert.doesNotMatch(hero, /TELEMETRÍA MULTI-FLOTA/, "Hero photo must not have overlaid HUD badge")
@@ -71,7 +71,7 @@ test("hero renders ORVA monumental identity and pure Fleet Trio plate without ov
   assert.doesNotMatch(hero, /text-\[#64748B\]/, "Hero must not use #64748B as text color")
 })
 
-test("features and shared buttons implement ORVA PolarityBridge, clean studio assets, Cloned Controls, and AAA contrast", () => {
+test("features and shared buttons implement KROVAL PolarityBridge, clean studio assets, Cloned Controls, and AAA contrast", () => {
   const features = read("components/features.tsx")
   const button = read("components/ui/button.tsx")
 
@@ -79,10 +79,10 @@ test("features and shared buttons implement ORVA PolarityBridge, clean studio as
   assert.doesNotMatch(features, /tactical-installation-bay\.jpg/, "Must use authentic motorcycle studio photo")
   assert.match(features, /orva-moto-studio\.jpg/)
   assert.match(features, /orva-suv-studio\.jpg/)
-  assert.match(features, /ORVA LIVE/, "Card 1 must pair with ORVA LIVE")
-  assert.match(features, /ORVA CAMPO/, "Card 2 must pair with ORVA CAMPO")
-  assert.match(features, /ORVA 24\/7/, "Card 3 must pair with ORVA 24/7")
-  assert.match(features, /ORVA FLOTAS/, "Section 05 must reflect ORVA Flotas")
+  assert.match(features, /KROVAL LIVE/, "Card 1 must pair with KROVAL LIVE")
+  assert.match(features, /KROVAL CAMPO/, "Card 2 must pair with KROVAL CAMPO")
+  assert.match(features, /KROVAL 24\/7/, "Card 3 must pair with KROVAL 24/7")
+  assert.match(features, /KROVAL FLOTAS/, "Section 05 must reflect KROVAL Flotas")
   assert.match(features, /Instalación de GPS y Cámaras/, "Card 1 must present clear GPS/cameras title")
   assert.match(features, /Mecánico a Domicilio/, "Card 2 must present clear mobile mechanic title")
   assert.match(features, /Apagado Seguro y Recuperación/, "Card 3 must present clear recovery title")
@@ -101,7 +101,7 @@ test("features and shared buttons implement ORVA PolarityBridge, clean studio as
   assert.match(button, /TOKEN 24H →/)
 })
 
-test("ServiceChat uses ORVA dual-polarity flat/inset styling, semantic form, and IME-safe Enter guard", () => {
+test("ServiceChat uses KROVAL dual-polarity flat/inset styling, semantic form, and IME-safe Enter guard", () => {
   const chat = read("components/chat/ServiceChat.tsx")
   const css = read("app/globals.css")
   const bell = read("components/notifications/notification-bell.tsx")
@@ -165,12 +165,12 @@ test("ServiceChat uses ORVA dual-polarity flat/inset styling, semantic form, and
   assert.match(read("components/navbar.tsx"), /isLanding && "dark"/)
 
   assert.doesNotMatch(templateSrc, /opacity:\s*0/, "template.tsx must not ship SSR opacity: 0")
-  assert.match(manifest, /"short_name":\s*"ORVA"/)
+  assert.match(manifest, /"short_name":\s*"KROVAL"/)
   assert.doesNotMatch(manifest, /#050810|Tec360/)
   assert.doesNotMatch(iconSvg, /#00F0FF|linearGradient/i)
 })
 
-test("Wave 1 UI primitives and auth/public views comply with ORVA v4.5 tokens and accessibility", () => {
+test("Wave 1 UI primitives and auth/public views comply with KROVAL v4.5 tokens and accessibility", () => {
   const uiFiles = [
     "components/ui/card.tsx",
     "components/ui/glass-card.tsx",
@@ -223,7 +223,7 @@ test("Wave 1 UI primitives and auth/public views comply with ORVA v4.5 tokens an
   assert.doesNotMatch(read("app/register/page.tsx"), /role="button"/, "register/page.tsx must use native <button> instead of clickable <div role='button'>")
 })
 
-test("Wave 2A remaining UI primitives and settings/legal/service base views comply with ORVA v4.5", () => {
+test("Wave 2A remaining UI primitives and settings/legal/service base views comply with KROVAL v4.5", () => {
   const uiFiles = [
     "components/ui/badge.tsx",
     "components/ui/alert-dialog.tsx",
@@ -264,12 +264,12 @@ test("Wave 2A remaining UI primitives and settings/legal/service base views comp
     assert.doesNotMatch(
       src,
       /#050810|#00f0ff|#00f2ff|backdrop-blur|bg-slate-950|gradient-brand|glass-input|\bbg-brand\b|border-\[#64748B\]\//i,
-      `${rel} must comply with ORVA v4.5 dual-polarity tokens`
+      `${rel} must comply with KROVAL v4.5 dual-polarity tokens`
     )
   }
 })
 
-test("Wave 2B GPS polish, onboarding form, esperando, and cotizaciones views comply with ORVA v4.5", () => {
+test("Wave 2B GPS polish, onboarding form, esperando, and cotizaciones views comply with KROVAL v4.5", () => {
   const gps = read("app/gps/page.tsx")
   assert.match(gps, /\bOrvaLogo\b/)
   assert.doesNotMatch(gps, /Tec360Logo|border-\[#64748B\]\/|divide-\[#64748B\]\//)
@@ -303,7 +303,7 @@ test("Wave 2B GPS polish, onboarding form, esperando, and cotizaciones views com
   assert.doesNotMatch(esperando, /#94A3B8|rounded-\[4px\]/, "esperando/page.tsx must not use off-palette #94A3B8 or rounded-[4px]")
 })
 
-test("Wave 2C servicios hub, service detail console, globals.css cascade, and child components comply with ORVA v4.5", () => {
+test("Wave 2C servicios hub, service detail console, globals.css cascade, and child components comply with KROVAL v4.5", () => {
   const globals = read("app/globals.css")
   assert.doesNotMatch(globals, /#F8FAFC/i, "globals.css must use on-palette #E8ECF4 instead of #F8FAFC")
   assert.match(globals, /@utility neu-surface-dark/, "globals.css must define @utility neu-surface-dark")
@@ -320,26 +320,26 @@ test("Wave 2C servicios hub, service detail console, globals.css cascade, and ch
   const servicios = read("app/servicios/page.tsx")
   assert.match(servicios, /\bpt-24\b/, "servicios/page.tsx must reserve pt-24 navbar offset")
   assert.match(servicios, /useReducedMotion/, "servicios/page.tsx must gate motion with useReducedMotion")
-  assert.match(servicios, /Técnico Certificado ORVA/)
+  assert.match(servicios, /Técnico Certificado KROVAL/)
   assert.doesNotMatch(servicios, /neu-raised-/, "servicios/page.tsx static cards must not use interactive neu-raised-*")
   assert.doesNotMatch(servicios, /\bstopPropagation\b/, "servicios/page.tsx must not nest anchors with stopPropagation hacks")
   assert.doesNotMatch(
     servicios,
     /#0A0F1D|#0B0F19|#080C18|backdrop-blur|bg-slate-950|bg-violet-600|bg-blue-600|bg-emerald-600|bg-rose-600|bg-amber-600|\boutline-none\b|Tec360|text-\[#E9A100\]|border-\[#64748B\]\/|divide-\[#64748B\]\//i,
-    "servicios/page.tsx must comply with ORVA v4.5 tokens and contrast rules"
+    "servicios/page.tsx must comply with KROVAL v4.5 tokens and contrast rules"
   )
 
   const detail = read("app/servicios/[id]/page.tsx")
   assert.match(detail, /top-14 lg:top-16/)
   assert.match(detail, /h-\[calc\(100dvh-3\.5rem\)\] lg:h-\[calc\(100dvh-4rem\)\]/)
   assert.match(detail, /useReducedMotion/, "servicios/[id]/page.tsx must gate motion with useReducedMotion")
-  assert.match(detail, /ESPECIALISTA CERTIFICADO ORVA/)
-  assert.match(detail, /Garantía ORVA/)
+  assert.match(detail, /ESPECIALISTA CERTIFICADO KROVAL/)
+  assert.match(detail, /Garantía KROVAL/)
   assert.doesNotMatch(detail, /text-\[#5A29E4\]"/, "servicios/[id]/page.tsx must pair text-[#5A29E4] with dark:text-[#E2E8F0] for SC 1.4.11 contrast")
   assert.doesNotMatch(
     detail,
     /backdrop-blur|bg-slate-950|bg-slate-900|bg-violet-600|bg-blue-600|bg-emerald-600|bg-rose-600|bg-amber-500|\boutline-none\b|Tec360|text-\[#E9A100\]|border-\[#64748B\]\/|divide-\[#64748B\]\//i,
-    "servicios/[id]/page.tsx must comply with ORVA v4.5 tokens and contrast rules"
+    "servicios/[id]/page.tsx must comply with KROVAL v4.5 tokens and contrast rules"
   )
   assert.doesNotMatch(
     detail,
@@ -361,7 +361,7 @@ test("Wave 2C servicios hub, service detail console, globals.css cascade, and ch
     assert.doesNotMatch(
       src,
       /#F8FAFC|#94A3B8|backdrop-blur|\boutline-none\b|Tec360|feDropShadow|bg-slate-900|bg-slate-950|glass-premium|animate-pulse|animate-ping/i,
-      `${rel} must comply with ORVA v4.5 tokens and flat geometry`
+      `${rel} must comply with KROVAL v4.5 tokens and flat geometry`
     )
     assert.doesNotMatch(
       src,
@@ -387,7 +387,7 @@ test("Wave 2C servicios hub, service detail console, globals.css cascade, and ch
   assert.match(read("components/services/fleet-overview-map.tsx"), /<Button asChild/, "fleet-overview-map.tsx must not nest button inside Link")
 })
 
-test("Wave 3A technician listing, quoting, wallet routes and modals comply with ORVA v4.5", () => {
+test("Wave 3A technician listing, quoting, wallet routes and modals comply with KROVAL v4.5", () => {
   const wave3aRoutes = [
     "app/tecnicos/trabajos/page.tsx",
     "app/tecnicos/mis-cotizaciones/page.tsx",
@@ -406,11 +406,11 @@ test("Wave 3A technician listing, quoting, wallet routes and modals comply with 
   for (const rel of [...wave3aRoutes, ...wave3aModals]) {
     const src = read(rel)
     const scrubbed = src.replaceAll("tec360_welcome_bonus_200k_seen", "")
-    assert.doesNotMatch(scrubbed, /tec360/i, `${rel} must replace visible Tec360 copy with ORVA`)
+    assert.doesNotMatch(scrubbed, /tec360/i, `${rel} must replace visible Tec360 copy with KROVAL`)
     assert.doesNotMatch(
       src,
       /#020408|#080F24|#0B132B|#0B1736|#94A3B8|#F8FAFC|backdrop-blur|\boutline-none\b|bg-slate-900|bg-slate-950|bg-blue-600|bg-emerald-600|gradient-brand|animate-pulse|animate-ping/i,
-      `${rel} must comply with ORVA v4.5 tokens and motion rules`
+      `${rel} must comply with KROVAL v4.5 tokens and motion rules`
     )
     assert.doesNotMatch(
       src,
@@ -518,7 +518,7 @@ test("Wave 3A technician listing, quoting, wallet routes and modals comply with 
   assert.match(read("components/services/service-map.tsx"), /mapContainerClassName=\{cn\(/, "service-map.tsx GoogleMap must merge className via cn")
 })
 
-test("Wave 3B technician dashboard, widgets, public profile, UI primitives, and Wave-3A P2 closures comply with ORVA v4.5", () => {
+test("Wave 3B technician dashboard, widgets, public profile, UI primitives, and Wave-3A P2 closures comply with KROVAL v4.5", () => {
   // Wave-3A P2 & Round-2 closures
   for (const rel of [
     "app/tecnicos/trabajos/page.tsx",
@@ -572,7 +572,7 @@ test("Wave 3B technician dashboard, widgets, public profile, UI primitives, and 
   assert.doesNotMatch(
     authSrc,
     /#1E2028|#94A3B8|#F8FAFC|text-\[#64748B\]|border-\[#64748B\]\/|rounded-full|\bsena\b|border-blue-/i,
-    "auth-context.tsx must comply with ORVA v4.5 loading surface and token rules"
+    "auth-context.tsx must comply with KROVAL v4.5 loading surface and token rules"
   )
 
   // Wave-3B pages & components
@@ -594,11 +594,11 @@ test("Wave 3B technician dashboard, widgets, public profile, UI primitives, and 
   for (const rel of wave3bFiles) {
     const src = read(rel)
     const scrubbed = src.replaceAll("tec360_basic_courses_seen_", "")
-    assert.doesNotMatch(scrubbed, /tec360/i, `${rel} must replace visible Tec360 copy with ORVA`)
+    assert.doesNotMatch(scrubbed, /tec360/i, `${rel} must replace visible Tec360 copy with KROVAL`)
     assert.doesNotMatch(
       src,
       /#020408|#080F24|#0B132B|#0B1736|#1E2028|#94A3B8|#F8FAFC|text-\[#64748B\]|border-\[#64748B\]\/|backdrop-blur|\boutline-none\b|bg-slate-|bg-rose-|bg-amber-|bg-blue-|bg-emerald-|bg-gradient-|rounded-2xl|rounded-xl|rounded-full|\bsena\b|animate-pulse|animate-ping|animate-bounce/i,
-      `${rel} must comply with ORVA v4.5 tokens, flat geometry, and reduced motion rules`
+      `${rel} must comply with KROVAL v4.5 tokens, flat geometry, and reduced motion rules`
     )
     assert.doesNotMatch(
       src,
@@ -690,13 +690,13 @@ test("Wave 3B technician dashboard, widgets, public profile, UI primitives, and 
   )
 })
 
-test("Wave 3C-1 on-site technician suite and Wave-3B P2 closures comply with ORVA v4.5", () => {
+test("Wave 3C-1 on-site technician suite and Wave-3B P2 closures comply with KROVAL v4.5", () => {
   // Wave-3B P2 closures
   const authSrc = read("lib/auth-context.tsx")
   assert.match(authSrc, /<main\b/, "auth-context.tsx AuthLoadingFallback must render <main> landmark")
   assert.match(
     authSrc,
-    /<h1 className="sr-only">Verificando sesión ORVA<\/h1>/,
+    /<h1 className="sr-only">Verificando sesión KROVAL<\/h1>/,
     "auth-context.tsx AuthLoadingFallback must include accessible <h1>"
   )
   assert.match(
@@ -719,11 +719,11 @@ test("Wave 3C-1 on-site technician suite and Wave-3B P2 closures comply with ORV
 
   for (const rel of wave3c1Files) {
     const src = read(rel)
-    assert.doesNotMatch(src, /tec360/i, `${rel} must replace all visible Tec360 copy with ORVA`)
+    assert.doesNotMatch(src, /tec360/i, `${rel} must replace all visible Tec360 copy with KROVAL`)
     assert.doesNotMatch(
       src,
       /#020408|#080F24|#1E2028|#94A3B8|#F8FAFC|backdrop-blur|\boutline-none\b|bg-slate-|bg-blue-|bg-emerald-|bg-rose-|bg-amber-|bg-purple-|bg-orange-|bg-gradient-|gradient-brand|rounded-2xl|rounded-xl|rounded-full|animate-pulse|animate-ping|text-\[#64748B\]|border-\[#64748B\]\/|\bsena\b/i,
-      `${rel} must comply with ORVA v4.5 palette, geometry, and motion rules`
+      `${rel} must comply with KROVAL v4.5 palette, geometry, and motion rules`
     )
     assert.doesNotMatch(
       src,
@@ -777,7 +777,7 @@ test("Wave 3C-1 on-site technician suite and Wave-3B P2 closures comply with ORV
   const techSvcSrc = read("app/tecnicos/servicio/[id]/page.tsx")
   assert.match(techSvcSrc, /top-14 lg:top-16/, "tecnicos/servicio/[id]/page.tsx must match responsive navbar offset")
   assert.match(techSvcSrc, /!isSlideOpen && \(\s*<h1 className="sr-only">/, "tecnicos/servicio/[id]/page.tsx must keep <h1> when drawer is collapsed")
-  assert.match(techSvcSrc, /<h1 className="sr-only">Consola del técnico ORVA<\/h1>/, "tecnicos/servicio/[id]/page.tsx must expose sr-only <h1> while loading")
+  assert.match(techSvcSrc, /<h1 className="sr-only">Consola del técnico KROVAL<\/h1>/, "tecnicos/servicio/[id]/page.tsx must expose sr-only <h1> while loading")
   assert.match(techSvcSrc, /sm:!max-w-md p-0 gap-0 flex flex-col/, "tecnicos/servicio/[id]/page.tsx chat SheetContent must set desktop width and gap-0")
   assert.doesNotMatch(techSvcSrc, /<a\b[^>]*>\s*<Button\b/s, "tecnicos/servicio/[id]/page.tsx must use <Button asChild><a ...> cleanly")
   const imgs = techSvcSrc.match(/<img\b[^>]*>/gs) || []
@@ -939,7 +939,7 @@ test("Wave 3C-1 on-site technician suite and Wave-3B P2 closures comply with ORV
   )
 })
 
-test("Wave 3C-2 workshop dashboard and Wave-3C-1 P2 header closures comply with ORVA v4.5", () => {
+test("Wave 3C-2 workshop dashboard and Wave-3C-1 P2 header closures comply with KROVAL v4.5", () => {
   const techSvcSrc = read("app/tecnicos/servicio/[id]/page.tsx")
   assert.match(
     techSvcSrc,
@@ -955,8 +955,8 @@ test("Wave 3C-2 workshop dashboard and Wave-3C-1 P2 header closures comply with 
   const clientSvcSrc = read("app/servicios/[id]/page.tsx")
   assert.match(
     clientSvcSrc,
-    /\{\/\* Garantía de Servicio \(30 Días\) \*\/\}[\s\S]{0,600}flex flex-wrap items-center justify-between gap-2[\s\S]{0,600}Garantía ORVA \(30 Días\)[\s\S]{0,600}shrink-0/,
-    "servicios/[id]/page.tsx Garantía ORVA header must enforce flex-wrap and shrink-0 badge"
+    /\{\/\* Garantía de Servicio \(30 Días\) \*\/\}[\s\S]{0,600}flex flex-wrap items-center justify-between gap-2[\s\S]{0,600}Garantía KROVAL \(30 Días\)[\s\S]{0,600}shrink-0/,
+    "servicios/[id]/page.tsx Garantía KROVAL header must enforce flex-wrap and shrink-0 badge"
   )
 
   const tallerSrc = read("app/taller/dashboard/page.tsx")
@@ -968,7 +968,7 @@ test("Wave 3C-2 workshop dashboard and Wave-3C-1 P2 header closures comply with 
   assert.doesNotMatch(
     tallerSrc,
     /#050810|#0B0F19|#111827|#081226|#071A1E|bg-cyan-|bg-emerald-|bg-slate-|bg-violet-|bg-rose-|bg-amber-|bg-gradient-|backdrop-blur|rounded-3xl|rounded-2xl|rounded-xl|rounded-full|\boutline-none\b|text-\[#64748B\]|📍|✓/,
-    "taller/dashboard/page.tsx must enforce strict ORVA v4.5 tokens, geometry, and icon discipline"
+    "taller/dashboard/page.tsx must enforce strict KROVAL v4.5 tokens, geometry, and icon discipline"
   )
   assert.match(tallerSrc, /<main\b[^>]*\bpt-24\b/, "taller/dashboard/page.tsx must use <main> with pt-24 navbar offset")
   assert.doesNotMatch(
@@ -1008,7 +1008,7 @@ test("Wave 3C-2 workshop dashboard and Wave-3C-1 P2 header closures comply with 
   assert.match(tallerSrc, /<AlertDialogContent className="rounded-none max-h-\[90vh\] overflow-y-auto overscroll-contain">/, "taller/dashboard/page.tsx AlertDialogContent must constrain height and contain overscroll")
 })
 
-test("Wave 4A ORVA Academia (/escuela/**) complies with ORVA v4.5, WCAG 2.2, and mobile 360px", () => {
+test("Wave 4A KROVAL Academia (/escuela/**) complies with KROVAL v4.5, WCAG 2.2, and mobile 360px", () => {
   const wave4aAllFiles = [
     "app/escuela/layout.tsx",
     "app/escuela/page.tsx",
@@ -1023,12 +1023,12 @@ test("Wave 4A ORVA Academia (/escuela/**) complies with ORVA v4.5, WCAG 2.2, and
     assert.doesNotMatch(
       src,
       /tec360|escuela tec|\bsena\b|Sparkles|estándar militar|estándar de oro|validación satelital|alert\(|:\s*any\b/i,
-      `${rel} must enforce ORVA Academia copy, no Sparkles/alert/any`
+      `${rel} must enforce KROVAL Academia copy, no Sparkles/alert/any`
     )
     assert.doesNotMatch(
       src,
       /#020408|#080F24|#0B132B|#0B1736|#1E2028|#94A3B8|#F8FAFC|text-\[#64748B\]|border-\[#64748B\]\/|backdrop-blur|\boutline-none\b|bg-slate-|bg-rose-|bg-amber-|bg-blue-|bg-emerald-|bg-purple-|bg-orange-|bg-gradient-|rounded-3xl|rounded-2xl|rounded-xl|rounded-full|animate-pulse|animate-ping|animate-bounce/i,
-      `${rel} must comply with ORVA v4.5 palette, flat geometry, and reduced motion rules`
+      `${rel} must comply with KROVAL v4.5 palette, flat geometry, and reduced motion rules`
     )
     assert.doesNotMatch(
       src,
@@ -1092,7 +1092,7 @@ test("Wave 4A ORVA Academia (/escuela/**) complies with ORVA v4.5, WCAG 2.2, and
   assert.match(catalogSrc, /<search className="relative flex-1 max-w-md">/, "escuela/page.tsx catalog search must use <search> landmark")
 
   const layoutSrc = read("app/escuela/layout.tsx")
-  assert.match(layoutSrc, /title:\s*"ORVA Academia y Certificaciones"/, "escuela/layout.tsx must avoid duplicating root '| ORVA' template suffix")
+  assert.match(layoutSrc, /title:\s*"KROVAL Academia y Certificaciones"/, "escuela/layout.tsx must avoid duplicating root '| KROVAL' template suffix")
 
   const verifySrc = read("app/escuela/verificar/page.tsx")
   assert.match(verifySrc, /id="certificate-code-input"[\s\S]{0,250}text-base md:text-sm/, "escuela/verificar/page.tsx code input must keep 16px mobile floor")
@@ -1117,7 +1117,7 @@ test("Wave 4A ORVA Academia (/escuela/**) complies with ORVA v4.5, WCAG 2.2, and
   assert.match(quizSrc, /api\.courses\.getCertificateDownloadUrl\(/, "escuela/[slug]/quiz/page.tsx must normalize certificate PDF URL")
 })
 
-test("Wave 4B-1 Admin Core and Wave-4A P2 closures comply with ORVA v4.5, WCAG 2.2, and 360px", () => {
+test("Wave 4B-1 Admin Core and Wave-4A P2 closures comply with KROVAL v4.5, WCAG 2.2, and 360px", () => {
   // Wave-4A P2 closures
   const apiSrc = read("lib/api.ts")
   assert.match(
@@ -1146,12 +1146,12 @@ test("Wave 4B-1 Admin Core and Wave-4A P2 closures comply with ORVA v4.5, WCAG 2
     assert.doesNotMatch(
       scrubbed,
       /tec360|\bsena\b|Sparkles|:\s*any\b/i,
-      `${rel} must enforce ORVA Admin branding and zero any/Sparkles`
+      `${rel} must enforce KROVAL Admin branding and zero any/Sparkles`
     )
     assert.doesNotMatch(
       src,
       /#020408|#050810|#060B1A|#070D1E|#080F24|#0B132B|#0B1736|#200A14|#241908|#1E2028|#94A3B8|#F8FAFC|text-\[#64748B\]|border-\[#64748B\]\/|backdrop-blur|\boutline-none\b|bg-slate-|bg-rose-|bg-amber-|bg-blue-|bg-emerald-|bg-cyan-|bg-purple-|bg-orange-|bg-gradient-|rounded-3xl|rounded-2xl|rounded-xl|rounded-full|animate-pulse|animate-ping|animate-bounce/i,
-      `${rel} must comply with ORVA v4.5 palette, flat geometry, and reduced motion rules`
+      `${rel} must comply with KROVAL v4.5 palette, flat geometry, and reduced motion rules`
     )
     assert.doesNotMatch(
       src,
@@ -1190,9 +1190,9 @@ test("Wave 4B-1 Admin Core and Wave-4A P2 closures comply with ORVA v4.5, WCAG 2
   assert.equal((adminLayoutSrc.match(/role="option"/g) || []).length, 3, "admin/layout.tsx search suggestions must expose role='option'")
 
   const adminOverviewSrc = read("app/admin/page.tsx")
-  assert.match(adminOverviewSrc, /<h1 className="sr-only">Panel Administrativo ORVA<\/h1>/, "admin/page.tsx loading state must expose sr-only <h1> outside status")
+  assert.match(adminOverviewSrc, /<h1 className="sr-only">Panel Administrativo KROVAL<\/h1>/, "admin/page.tsx loading state must expose sr-only <h1> outside status")
   assert.doesNotMatch(adminOverviewSrc, /role="status"[^>]*>\s*<h1\b|aria-live="polite"[^>]*>\s*<h1\b/s, "admin/page.tsx must keep <h1> outside live region")
-  assert.match(adminOverviewSrc, /orva_reporte_ejecutivo_/, "admin/page.tsx CSV export must use ORVA filename")
+  assert.match(adminOverviewSrc, /orva_reporte_ejecutivo_/, "admin/page.tsx CSV export must use KROVAL filename")
   assert.match(adminOverviewSrc, /tabIndex=\{0\}\s+role="region"\s+aria-label=\{`Gráfica semanal/, "admin/page.tsx weekly chart must be focusable role='region' for 360px keyboard scrolling")
   assert.doesNotMatch(adminOverviewSrc, /text-\[#D91E36\] dark:text-\[#E2E8F0\]/, "admin/page.tsx must not render #D91E36 text over #E8ECF4 inset card")
 
@@ -1228,7 +1228,7 @@ test("Wave 4B-1 Admin Core and Wave-4A P2 closures comply with ORVA v4.5, WCAG 2
   assert.match(usersSrc, /min-h-6 px-2\.5 py-0\.5/, "admin/usuarios/page.tsx En Validación link must meet 24px minimum target height")
 })
 
-test("Wave 4B-2A Admin Finanzas, Contabilidad DIAN, and Wave-4B-1 P2 closures comply with ORVA v4.5, WCAG 2.2, and 360px", () => {
+test("Wave 4B-2A Admin Finanzas, Contabilidad DIAN, and Wave-4B-1 P2 closures comply with KROVAL v4.5, WCAG 2.2, and 360px", () => {
   // Wave-4B-1 P2 closures
   const adminLayoutSrc = read("app/admin/layout.tsx")
   assert.match(
@@ -1254,12 +1254,12 @@ test("Wave 4B-2A Admin Finanzas, Contabilidad DIAN, and Wave-4B-1 P2 closures co
     assert.doesNotMatch(
       src,
       /tec360|\bsena\b|Sparkles|:\s*any\b/i,
-      `${rel} must enforce ORVA branding and zero any/Sparkles`
+      `${rel} must enforce KROVAL branding and zero any/Sparkles`
     )
     assert.doesNotMatch(
       src,
       /#050810|#060B1A|#080F24|#0B132B|#0B1736|#1E2028|#94A3B8|#F8FAFC|text-\[#64748B\]|border-\[#64748B\]\/|backdrop-blur|\boutline-none\b|bg-slate-|bg-rose-|bg-amber-|bg-blue-|bg-emerald-|bg-orange-|bg-purple-|bg-gradient-|rounded-3xl|rounded-2xl|rounded-xl|rounded-full|animate-pulse|animate-ping|animate-bounce/i,
-      `${rel} must comply with ORVA v4.5 palette, flat geometry, and reduced motion rules`
+      `${rel} must comply with KROVAL v4.5 palette, flat geometry, and reduced motion rules`
     )
     assert.doesNotMatch(
       src,
@@ -1280,7 +1280,7 @@ test("Wave 4B-2A Admin Finanzas, Contabilidad DIAN, and Wave-4B-1 P2 closures co
   }
 
   const finanzasSrc = read("app/admin/finanzas/page.tsx")
-  assert.match(finanzasSrc, /orva_conciliacion_pagos_/, "admin/finanzas/page.tsx CSV export must use ORVA filename")
+  assert.match(finanzasSrc, /orva_conciliacion_pagos_/, "admin/finanzas/page.tsx CSV export must use KROVAL filename")
   assert.match(finanzasSrc, /id="finanzas-search"[\s\S]{0,450}text-base md:text-sm/, "admin/finanzas/page.tsx search input must keep 16px mobile floor")
   assert.match(finanzasSrc, /role="region"\s+aria-labelledby="finanzas-table-caption"/, "admin/finanzas/page.tsx table wrapper must expose focusable named region")
   assert.match(finanzasSrc, /<caption id="finanzas-table-caption" className="sr-only">/, "admin/finanzas/page.tsx table must provide accessible caption")
@@ -1306,7 +1306,7 @@ test("Wave 4B-2A Admin Finanzas, Contabilidad DIAN, and Wave-4B-1 P2 closures co
   assert.match(contabSrc, /flex flex-col-reverse sm:flex-row justify-end gap-3/, "admin/contabilidad/page.tsx DialogFooter must stack buttons cleanly on 360px")
 })
 
-test("Wave 4B-2B Admin GPS & Servicios Supervision comply with ORVA v4.5, WCAG 2.2, and mobile 360px", () => {
+test("Wave 4B-2B Admin GPS & Servicios Supervision comply with KROVAL v4.5, WCAG 2.2, and mobile 360px", () => {
   const wave4B2BFiles = [
     "app/admin/gps/page.tsx",
     "app/admin/servicios/page.tsx",
@@ -1316,7 +1316,7 @@ test("Wave 4B-2B Admin GPS & Servicios Supervision comply with ORVA v4.5, WCAG 2
     const src = read(rel)
     assert.doesNotMatch(src, /\bTec360Logo\b|\bTec360\b|tec360_/, `${rel} must not use legacy Tec360 branding or CSV names`)
     assert.doesNotMatch(src, /neu-raised-dark|neu-inset-dark|flat-readout-dark/, `${rel} must not use legacy dark-only neumorphism classes`)
-    assert.doesNotMatch(src, /backdrop-blur|rounded-xl|rounded-2xl|rounded-full|animate-pulse/, `${rel} must use flat ORVA sharp geometry without blur, round pills, or animate-pulse`)
+    assert.doesNotMatch(src, /backdrop-blur|rounded-xl|rounded-2xl|rounded-full|animate-pulse/, `${rel} must use flat KROVAL sharp geometry without blur, round pills, or animate-pulse`)
     assert.doesNotMatch(src, /:\s*any\b|as\s+any\b/, `${rel} must avoid TypeScript any types`)
     assert.doesNotMatch(src, /\btext-\[#D91E36\]\b/, `${rel} must not render bare text-[#D91E36] below WCAG AA contrast`)
     assert.doesNotMatch(
@@ -1335,7 +1335,7 @@ test("Wave 4B-2B Admin GPS & Servicios Supervision comply with ORVA v4.5, WCAG 2
   }
 
   const gpsSrc = read("app/admin/gps/page.tsx")
-  assert.match(gpsSrc, /<OrvaLogo size="sm" tone="adaptive" badgeLabel="ORVA GPS ADMIN"/, "admin/gps/page.tsx must render adaptive ORVA GPS ADMIN header lockup")
+  assert.match(gpsSrc, /<OrvaLogo size="sm" tone="adaptive" badgeLabel="KROVAL GPS ADMIN"/, "admin/gps/page.tsx must render adaptive KROVAL GPS ADMIN header lockup")
   assert.match(gpsSrc, /calcInputsRef/, "admin/gps/page.tsx must decouple loadAll from calculator input state")
   assert.equal((gpsSrc.match(/role="region"/g) || []).length, 4, "admin/gps/page.tsx must wrap recharges, SIM list, models, and fleet in focusable regions")
   assert.match(gpsSrc, /aria-label="Lista de planes SIM configurados"/, "admin/gps/page.tsx scrollable SIM list must expose accessible region")
@@ -1344,7 +1344,7 @@ test("Wave 4B-2B Admin GPS & Servicios Supervision comply with ORVA v4.5, WCAG 2
   assert.match(gpsSrc, /border-l-\[3px\] border-l-\[#D91E36\]/, "admin/gps/page.tsx suspended fleet statuses must use high-contrast left rail")
 
   const serviciosSrc = read("app/admin/servicios/page.tsx")
-  assert.match(serviciosSrc, /<OrvaLogo size="sm" tone="adaptive" badgeLabel="ORVA DESPACHO"/, "admin/servicios/page.tsx must render adaptive ORVA DESPACHO header lockup")
+  assert.match(serviciosSrc, /<OrvaLogo size="sm" tone="adaptive" badgeLabel="KROVAL DESPACHO"/, "admin/servicios/page.tsx must render adaptive KROVAL DESPACHO header lockup")
   assert.match(serviciosSrc, /export function getPillarInfo/, "admin/servicios/page.tsx must preserve getPillarInfo export")
   assert.match(serviciosSrc, /from "next\/image"/, "admin/servicios/page.tsx must use next/image for evidence previews")
   assert.doesNotMatch(serviciosSrc, /<img\b/, "admin/servicios/page.tsx must not use raw <img> tags")
@@ -1362,7 +1362,7 @@ test("Wave 4B-2B Admin GPS & Servicios Supervision comply with ORVA v4.5, WCAG 2
   assert.match(serviciosSrc, /id="servicios-status-filter"[\s\S]{0,450}text-base md:text-xs[\s\S]{0,450}className="bg-\[#FFFFFF\] dark:bg-\[#16181D\] text-\[#0B0B0D\] dark:text-\[#E2E8F0\]"/, "admin/servicios/page.tsx status filter must keep 16px mobile floor and dual-polarity options")
   assert.match(serviciosSrc, /<caption id="servicios-table-caption" className="sr-only">/, "admin/servicios/page.tsx must provide accessible table caption")
   assert.match(serviciosSrc, /id="force-close-reason"[\s\S]{0,700}text-base md:text-xs/, "admin/servicios/page.tsx force-close input must use explicit id/label and 16px mobile floor")
-  assert.match(serviciosSrc, /orva_servicios_/, "admin/servicios/page.tsx CSV export must use ORVA filename")
+  assert.match(serviciosSrc, /orva_servicios_/, "admin/servicios/page.tsx CSV export must use KROVAL filename")
 
   const telemetrySrc = read("components/admin/dispatch-telemetry-panel.tsx")
   assert.doesNotMatch(telemetrySrc, /variant=\{days === d \? "default"/, "dispatch-telemetry-panel.tsx timeframe selector must not apply dark-only default variant")

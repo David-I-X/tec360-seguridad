@@ -110,7 +110,7 @@ export default function ReportarIncidente() {
 
       toast({
         title: "Incidente Registrado",
-        description: "El servicio ha sido pausado. La central de monitoreo ORVA ha sido alertada.",
+        description: "El servicio ha sido pausado. La central de monitoreo KROVAL ha sido alertada.",
       })
 
       setTimeout(() => {
@@ -146,7 +146,7 @@ export default function ReportarIncidente() {
             </Button>
             <div className="min-w-0">
               <p className="font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-[#334155] dark:text-[#CBD5E1]">
-                ORVA // PROTOCOLO DE SEGURIDAD
+                KROVAL // PROTOCOLO DE SEGURIDAD
               </p>
               <div className="flex flex-wrap items-center gap-2 mt-0.5">
                 <h1 className="font-display text-xl sm:text-2xl font-extrabold tracking-tight text-[#0B0B0D] dark:text-[#E2E8F0]">
@@ -170,7 +170,7 @@ export default function ReportarIncidente() {
                 Misión en Curso #{serviceId.substring(0, 8)}
               </p>
               <h2 className="font-display text-sm font-bold text-[#0B0B0D] dark:text-[#E2E8F0] leading-tight truncate">
-                {serviceInfo?.title || "Servicio Técnico ORVA"}
+                {serviceInfo?.title || "Servicio Técnico KROVAL"}
               </h2>
               <p className="text-xs font-mono text-[#334155] dark:text-[#CBD5E1] mt-0.5">
                 Placa:{" "}
@@ -323,7 +323,7 @@ export default function ReportarIncidente() {
               <ShieldAlert className="h-4 w-4 text-[#0B0B0D] dark:text-[#E2E8F0] shrink-0 mt-0.5" aria-hidden="true" />
               <p className="text-[11px] font-mono leading-relaxed">
                 Al reportar el incidente, la misión entra en congelamiento preventivo. La central de
-                despacho de ORVA evaluará los hechos para autorizar reanudación o cancelación sin
+                despacho de KROVAL evaluará los hechos para autorizar reanudación o cancelación sin
                 penalidad.
               </p>
             </div>

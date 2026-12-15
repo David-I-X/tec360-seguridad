@@ -737,5 +737,16 @@ test("Codework: Mobile Firebase Phone Auth handles reCAPTCHA timeout, auto-verif
   assert.match(loginSrc, /verifyFirebaseToken/, "login.tsx must exchange auto-verified Firebase idToken with backend")
 })
 
+test("Codework: Mobile OTP verification enforces sms-otp autofill, 15s spam hint, and clear too-many-requests guidance", () => {
+  const verifySrc = read("app/(auth)/verify.tsx")
+  const loginSrc = read("app/(auth)/login.tsx")
+
+  assert.match(verifySrc, /autoComplete="sms-otp"/, "verify.tsx must enable Android sms-otp autofill")
+  assert.match(verifySrc, /textContentType="oneTimeCode"/, "verify.tsx must enable iOS oneTimeCode autofill")
+  assert.match(verifySrc, /15000/, "verify.tsx must trigger spam hint after 15 seconds")
+  assert.match(verifySrc, /Spam y bloqueados/, "verify.tsx must instruct users to check Spam y bloqueados")
+  assert.match(loginSrc, /auth\/too-many-requests[\s\S]{0,160}varias horas/, "login.tsx must warn that Firebase block can last varias horas")
+})
+
 
 

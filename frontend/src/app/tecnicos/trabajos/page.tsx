@@ -254,21 +254,21 @@ function TechnicianJobsContent() {
           </Link>
           <div>
             <p className="font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-[#334155] dark:text-[#CBD5E1]">
-              ORVA // RED TÉCNICA
+              KROVAL // RED TÉCNICA
             </p>
             <h1 className="font-display text-xl sm:text-2xl font-extrabold text-[#0B0B0D] dark:text-[#E2E8F0] tracking-tight flex items-center gap-2 mt-0.5">
               <Briefcase className="h-5 w-5 shrink-0" aria-hidden="true" />
               <span>Mis Trabajos y Misiones</span>
             </h1>
             <p className="text-xs font-mono text-[#334155] dark:text-[#CBD5E1] mt-0.5">
-              Historial operativo de servicios ejecutados por Técnico Certificado ORVA
+              Historial operativo de servicios ejecutados por Técnico Certificado KROVAL
             </p>
           </div>
         </div>
 
         <div className="self-start sm:self-auto inline-flex items-center gap-2 px-3 py-1.5 rounded-none bg-[#FFFFFF] dark:bg-[#16181D] border border-[#64748B] border-l-[3px] border-l-[#E9A100] dark:border-l-[3px] dark:border-l-[#E9A100] text-[#0B0B0D] dark:text-[#E2E8F0] text-xs font-mono font-bold">
           <StatusLed tone="amber" polarity="light" className="h-3.5 w-[4px] dark:border-[#E2E8F0]" />
-          <span>Técnico Certificado ORVA</span>
+          <span>Técnico Certificado KROVAL</span>
         </div>
       </div>
 
@@ -309,7 +309,7 @@ function TechnicianJobsContent() {
             </Badge>
           </div>
           <p className="text-[11px] text-[#334155] dark:text-[#CBD5E1] mt-1.5">
-            Nivel Operativo ORVA
+            Nivel Operativo KROVAL
           </p>
         </div>
       </div>

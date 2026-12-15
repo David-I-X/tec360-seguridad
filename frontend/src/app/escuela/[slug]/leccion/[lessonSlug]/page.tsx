@@ -467,7 +467,7 @@ export default function AulaVirtualPage() {
     return (
       <ProtectedRoute>
         <main className="min-h-screen bg-[#D8DEE9] dark:bg-[#0B0B0D] text-[#0B0B0D] dark:text-[#E2E8F0] pt-24 pb-20 px-4 md:px-8">
-          <h1 className="sr-only">Cargando lección ORVA Academia</h1>
+          <h1 className="sr-only">Cargando lección KROVAL Academia</h1>
           <div role="status" aria-live="polite" className="sr-only">
             Cargando lección...
           </div>
@@ -626,7 +626,7 @@ export default function AulaVirtualPage() {
                           {Math.round(lesson.video_duration_seconds / 60)} minutos
                         </span>
                         <span aria-hidden="true">·</span>
-                        <span>ORVA Academia</span>
+                        <span>KROVAL Academia</span>
                       </div>
                     </div>
 
@@ -697,7 +697,7 @@ export default function AulaVirtualPage() {
                     <span>Procedimiento y Ficha Técnica de Instalación</span>
                   </h2>
                   <span className="font-mono text-[10px] text-[#334155] dark:text-[#CBD5E1] uppercase tracking-[0.12em] font-bold">
-                    Norma Técnica ORVA
+                    Norma Técnica KROVAL
                   </span>
                 </div>
 

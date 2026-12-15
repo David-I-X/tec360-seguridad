@@ -28,7 +28,7 @@ import { useAuth } from '@/lib/auth-context';
 import { useAppTheme } from '@/lib/theme-context';
 import { MONO_FONT, RADIUS, TABULAR_NUMS } from '@/constants/theme';
 import { OrvaLogo } from '@/components/brand/orva-logo';
-import { NeuButton, NeuCard, NeuWell } from '@/components/neu';
+import { NeuButton, NeuCard, NeuFlatReadout, NeuWell } from '@/components/neu';
 
 function formatDisplayPhone(p?: string): string {
   if (!p) return '';
@@ -53,11 +53,16 @@ export default function VerifyScreen() {
   const { phone, provider } = useLocalSearchParams<{ phone: string; provider?: string }>();
   const [code, setCode] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [showSpamHint, setShowSpamHint] = useState(false);
   const inputRef = useRef<TextInput>(null);
 
   useEffect(() => {
-    const timer = setTimeout(() => inputRef.current?.focus(), 300);
-    return () => clearTimeout(timer);
+    const focusTimer = setTimeout(() => inputRef.current?.focus(), 300);
+    const spamTimer = setTimeout(() => setShowSpamHint(true), 15000);
+    return () => {
+      clearTimeout(focusTimer);
+      clearTimeout(spamTimer);
+    };
   }, []);
 
   const handleVerify = async () => {
@@ -137,6 +142,8 @@ export default function VerifyScreen() {
               placeholder="000000"
               placeholderTextColor={palette.textSecondary}
               keyboardType="number-pad"
+              autoComplete="sms-otp"
+              textContentType="oneTimeCode"
               accessibilityLabel="Código de verificación de 6 dígitos"
               maxLength={6}
               value={code}
@@ -144,6 +151,20 @@ export default function VerifyScreen() {
               textAlign="center"
             />
           </NeuWell>
+
+          {showSpamHint && code.length < 6 && (
+            <NeuFlatReadout
+              polarity={polarity}
+              style={[
+                styles.spamHintBox,
+                { borderLeftWidth: 3, borderLeftColor: palette.amber },
+              ]}
+            >
+              <Text style={[styles.spamHintText, { color: palette.text }]}>
+                ¿No ves el SMS? Revisa la carpeta Spam y bloqueados en tu app de Mensajes.
+              </Text>
+            </NeuFlatReadout>
+          )}
 
           <NeuButton
             label="VERIFICAR CÓDIGO →"
@@ -205,6 +226,15 @@ const styles = StyleSheet.create({
   codeWell: {
     borderRadius: RADIUS.sharp,
     marginBottom: 22,
+  },
+  spamHintBox: {
+    padding: 12,
+    marginBottom: 18,
+  },
+  spamHintText: {
+    fontSize: 12,
+    lineHeight: 18,
+    fontWeight: '600',
   },
   codeInput: {
     width: '100%',

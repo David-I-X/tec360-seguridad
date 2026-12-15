@@ -523,7 +523,7 @@ function TallerDashboardContent() {
   if (loading) {
     return (
       <main className="min-h-screen pt-24 pb-16 px-4 bg-[#D8DEE9] dark:bg-[#0B0B0D] text-[#0B0B0D] dark:text-[#E2E8F0] flex items-center justify-center">
-        <h1 className="sr-only">Consola ORVA de Taller</h1>
+        <h1 className="sr-only">Consola KROVAL de Taller</h1>
         <div
           role="status"
           aria-live="polite"
@@ -568,12 +568,12 @@ function TallerDashboardContent() {
                 </h1>
               </div>
               <p className="text-xs sm:text-sm font-sans text-[#334155] dark:text-[#CBD5E1] leading-relaxed">
-                Centraliza a tus técnicos bajo una cuenta corporativa ORVA. Administra la{" "}
+                Centraliza a tus técnicos bajo una cuenta corporativa KROVAL. Administra la{" "}
                 <strong className="text-[#0B0B0D] dark:text-[#E2E8F0]">billetera compartida</strong>
                 , asigna{" "}
                 <strong className="text-[#0B0B0D] dark:text-[#E2E8F0]">cupos por técnico</strong>,
                 valida formación en{" "}
-                <strong className="text-[#0B0B0D] dark:text-[#E2E8F0]">ORVA Academia</strong> y
+                <strong className="text-[#0B0B0D] dark:text-[#E2E8F0]">KROVAL Academia</strong> y
                 define el modo de despacho.
               </p>
             </div>
@@ -762,7 +762,7 @@ function TallerDashboardContent() {
             <div className="flex flex-wrap items-center gap-2">
               <Badge variant="default" className="gap-1.5">
                 <Building2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                <span>CUENTA TALLER ORVA</span>
+                <span>CUENTA TALLER KROVAL</span>
               </Badge>
               {org.nit && (
                 <span className="text-xs font-mono text-[#334155] dark:text-[#CBD5E1] bg-[#E8ECF4] dark:bg-[#121317] px-2.5 py-0.5 rounded-none border border-[#64748B] tabular-telemetry">
@@ -786,7 +786,7 @@ function TallerDashboardContent() {
               {org.name}
             </h1>
             <p className="text-xs text-[#334155] dark:text-[#CBD5E1] font-mono">
-              Gestión centralizada de subcuentas técnicas, cupos de billetera, cursos ORVA Academia
+              Gestión centralizada de subcuentas técnicas, cupos de billetera, cursos KROVAL Academia
               y despacho.
             </p>
           </div>
@@ -1598,7 +1598,7 @@ function TallerDashboardContent() {
                   htmlFor="new-tech-validate-courses"
                   className="font-mono text-[11px] text-[#0B0B0D] dark:text-[#E2E8F0] leading-relaxed cursor-pointer"
                 >
-                  Dar por cursados y validados los módulos obligatorios de ORVA Academia para este
+                  Dar por cursados y validados los módulos obligatorios de KROVAL Academia para este
                   técnico
                 </Label>
               </div>

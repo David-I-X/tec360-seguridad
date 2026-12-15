@@ -66,7 +66,7 @@ export default function LoginPage() {
 
           <div className="mb-6">
             <h1 className="font-display text-2xl font-extrabold uppercase tracking-[-0.02em] text-[#0B0B0D] dark:text-[#E2E8F0]">
-              Acceso a Consola ORVA
+              Acceso a Consola KROVAL
             </h1>
             <p className="mt-2 text-sm text-[#334155] dark:text-[#CBD5E1] leading-relaxed">
               Inicia sesión o regístrate con verificación por SMS sin contraseñas.

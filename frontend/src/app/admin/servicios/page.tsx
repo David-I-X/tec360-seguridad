@@ -410,7 +410,7 @@ function ServiceDetailDrawer({
                   </div>
                   <div className="bg-[#E8ECF4] dark:bg-[#121317] rounded-none p-3 border border-[#64748B]">
                     <p className="text-[11px] font-mono text-[#334155] dark:text-[#CBD5E1] mb-1">
-                      Custodia ORVA Escrow
+                      Custodia KROVAL Escrow
                     </p>
                     <p className="text-sm font-mono font-bold text-[#0B0B0D] dark:text-[#E2E8F0] tabular-telemetry">
                       {detail.estimated_price
@@ -500,10 +500,10 @@ function ServiceDetailDrawer({
                           {detail.service_metadata?.service_category === "installations"
                             ? detail.service_metadata.supplies_provider === "client"
                               ? "Cliente suministra dispositivo"
-                              : "Técnico Certificado ORVA suministra equipo"
+                              : "Técnico Certificado KROVAL suministra equipo"
                             : detail.service_metadata.supplies_provider === "client"
                               ? "Cliente suministra repuestos"
-                              : "Técnico Certificado ORVA suministra repuestos"}
+                              : "Técnico Certificado KROVAL suministra repuestos"}
                         </span>
                       </div>
                       {detail.service_metadata.supplies_notes && (
@@ -622,7 +622,7 @@ function ServiceDetailDrawer({
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-2">
                           <p className="text-[11px] font-mono text-[#334155] dark:text-[#CBD5E1]">
-                            Técnico Certificado ORVA
+                            Técnico Certificado KROVAL
                           </p>
                           {detail.technician?.average_rating ? (
                             <span className="text-[11px] font-mono font-bold text-[#0B0B0D] dark:text-[#E9A100] tabular-telemetry">
@@ -631,7 +631,7 @@ function ServiceDetailDrawer({
                           ) : null}
                         </div>
                         <p className="text-sm font-semibold text-[#0B0B0D] dark:text-[#E2E8F0] truncate">
-                          {detail.technician?.full_name || detail.technician_name || "Especialista ORVA"}
+                          {detail.technician?.full_name || detail.technician_name || "Especialista KROVAL"}
                         </p>
                         {detail.technician?.phone && (
                           <a
@@ -950,13 +950,13 @@ export default function AdminServicesPage() {
         <div className="bg-[#FFFFFF] dark:bg-[#16181D] border border-[#64748B] rounded-none p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="space-y-1.5">
             <p className="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#334155] dark:text-[#CBD5E1]">
-              Despacho Central · ORVA Operations
+              Despacho Central · KROVAL Operations
             </p>
             <h1 className="font-display text-xl sm:text-2xl font-extrabold uppercase tracking-tight text-[#0B0B0D] dark:text-[#E2E8F0]">
               Supervisión de Servicios y Telemetría de Despacho
             </h1>
             <p className="text-xs font-mono text-[#334155] dark:text-[#CBD5E1]">
-              Control operativo central en tiempo real · Asignación por olas y custodia ORVA Escrow
+              Control operativo central en tiempo real · Asignación por olas y custodia KROVAL Escrow
             </p>
           </div>
 
@@ -1206,7 +1206,7 @@ export default function AdminServicesPage() {
                       <td colSpan={6} className="p-12 text-center text-[#334155] dark:text-[#CBD5E1]">
                         <Loader2 className="w-7 h-7 animate-spin motion-reduce:animate-none mx-auto mb-2 text-[#5A29E4] dark:text-[#E2E8F0]" aria-hidden="true" />
                         <span role="status" aria-live="polite" className="font-mono text-xs">
-                          Cargando servicios operativos de ORVA...
+                          Cargando servicios operativos de KROVAL...
                         </span>
                       </td>
                     </tr>
@@ -1261,7 +1261,7 @@ export default function AdminServicesPage() {
 
                           <td className="px-5 py-4">
                             <p className="text-xs font-semibold text-[#0B0B0D] dark:text-[#E2E8F0]">
-                              {service.client_name || "Cliente ORVA"}
+                              {service.client_name || "Cliente KROVAL"}
                             </p>
                             <p className="text-[11px] text-[#334155] dark:text-[#CBD5E1] flex items-center gap-1 mt-0.5 truncate max-w-[210px]">
                               <MapPin className="w-3 h-3 text-[#5A29E4] dark:text-[#E2E8F0] shrink-0" aria-hidden="true" />
@@ -1277,7 +1277,7 @@ export default function AdminServicesPage() {
                                   <span>{service.technician_name}</span>
                                 </p>
                                 <p className="text-[11px] font-mono text-[#334155] dark:text-[#CBD5E1] mt-0.5">
-                                  Certificado ORVA
+                                  Certificado KROVAL
                                 </p>
                               </div>
                             ) : (
@@ -1295,7 +1295,7 @@ export default function AdminServicesPage() {
                             </p>
                             <p className="text-[11px] font-mono text-[#334155] dark:text-[#CBD5E1] flex items-center gap-1 mt-0.5">
                               <Lock className="w-3 h-3 text-[#5A29E4] dark:text-[#E9A100] shrink-0" aria-hidden="true" />
-                              <span>Custodia ORVA Escrow</span>
+                              <span>Custodia KROVAL Escrow</span>
                             </p>
                           </td>
                         </tr>
@@ -1393,7 +1393,7 @@ export default function AdminServicesPage() {
               </div>
               <div className="inline-flex items-center gap-1.5 text-[11px]">
                 <Lock className="w-3 h-3 text-[#5A29E4] dark:text-[#E9A100] shrink-0" aria-hidden="true" />
-                <span>Certificación ORVA · Custodia de Fondos Escrow · Auditoría 24/7</span>
+                <span>Certificación KROVAL · Custodia de Fondos Escrow · Auditoría 24/7</span>
               </div>
             </div>
           </TabsContent>

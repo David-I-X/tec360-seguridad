@@ -15,7 +15,7 @@ export function Hero() {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-end">
           <div className="lg:col-span-7 flex flex-col gap-2">
             <h1 className="font-display font-black uppercase text-[clamp(3.6rem,9.2vw,6.8rem)] leading-[0.86] tracking-[-0.045em] text-[#E2E8F0]">
-              ORVA
+              KROVAL
             </h1>
             <p className="font-display font-bold uppercase text-lg sm:text-2xl tracking-[-0.02em] text-[#CBD5E1]">
               CONTROL &amp; ASISTENCIA VEHICULAR
@@ -60,7 +60,7 @@ export function Hero() {
             />
             <img
               src="/images/landing/hero-fleet-trio-v4.png"
-              alt="Flota ORVA en estudio oscuro: SUV blindada, camión de carga pesada B2B y motocicleta"
+              alt="Flota KROVAL en estudio oscuro: SUV blindada, camión de carga pesada B2B y motocicleta"
               width={1376}
               height={768}
               fetchPriority="high"

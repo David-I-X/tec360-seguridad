@@ -69,7 +69,7 @@ const DIFFICULTY_MAP: Record<string, { label: string; variant: "secondary" | "am
 }
 
 const ROLE_LABELS: Record<string, string> = {
-  technician: "Técnico ORVA",
+  technician: "Técnico KROVAL",
   admin: "Administrador",
   workshop_admin: "Admin Taller",
   client: "Cliente",
@@ -95,7 +95,7 @@ function CourseCardImage({
           <FallbackIcon className="w-6 h-6" aria-hidden="true" />
         </div>
         <span className="font-mono text-[11px] font-bold text-[#334155] dark:text-[#CBD5E1] uppercase tracking-[0.12em]">
-          {categoryFallback?.label || "ORVA Academia"}
+          {categoryFallback?.label || "KROVAL Academia"}
         </span>
       </div>
     )
@@ -133,8 +133,8 @@ export default function EscuelaPage() {
         const res = await api.courses.list()
         setCourses(res.data || [])
       } catch (err: unknown) {
-        console.error("Error al cargar cursos de ORVA Academia:", err)
-        setLoadError("No se pudo cargar el catálogo de ORVA Academia. Intenta nuevamente.")
+        console.error("Error al cargar cursos de KROVAL Academia:", err)
+        setLoadError("No se pudo cargar el catálogo de KROVAL Academia. Intenta nuevamente.")
       } finally {
         setIsLoading(false)
       }
@@ -173,10 +173,10 @@ export default function EscuelaPage() {
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
               <div className="space-y-4 max-w-2xl">
                 <p className="font-mono text-[11px] font-bold uppercase tracking-[0.14em] text-[#5A29E4] dark:text-[#E2E8F0]">
-                  ORVA ACADEMIA · CAMPUS TÉCNICO
+                  KROVAL ACADEMIA · CAMPUS TÉCNICO
                 </p>
                 <h1 className="text-3xl md:text-4xl font-extrabold tracking-tight text-[#0B0B0D] dark:text-[#E2E8F0] leading-tight">
-                  ORVA Academia
+                  KROVAL Academia
                 </h1>
                 <p className="text-[#334155] dark:text-[#CBD5E1] text-sm md:text-base leading-relaxed">
                   Aprende procedimientos verificados en campo y certifícate en instalación de telemetría GPS 4G, dashcams HD y redes CAN-Bus automotrices.
@@ -192,7 +192,7 @@ export default function EscuelaPage() {
                   </span>
                   <span className="flex items-center gap-1.5">
                     <ShieldCheck className="w-4 h-4 text-[#5A29E4] dark:text-[#E2E8F0] shrink-0" aria-hidden="true" />
-                    Puntos de rango para técnicos ORVA
+                    Puntos de rango para técnicos KROVAL
                   </span>
                 </div>
                 <div className="pt-2">
@@ -335,7 +335,7 @@ export default function EscuelaPage() {
           <section className="space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-xl font-bold text-[#0B0B0D] dark:text-[#E2E8F0]">
-                Catálogo Técnico ORVA
+                Catálogo Técnico KROVAL
               </h2>
               {!isLoading && (
                 <span className="font-mono text-xs text-[#334155] dark:text-[#CBD5E1] tabular-telemetry">
@@ -374,7 +374,7 @@ export default function EscuelaPage() {
                   className="rounded-[2px] text-xs font-bold gap-1.5 whitespace-normal text-center h-auto min-h-10 py-2"
                 >
                   <Star className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                  Solo Certificación ORVA
+                  Solo Certificación KROVAL
                 </Button>
               </div>
 
@@ -425,7 +425,7 @@ export default function EscuelaPage() {
             {isLoading ? (
               <div>
                 <div role="status" aria-live="polite" className="sr-only">
-                  Cargando catálogo de ORVA Academia...
+                  Cargando catálogo de KROVAL Academia...
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                   {[1, 2, 3, 4, 5, 6].map((n) => (
@@ -539,7 +539,7 @@ export default function EscuelaPage() {
 
                           <p className="text-[#334155] dark:text-[#CBD5E1] text-xs line-clamp-2 leading-relaxed">
                             {course.description ||
-                              "Procedimientos técnicos de nivel profesional con el estándar de calidad ORVA."}
+                              "Procedimientos técnicos de nivel profesional con el estándar de calidad KROVAL."}
                           </p>
 
                           {course.badge_name && (

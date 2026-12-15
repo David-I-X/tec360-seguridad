@@ -268,7 +268,7 @@ function HistorialContent() {
         </Button>
         <div>
           <span className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#334155] dark:text-[#CBD5E1]">
-            ORVA LIVE · TRAZABILIDAD
+            KROVAL LIVE · TRAZABILIDAD
           </span>
           <h1 className="font-display text-2xl sm:text-3xl font-extrabold uppercase tracking-[-0.02em] text-[#0B0B0D] dark:text-[#E2E8F0]">
             Mis Servicios

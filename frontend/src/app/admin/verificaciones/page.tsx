@@ -179,7 +179,7 @@ export default function VerificacionesAdmin() {
         toast.error("No se pudo procesar la revisión del especialista")
         return
       }
-      const msg = `Especialista ${status === "approved" ? "aprobado como Técnico Certificado ORVA" : "rechazado"} exitosamente.`
+      const msg = `Especialista ${status === "approved" ? "aprobado como Técnico Certificado KROVAL" : "rechazado"} exitosamente.`
       setActionMessage(msg)
       toast.success(msg)
       const remaining = pending.filter((t) => t.technician_id !== selectedTech.technician_id)
@@ -221,7 +221,7 @@ export default function VerificacionesAdmin() {
             </Link>
             <h1 className="text-xl sm:text-2xl font-extrabold text-[#0B0B0D] dark:text-[#E2E8F0] tracking-tight flex items-center gap-2">
               <ShieldCheck className="w-5 h-5 text-[#5A29E4] dark:text-[#E2E8F0] shrink-0" aria-hidden="true" />
-              Verificación de Especialistas ORVA
+              Verificación de Especialistas KROVAL
             </h1>
           </div>
           <p className="text-xs font-mono text-[#334155] dark:text-[#CBD5E1]">
@@ -519,7 +519,7 @@ export default function VerificacionesAdmin() {
               {/* Panel Footer Controls */}
               <div className="p-4 border-t border-[#64748B] bg-[#E8ECF4] dark:bg-[#121317] flex flex-col sm:flex-row sm:items-center justify-between gap-3 font-mono shrink-0">
                 <span className="text-[11px] text-[#334155] dark:text-[#CBD5E1]">
-                  Al aprobar, el aspirante queda registrado como Técnico Certificado ORVA.
+                  Al aprobar, el aspirante queda registrado como Técnico Certificado KROVAL.
                 </span>
                 <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center gap-2.5 w-full sm:w-auto shrink-0">
                   <Button
@@ -538,7 +538,7 @@ export default function VerificacionesAdmin() {
                     className="rounded-[2px] text-xs font-bold whitespace-normal text-center h-auto min-h-11 py-2.5"
                   >
                     <CheckCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
-                    Aprobar Certificación ORVA
+                    Aprobar Certificación KROVAL
                   </Button>
                 </div>
               </div>

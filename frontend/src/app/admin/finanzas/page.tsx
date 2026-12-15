@@ -184,7 +184,7 @@ export default function FinanzasPage() {
   if (loading) {
     return (
       <div className="space-y-6">
-        <h1 className="sr-only">Finanzas y Recaudos ORVA</h1>
+        <h1 className="sr-only">Finanzas y Recaudos KROVAL</h1>
         <div
           role="status"
           aria-live="polite"
@@ -207,7 +207,7 @@ export default function FinanzasPage() {
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-3 border-b border-[#64748B]">
         <div>
           <p className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#5A29E4] dark:text-[#E2E8F0]">
-            ORVA ADMIN · CUSTODIA ESCROW
+            KROVAL ADMIN · CUSTODIA ESCROW
           </p>
           <h1 className="text-xl sm:text-2xl font-extrabold text-[#0B0B0D] dark:text-[#E2E8F0] tracking-tight mt-0.5">
             Finanzas y Recaudos
@@ -318,7 +318,7 @@ export default function FinanzasPage() {
           </span>
         </div>
         <span className="text-[#5A29E4] dark:text-[#E2E8F0] font-bold shrink-0">
-          Escrow ORVA Activo
+          Escrow KROVAL Activo
         </span>
       </div>
 
@@ -380,7 +380,7 @@ export default function FinanzasPage() {
         >
           <table className="w-full text-xs font-mono text-left">
             <caption id="finanzas-table-caption" className="sr-only">
-              Registro de transacciones y pagos Escrow ORVA
+              Registro de transacciones y pagos Escrow KROVAL
             </caption>
             <thead>
               <tr className="border-b border-[#64748B] uppercase tracking-wider text-[#0B0B0D] dark:text-[#E2E8F0] bg-[#E8ECF4] dark:bg-[#121317]">
@@ -463,7 +463,7 @@ export default function FinanzasPage() {
                         {p.technician_name || "Sin asignar"}
                       </td>
                       <td className="px-4 py-3 text-[#334155] dark:text-[#CBD5E1] max-w-[160px] truncate">
-                        {p.client_name || "Cliente ORVA"}
+                        {p.client_name || "Cliente KROVAL"}
                       </td>
                       <td className="px-4 py-3 text-right font-extrabold text-[#0B0B0D] dark:text-[#E2E8F0] whitespace-nowrap tabular-telemetry">
                         ${p.amount.toLocaleString("es-CO")}{" "}

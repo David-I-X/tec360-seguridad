@@ -381,7 +381,7 @@ export default function PaymentModal({
               </Button>
               <p className="text-[11px] font-mono text-center text-[#334155] dark:text-[#CBD5E1] flex items-center justify-center gap-1.5">
                 <Lock className="w-3 h-3" aria-hidden="true" />
-                <span>Pago seguro procesado por ORVA Gateway</span>
+                <span>Pago seguro procesado por KROVAL Gateway</span>
               </p>
             </div>
           </>

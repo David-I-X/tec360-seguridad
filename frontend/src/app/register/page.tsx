@@ -72,7 +72,7 @@ export default function RegisterPage() {
               <OrvaLogo size="md" tone="adaptive" />
             </div>
             <h1 className="font-display text-2xl sm:text-3xl font-extrabold uppercase tracking-[-0.02em] text-[#0B0B0D] dark:text-[#E2E8F0]">
-              Registro de Cuenta ORVA
+              Registro de Cuenta KROVAL
             </h1>
             <p className="mt-2 text-xs sm:text-sm text-[#334155] dark:text-[#CBD5E1] max-w-md mx-auto">
               Selecciona tu perfil operativo para protección vehicular, telemetría GPS y asistencia en campo.
@@ -136,7 +136,7 @@ export default function RegisterPage() {
                     <h2 className="text-base font-bold text-[#0B0B0D] dark:text-[#E2E8F0] font-display">
                       Soy Técnico Certificado
                     </h2>
-                    <Badge variant="amber">ORVA PRO</Badge>
+                    <Badge variant="amber">KROVAL PRO</Badge>
                   </div>
                   <p className="text-xs text-[#334155] dark:text-[#CBD5E1] mb-3 leading-relaxed">
                     Acepta órdenes de instalación, auxilio mecánico y despliegues con telemetría en vivo.

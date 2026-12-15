@@ -214,7 +214,7 @@ function AdminLayoutShell({ children }: { children: ReactNode }) {
   const totalAlerts = alertStats.pendingVerifications + alertStats.activeRecovery
   const isSearchMenuOpen = searchFocused && globalSearch.trim().length > 0
 
-  const initials = (user?.full_name || "Admin ORVA")
+  const initials = (user?.full_name || "Admin KROVAL")
     .split(" ")
     .filter(Boolean)
     .map((n) => n[0])
@@ -251,7 +251,7 @@ function AdminLayoutShell({ children }: { children: ReactNode }) {
         <div className="p-5 flex items-center justify-between border-b border-[#64748B] shrink-0">
           <Link
             href="/admin"
-            aria-label="Inicio de Consola Administrativa ORVA"
+            aria-label="Inicio de Consola Administrativa KROVAL"
             className="flex items-center focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B0B0D] dark:focus-visible:outline-[#E2E8F0]"
           >
             <OrvaLogo size="sm" tone="adaptive" badgeLabel="ADMIN CONSOLE" />
@@ -296,7 +296,7 @@ function AdminLayoutShell({ children }: { children: ReactNode }) {
                     <OrvaLogo size="sm" tone="adaptive" badgeLabel="ADMIN CONSOLE" />
                   </SheetTitle>
                   <SheetDescription className="sr-only">
-                    Menú de navegación de secciones administrativas ORVA
+                    Menú de navegación de secciones administrativas KROVAL
                   </SheetDescription>
                 </SheetHeader>
                 <div className="flex-1 flex flex-col min-h-0 overflow-y-auto overscroll-contain">
@@ -539,14 +539,14 @@ function AdminLayoutShell({ children }: { children: ReactNode }) {
               )}
             </Button>
             <Button asChild variant="outline" size="sm" className="h-9 px-2.5 rounded-[2px] hidden sm:inline-flex gap-1.5">
-              <Link href="/" aria-label="Volver al portal principal ORVA">
+              <Link href="/" aria-label="Volver al portal principal KROVAL">
                 <Home className="w-3.5 h-3.5" aria-hidden="true" />
                 <span className="font-mono text-xs font-bold">Portal</span>
               </Link>
             </Button>
             <div className="flex items-center gap-2.5">
               <span className="text-xs font-mono font-bold text-[#0B0B0D] dark:text-[#E2E8F0] hidden md:block">
-                Centro de Control ORVA
+                Centro de Control KROVAL
               </span>
               <div className="w-8 h-8 rounded-[2px] bg-[#E8ECF4] dark:bg-[#121317] border border-[#0B0B0D] dark:border-[#E2E8F0] flex items-center justify-center text-[#0B0B0D] dark:text-[#E2E8F0]">
                 <Shield className="w-4 h-4" aria-hidden="true" />

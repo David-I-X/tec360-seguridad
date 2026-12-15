@@ -389,7 +389,7 @@ export function ServiceConfirmationModal({
                   {service.technician?.full_name
                     ? `El técnico ${service.technician.full_name} ha completado el servicio.`
                     : "El técnico ha completado el servicio."}{" "}
-                  Tu evaluación respalda la calidad operativa de ORVA.
+                  Tu evaluación respalda la calidad operativa de KROVAL.
                 </p>
               </div>
 

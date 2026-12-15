@@ -528,7 +528,7 @@ export function TechnicianDashboard() {
 
   return (
     <div className="space-y-6 max-w-7xl mx-auto w-full">
-      {/* Header: Consola de Especialistas ORVA */}
+      {/* Header: Consola de Especialistas KROVAL */}
       <motion.div
         initial={shouldReduceMotion ? false : { opacity: 0, y: -10 }}
         animate={{ opacity: 1, y: 0 }}
@@ -544,7 +544,7 @@ export function TechnicianDashboard() {
             <span>Volver al Inicio</span>
           </Link>
           <p className="font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-[#334155] dark:text-[#CBD5E1]">
-            ORVA // CONSOLA DE ESPECIALISTAS
+            KROVAL // CONSOLA DE ESPECIALISTAS
           </p>
           <div className="flex flex-wrap items-center gap-3 mt-1">
             <h1 className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight text-[#0B0B0D] dark:text-[#E2E8F0]">
@@ -601,7 +601,7 @@ export function TechnicianDashboard() {
                 <Badge variant="secondary">CERTIFICACIÓN ACTIVA</Badge>
               </div>
               <p className="text-xs font-mono text-[#334155] dark:text-[#CBD5E1]">
-                Documentación DIAN, antecedentes y matrícula técnica vigentes ante ORVA.
+                Documentación DIAN, antecedentes y matrícula técnica vigentes ante KROVAL.
               </p>
             </div>
             <div className="w-full sm:w-48 flex items-center gap-3 shrink-0">
@@ -682,7 +682,7 @@ export function TechnicianDashboard() {
             <span>4.96</span>
           </p>
           <p className="text-[11px] font-mono text-[#334155] dark:text-[#CBD5E1] mt-0.5">
-            Especialista Certificado ORVA
+            Especialista Certificado KROVAL
           </p>
         </div>
       </motion.div>
@@ -1279,7 +1279,7 @@ function ServiceCard({
             </div>
             <span className="inline-flex items-center gap-1 text-[10px] text-[#334155] dark:text-[#CBD5E1] font-mono">
               <Lock className="h-3 w-3 shrink-0" aria-hidden="true" />
-              <span>Escrow ORVA</span>
+              <span>Escrow KROVAL</span>
             </span>
           </div>
         )}
@@ -1289,7 +1289,7 @@ function ServiceCard({
           <div className="flex items-center justify-between p-2 rounded-none bg-[#E8ECF4] dark:bg-[#121317] border border-[#64748B] border-l-[3px] border-l-[#5A29E4] dark:border-l-[3px] dark:border-l-[#5A29E4] text-[11px] text-[#0B0B0D] dark:text-[#E2E8F0] font-mono">
             <span className="flex items-center gap-1">
               <Shield className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              <span>Garantía ORVA Activa</span>
+              <span>Garantía KROVAL Activa</span>
             </span>
             <span className="font-bold tabular-telemetry">{service.warranty_days_left}d restantes</span>
           </div>

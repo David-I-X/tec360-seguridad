@@ -973,7 +973,7 @@ function TechnicianServiceContent() {
   if (isLoading) {
     return (
       <div className="w-full h-full flex flex-col items-center justify-center bg-[#0B0B0D] text-[#CBD5E1]">
-        <h1 className="sr-only">Consola del técnico ORVA</h1>
+        <h1 className="sr-only">Consola del técnico KROVAL</h1>
         <div
           className="flex flex-col items-center justify-center gap-3"
           role="status"
@@ -1024,7 +1024,7 @@ function TechnicianServiceContent() {
   return (
     <div className="relative w-full h-full overflow-hidden flex">
       {!isSlideOpen && (
-        <h1 className="sr-only">{service.title || "Servicio Técnico ORVA"}</h1>
+        <h1 className="sr-only">{service.title || "Servicio Técnico KROVAL"}</h1>
       )}
 
       {/* Photo required modal (Radix Dialog) */}
@@ -1247,7 +1247,7 @@ function TechnicianServiceContent() {
                 <StatusLed tone={statusInfo.led} polarity="dark" />
                 <div className="text-left truncate">
                   <p className="text-xs font-bold text-[#E2E8F0] truncate font-display">
-                    {service.title || "Servicio Técnico ORVA"}
+                    {service.title || "Servicio Técnico KROVAL"}
                   </p>
                   <p className="text-[10px] text-[#CBD5E1] font-mono tabular-telemetry">
                     {statusInfo.label}
@@ -1324,14 +1324,14 @@ function TechnicianServiceContent() {
                 <div className="min-w-0 overflow-hidden">
                   <div className="flex items-center gap-1.5 min-w-0">
                     <span className="text-[10px] font-mono font-bold uppercase tracking-[0.14em] text-[#334155] dark:text-[#CBD5E1] shrink-0">
-                      ORVA
+                      KROVAL
                     </span>
                     <span className="text-[10px] sm:text-[11px] font-mono font-semibold text-[#334155] dark:text-[#CBD5E1] truncate">
                       {pillarTheme.name}
                     </span>
                   </div>
                   <h1 className="text-sm sm:text-base font-bold text-[#0B0B0D] dark:text-[#E2E8F0] font-display tracking-tight truncate mt-1">
-                    {service.title || "Servicio Técnico ORVA"}
+                    {service.title || "Servicio Técnico KROVAL"}
                   </h1>
                 </div>
               </div>
@@ -1469,7 +1469,7 @@ function TechnicianServiceContent() {
                 </div>
                 <Badge variant="secondary" className="shrink-0">
                   <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>Escrow ORVA</span>
+                  <span>Escrow KROVAL</span>
                 </Badge>
               </div>
 
@@ -1942,7 +1942,7 @@ function TechnicianServiceContent() {
                               </span>
                             </div>
                             <div className="flex justify-between items-center text-[11px] text-[#334155] dark:text-[#CBD5E1]">
-                              <span>- Comisión Plataforma ORVA (10%)</span>
+                              <span>- Comisión Plataforma KROVAL (10%)</span>
                               <span className="font-semibold">
                                 -${commissionAmount.toLocaleString("es-CO")} COP
                               </span>
@@ -2002,7 +2002,7 @@ function TechnicianServiceContent() {
                               </div>
                             </div>
                             <Badge variant="default" className="shrink-0">
-                              Oficial ORVA
+                              Oficial KROVAL
                             </Badge>
                           </div>
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -2147,7 +2147,7 @@ function TechnicianServiceContent() {
                   </div>
                   <p className="text-[11px] font-mono text-[#334155] dark:text-[#CBD5E1] leading-relaxed">
                     {service.warranty_status === "active"
-                      ? `Este servicio cuenta con garantía técnica oficial ORVA hasta el ${
+                      ? `Este servicio cuenta con garantía técnica oficial KROVAL hasta el ${
                           service.warranty_expires_at
                             ? format(new Date(service.warranty_expires_at), "dd 'de' MMMM, yyyy", {
                                 locale: es,
@@ -2319,7 +2319,7 @@ function TechnicianServiceContent() {
                       Servicio Finalizado Exitosamente
                     </p>
                     <p className="text-[11px] font-mono text-[#334155] dark:text-[#CBD5E1]">
-                      Gracias por tu labor técnica con ORVA.
+                      Gracias por tu labor técnica con KROVAL.
                     </p>
                   </div>
                 )}
@@ -2373,7 +2373,7 @@ function TechnicianServiceContent() {
                         ¿Requieres Asistencia?
                       </p>
                       <p className="text-[10px] font-mono text-[#334155] dark:text-[#CBD5E1]">
-                        Canal directo con Soporte ORVA
+                        Canal directo con Soporte KROVAL
                       </p>
                     </div>
                   </div>
@@ -2385,7 +2385,7 @@ function TechnicianServiceContent() {
               </a>
 
               <p className="text-center text-[10px] text-[#334155] dark:text-[#CBD5E1] pt-1 pb-2 font-mono font-semibold">
-                Técnico Certificado ORVA · Soporte Operativo 24/7
+                Técnico Certificado KROVAL · Soporte Operativo 24/7
               </p>
             </div>
           </motion.aside>

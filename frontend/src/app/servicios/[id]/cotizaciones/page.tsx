@@ -89,7 +89,7 @@ function QuotationsContent() {
       }
       toast({
         title: "Cotización Aprobada",
-        description: "El especialista ha sido confirmado bajo custodia Escrow ORVA.",
+        description: "El especialista ha sido confirmado bajo custodia Escrow KROVAL.",
       })
       setQuotations((prev) => prev.map((q) => (q.id === quotationId ? { ...q, status: "approved" } : q)))
       setTimeout(() => {
@@ -209,7 +209,7 @@ function QuotationsContent() {
               <Badge variant="default">ENLACE ESCROW</Badge>
             </div>
             <p className="text-xs sm:text-sm text-[#334155] dark:text-[#CBD5E1] mt-1">
-              Revisa cotizaciones de Especialistas Certificados ORVA, negocia o confirma tu servicio.
+              Revisa cotizaciones de Especialistas Certificados KROVAL, negocia o confirma tu servicio.
             </p>
           </div>
         </div>
@@ -232,7 +232,7 @@ function QuotationsContent() {
         </div>
         <div className="flex-1">
           <p className="font-display font-bold text-sm uppercase text-[#0B0B0D] dark:text-[#E2E8F0]">
-            Custodia Escrow ORVA: Fondos Protegidos
+            Custodia Escrow KROVAL: Fondos Protegidos
           </p>
           <p className="text-xs text-[#334155] dark:text-[#CBD5E1] mt-0.5 leading-relaxed">
             Al aceptar una cotización, el valor queda en depósito de garantía. Solo se libera la liquidación cuando
@@ -422,7 +422,7 @@ function ClientQuotationCard({
                 <h2 className="font-display text-base font-bold text-[#0B0B0D] dark:text-[#E2E8F0]">
                   {quotation.technician_name || "Especialista Certificado"}
                 </h2>
-                <Badge variant="secondary">Certificado ORVA</Badge>
+                <Badge variant="secondary">Certificado KROVAL</Badge>
               </div>
               <div className="flex items-center gap-2.5 text-xs text-[#334155] dark:text-[#CBD5E1] mt-1.5 font-mono tabular-telemetry">
                 <Badge variant="amber" className="tabular-telemetry">

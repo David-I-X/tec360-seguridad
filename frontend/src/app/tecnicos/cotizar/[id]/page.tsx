@@ -241,7 +241,7 @@ export function QuotationFormContent() {
         </Button>
         <div>
           <p className="font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-[#334155] dark:text-[#CBD5E1]">
-            ORVA // COTIZACIÓN DIRECTA
+            KROVAL // COTIZACIÓN DIRECTA
           </p>
           <div className="flex flex-wrap items-center gap-2 mt-0.5">
             <h1 className="font-display text-2xl font-extrabold tracking-tight text-[#0B0B0D] dark:text-[#E2E8F0]">
@@ -414,7 +414,7 @@ export function QuotationFormContent() {
             <div className="p-4 rounded-none bg-[#E8ECF4] dark:bg-[#121317] border border-[#64748B] border-l-[3px] border-l-[#5A29E4] dark:border-l-[3px] dark:border-l-[#5A29E4] text-xs space-y-1.5">
               <div className="flex items-center gap-2 font-mono font-bold text-[#0B0B0D] dark:text-[#E2E8F0]">
                 <Shield className="h-4 w-4 text-[#5A29E4] dark:text-[#E2E8F0]" aria-hidden="true" />
-                <span>Custodia Escrow ORVA</span>
+                <span>Custodia Escrow KROVAL</span>
               </div>
               <p className="text-[11px] leading-relaxed text-[#334155] dark:text-[#CBD5E1]">
                 Cuando el cliente acepte tu presupuesto, los fondos quedan retenidos en garantía Escrow y se liberan tras confirmar el trabajo en sitio.

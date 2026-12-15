@@ -96,7 +96,7 @@ function StatusStepper({
       key: "assigned",
       label: isRecovery ? "Equipo asignado" : "Técnico asignado",
       icon: Bell,
-      detail: isRecovery ? "Tu equipo aceptó la alerta" : "Especialista Certificado ORVA asignado",
+      detail: isRecovery ? "Tu equipo aceptó la alerta" : "Especialista Certificado KROVAL asignado",
     },
     {
       key: "en_route",
@@ -251,7 +251,7 @@ function TechnicianCard({
               <span>{technician.average_rating ? technician.average_rating.toFixed(1) : "—"}</span>
             </Badge>
             <Badge variant="secondary" className="bg-[#232429] text-[#E2E8F0]">
-              Técnico Certificado ORVA
+              Técnico Certificado KROVAL
             </Badge>
           </div>
         </div>

@@ -253,7 +253,7 @@ export function useAuth() {
 function AuthLoadingFallback() {
   return (
     <main className="min-h-[calc(100dvh-3.5rem)] lg:min-h-[calc(100dvh-4rem)] flex flex-col items-center justify-center bg-[#D8DEE9] dark:bg-[#0B0B0D] text-[#0B0B0D] dark:text-[#E2E8F0]">
-      <h1 className="sr-only">Verificando sesión ORVA</h1>
+      <h1 className="sr-only">Verificando sesión KROVAL</h1>
       <div
         role="status"
         aria-live="polite"
@@ -264,7 +264,7 @@ function AuthLoadingFallback() {
           aria-hidden="true"
         />
         <span className="text-xs font-mono uppercase tracking-[0.14em] text-[#334155] dark:text-[#CBD5E1]">
-          Verificando sesión ORVA...
+          Verificando sesión KROVAL...
         </span>
       </div>
     </main>

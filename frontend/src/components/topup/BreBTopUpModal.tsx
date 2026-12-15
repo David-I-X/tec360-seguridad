@@ -340,7 +340,7 @@ export function BreBTopUpModal({
                         Llave Bre-B / Nequi / Bancolombia
                       </span>
                       <p className="text-xs font-semibold text-[#0B0B0D] dark:text-[#E2E8F0]">
-                        {config?.payee_name || "ORVA Seguridad"}
+                        {config?.payee_name || "KROVAL Seguridad"}
                       </p>
                       <p className="text-base font-mono font-black text-[#0B0B0D] dark:text-[#E2E8F0] select-all truncate tabular-telemetry">
                         {config?.payee_key || "Llave por configurar"}
@@ -365,7 +365,7 @@ export function BreBTopUpModal({
                       /* eslint-disable-next-line @next/next/no-img-element */
                       <img
                         src={resolveTopUpQrUrl(config.qr_url)}
-                        alt="QR Bre-B ORVA"
+                        alt="QR Bre-B KROVAL"
                         width={96}
                         height={96}
                         className="w-24 h-24 rounded-none border border-[#64748B] bg-[#FFFFFF] p-1 object-contain shrink-0"

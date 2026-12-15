@@ -150,7 +150,7 @@ export default function CourseQuizPage() {
     return (
       <ProtectedRoute>
         <main className="min-h-screen bg-[#D8DEE9] dark:bg-[#0B0B0D] text-[#0B0B0D] dark:text-[#E2E8F0] pt-24 pb-20 px-4 md:px-8">
-          <h1 className="sr-only">Cargando evaluación ORVA Academia</h1>
+          <h1 className="sr-only">Cargando evaluación KROVAL Academia</h1>
           <div role="status" aria-live="polite" className="sr-only">
             Cargando evaluación...
           </div>
@@ -181,7 +181,7 @@ export default function CourseQuizPage() {
             >
               <Link href="/escuela">
                 <ArrowLeft className="w-4 h-4 shrink-0" aria-hidden="true" />
-                Volver a ORVA Academia
+                Volver a KROVAL Academia
               </Link>
             </Button>
           </div>
@@ -266,7 +266,7 @@ export default function CourseQuizPage() {
                   {result.certificate_code && (
                     <div className="p-5 rounded-[2px] bg-[#E8ECF4] dark:bg-[#121317] border border-[#64748B] max-w-md mx-auto space-y-2">
                       <span className="font-mono text-[11px] text-[#334155] dark:text-[#CBD5E1] font-bold uppercase tracking-[0.1em] block">
-                        Código de Validación ORVA:
+                        Código de Validación KROVAL:
                       </span>
                       <div className="flex flex-wrap items-center justify-center gap-3">
                         <code className="text-base md:text-lg font-mono font-bold text-[#0B0B0D] dark:text-[#E2E8F0] tracking-wider break-all">
@@ -346,7 +346,7 @@ export default function CourseQuizPage() {
                   </div>
 
                   <div className="p-4 rounded-[2px] bg-[#E8ECF4] dark:bg-[#121317] border border-[#64748B] max-w-md mx-auto text-xs text-[#334155] dark:text-[#CBD5E1] space-y-1.5 text-left">
-                    <p className="font-bold text-[#0B0B0D] dark:text-[#E2E8F0]">¿Por qué ORVA exige el 100%?</p>
+                    <p className="font-bold text-[#0B0B0D] dark:text-[#E2E8F0]">¿Por qué KROVAL exige el 100%?</p>
                     <p className="leading-relaxed">
                       Un error en un relé de corte de motor o una polaridad invertida en una cámara puede comprometer la operación del vehículo. La seguridad automotriz no admite margen de error.
                     </p>

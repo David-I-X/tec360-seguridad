@@ -264,7 +264,7 @@ export function DispatchTelemetryPanel() {
           </h3>
           <span className="text-[11px] font-mono text-[#334155] dark:text-[#CBD5E1] flex items-center gap-1">
             <Lock className="w-3.5 h-3.5 text-[#5A29E4] dark:text-[#E2E8F0] shrink-0" aria-hidden="true" />
-            Custodia ORVA Escrow
+            Custodia KROVAL Escrow
           </span>
         </div>
 

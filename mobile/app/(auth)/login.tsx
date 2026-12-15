@@ -130,7 +130,9 @@ export default function LoginScreen() {
         if (code === 'auth/invalid-phone-number') {
           throw new Error('El número telefónico no es válido para envío de SMS.');
         } else if (code === 'auth/too-many-requests') {
-          throw new Error('Demasiados intentos. Espera unos minutos antes de volver a intentar.');
+          throw new Error(
+            'Firebase bloqueó temporalmente esta línea por demasiados intentos (puede tardar varias horas). Intenta más tarde o usa otra línea.'
+          );
         } else if (code === 'auth/quota-exceeded') {
           throw new Error('Cuota de SMS superada temporalmente.');
         } else if (code === 'auth/billing-not-enabled') {

@@ -146,8 +146,8 @@ export function Tec360OrbitalSvg({
 }
 
 /**
- * Lockup oficial único de marca ORVA v4.5 ("Swiss Architectural Security").
- * Combina isotipo plano Orbital Radar (278°) + wordmark "ORVA" y sub-marca modular opcional.
+ * Lockup oficial único de marca KROVAL v4.5 ("Swiss Architectural Security").
+ * Combina isotipo plano Orbital Radar (278°) + wordmark "KROVAL" y sub-marca modular opcional.
  */
 export function Tec360Logo({
   size = "md",
@@ -187,7 +187,7 @@ export function Tec360Logo({
   return (
     <div
       role={iconOnly ? "img" : undefined}
-      aria-label={iconOnly ? (subBrand ? `ORVA ${subBrand}` : "ORVA") : undefined}
+      aria-label={iconOnly ? (subBrand ? `KROVAL ${subBrand}` : "KROVAL") : undefined}
       className={cn(
         "inline-flex items-center select-none",
         s.gap,
@@ -206,7 +206,7 @@ export function Tec360Logo({
                 s.text
               )}
             >
-              ORVA
+              KROVAL
             </span>
 
             {subBrand && (
@@ -242,3 +242,5 @@ export const OrvaOrbitalSvg = Tec360OrbitalSvg
 export function OrvaLogo(props: Tec360LogoProps) {
   return <Tec360Logo {...props} />
 }
+
+export const KrovalLogo = OrvaLogo

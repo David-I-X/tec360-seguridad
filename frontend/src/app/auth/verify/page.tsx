@@ -62,6 +62,8 @@ function VerifyOTPContent() {
   const [timeLeft, setTimeLeft] = useState(300)
   const [canResend, setCanResend] = useState(false)
   const [isLocalHost, setIsLocalHost] = useState(false)
+  const [showSpamHint, setShowSpamHint] = useState(false)
+  const [hintCycle, setHintCycle] = useState(0)
 
   useEffect(() => {
     if (typeof window !== "undefined") {
@@ -122,6 +124,14 @@ function VerifyOTPContent() {
 
   const codeValue = watch("code")
   useEffect(() => {
+    setShowSpamHint(false)
+    const timer = setTimeout(() => {
+      setShowSpamHint(true)
+    }, 15000)
+    return () => clearTimeout(timer)
+  }, [hintCycle])
+
+  useEffect(() => {
     if (codeValue?.length === 6) {
       handleSubmit(onSubmit)()
     }
@@ -171,7 +181,7 @@ function VerifyOTPContent() {
       toast({
         title: "Verificación exitosa",
         description: response?.isNewUser
-          ? "Bienvenido a ORVA. Completa tu perfil para continuar."
+          ? "Bienvenido a KROVAL. Completa tu perfil para continuar."
           : "Bienvenido de vuelta.",
       })
     } catch (err: any) {
@@ -219,6 +229,8 @@ function VerifyOTPContent() {
 
       setTimeLeft(300)
       setCanResend(false)
+      setShowSpamHint(false)
+      setHintCycle((prev) => prev + 1)
 
       toast({
         title: "Código reenviado",
@@ -230,7 +242,8 @@ function VerifyOTPContent() {
       if (err.code === "auth/billing-not-enabled") {
         errorMessage = "El servicio SMS de Firebase requiere activar el Plan Blaze. Para pruebas usa +573000000000 (código 123456)."
       } else if (err.code === "auth/too-many-requests") {
-        errorMessage = "Demasiados intentos en poco tiempo. Espera unos minutos."
+        errorMessage =
+          "Firebase bloqueó temporalmente esta línea por demasiados intentos (puede tardar varias horas). Intenta más tarde o usa otra línea."
       }
       setError(errorMessage)
     } finally {
@@ -330,6 +343,15 @@ function VerifyOTPContent() {
               <p id="code-help" className="text-[11px] font-mono text-[#334155] dark:text-[#CBD5E1] text-center">
                 Validación automática al completar el sexto dígito
               </p>
+
+              {showSpamHint && codeValue?.length !== 6 && (
+                <div
+                  role="note"
+                  className="p-3 flat-readout-light dark:flat-readout-dark border-l-[3px] border-l-[#E9A100] dark:border-l-[3px] dark:border-l-[#E9A100] text-[#0B0B0D] dark:text-[#E2E8F0] text-xs font-medium leading-relaxed"
+                >
+                  ¿No ves el SMS? Revisa la carpeta Spam y bloqueados en tu app de Mensajes.
+                </div>
+              )}
 
               {isLocalHost && (
                 <div className="p-2.5 flat-readout-light dark:flat-readout-dark border-l-[3px] border-l-[#E9A100] dark:border-l-[3px] dark:border-l-[#E9A100] flex items-center justify-between gap-2 text-xs font-mono">

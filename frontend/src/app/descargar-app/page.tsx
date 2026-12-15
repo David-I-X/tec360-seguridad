@@ -44,7 +44,7 @@ export default function DescargarAppPage() {
       code: "01",
       icon: <Download className="w-5 h-5" aria-hidden="true" />,
       title: "1. Descarga el archivo",
-      desc: "Pulsa el botón superior para bajar el instalador oficial de ORVA para Android.",
+      desc: "Pulsa el botón superior para bajar el instalador oficial de KROVAL para Android.",
       accent: "border-l-[3px] border-l-[#5A29E4]",
     },
     {
@@ -65,7 +65,7 @@ export default function DescargarAppPage() {
       code: "04",
       icon: <CheckCircle2 className="w-5 h-5" aria-hidden="true" />,
       title: "4. Instalar y Listo",
-      desc: "Toca 'Instalar'. Al terminar, abre la app e inicia sesión en tu cuenta ORVA.",
+      desc: "Toca 'Instalar'. Al terminar, abre la app e inicia sesión en tu cuenta KROVAL.",
       accent: "border-l-[3px] border-l-[#5A29E4]",
     },
   ]
@@ -99,7 +99,7 @@ export default function DescargarAppPage() {
 
           <div>
             <h1 className="font-display text-3xl sm:text-4xl md:text-5xl font-extrabold uppercase tracking-[-0.02em] text-[#0B0B0D] dark:text-[#E2E8F0]">
-              Instala la App Oficial de ORVA
+              Instala la App Oficial de KROVAL
             </h1>
             <p className="mt-4 text-sm sm:text-base text-[#334155] dark:text-[#CBD5E1] max-w-2xl mx-auto leading-relaxed">
               Distribución directa para telemetría GPS, gestión de servicios y alertas de seguridad en dispositivos Android.
@@ -129,7 +129,7 @@ export default function DescargarAppPage() {
 
             <p className="font-mono text-xs font-bold uppercase tracking-[0.1em] text-[#334155] dark:text-[#CBD5E1] flex items-center justify-center gap-2">
               <ShieldCheck className="w-4 h-4 text-[#0B0B0D] dark:text-[#E2E8F0]" aria-hidden="true" />
-              <span>Paquete firmado · Distribución oficial ORVA</span>
+              <span>Paquete firmado · Distribución oficial KROVAL</span>
             </p>
 
             {versionInfo && (

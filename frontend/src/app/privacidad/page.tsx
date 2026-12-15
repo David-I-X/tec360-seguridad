@@ -20,9 +20,9 @@ import { OrvaLogo } from "@/components/brand/tec360-logo"
 import { Badge } from "@/components/ui/badge"
 
 export const metadata: Metadata = {
-  title: "Política de Privacidad y Tratamiento de Datos Personales | ORVA",
+  title: "Política de Privacidad y Tratamiento de Datos Personales | KROVAL",
   description:
-    "Política integral de tratamiento de datos personales de TrackTec S.A.S. para la plataforma ORVA (antes Tec360 Seguridad). Cumplimiento Ley 1581 de 2012, Decreto 1377 de 2013 y directrices de Google Play Store.",
+    "Política integral de tratamiento de datos personales de TrackTec S.A.S. para la plataforma KROVAL (antes Tec360 Seguridad). Cumplimiento Ley 1581 de 2012, Decreto 1377 de 2013 y directrices de Google Play Store.",
 }
 
 export default function PrivacidadPage() {
@@ -52,7 +52,7 @@ export default function PrivacidadPage() {
           </h1>
           <p className="text-[#334155] dark:text-[#CBD5E1] text-sm sm:text-base max-w-2xl mx-auto leading-relaxed">
             <strong className="text-[#0B0B0D] dark:text-[#E2E8F0]">TrackTec S.A.S.</strong> · Plataforma{" "}
-            <strong className="text-[#0B0B0D] dark:text-[#E2E8F0]">ORVA (antes Tec360 Seguridad)</strong>
+            <strong className="text-[#0B0B0D] dark:text-[#E2E8F0]">KROVAL (antes Tec360 Seguridad)</strong>
             <br />
             En estricto cumplimiento de la Ley 1581 de 2012, Decreto 1377 de 2013 y normatividad concordante de la República de Colombia.
           </p>
@@ -73,14 +73,14 @@ export default function PrivacidadPage() {
                 <strong className="text-[#0B0B0D] dark:text-[#E2E8F0]">TrackTec S.A.S.</strong>, persona jurídica
                 constituida bajo las leyes de la República de Colombia (Ley 1258 de 2008), titular y operadora de la
                 plataforma tecnológica{" "}
-                <strong className="text-[#0B0B0D] dark:text-[#E2E8F0]">ORVA (antes Tec360)</strong>.
+                <strong className="text-[#0B0B0D] dark:text-[#E2E8F0]">KROVAL (antes Tec360)</strong>.
               </p>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 text-xs sm:text-sm">
                 <div className="flat-readout-light dark:flat-readout-dark p-3">
                   <strong className="text-[#0B0B0D] dark:text-[#E2E8F0]">Razón Social:</strong> TrackTec S.A.S.
                 </div>
                 <div className="flat-readout-light dark:flat-readout-dark p-3">
-                  <strong className="text-[#0B0B0D] dark:text-[#E2E8F0]">Signo Distintivo / App:</strong> ORVA (antes
+                  <strong className="text-[#0B0B0D] dark:text-[#E2E8F0]">Signo Distintivo / App:</strong> KROVAL (antes
                   Tec360 Seguridad)
                 </div>
                 <div className="flat-readout-light dark:flat-readout-dark p-3">
@@ -257,7 +257,7 @@ export default function PrivacidadPage() {
                 4. Políticas Específicas de Ubicación y Rastreo GPS
               </h2>
             </div>
-            <p>ORVA (antes Tec360) utiliza geolocalización bajo estrictos parámetros funcionales:</p>
+            <p>KROVAL (antes Tec360) utiliza geolocalización bajo estrictos parámetros funcionales:</p>
             <ul className="list-disc list-inside space-y-2">
               <li>
                 <strong className="text-[#0B0B0D] dark:text-[#E2E8F0]">Clientes:</strong> La app solicita coordenadas

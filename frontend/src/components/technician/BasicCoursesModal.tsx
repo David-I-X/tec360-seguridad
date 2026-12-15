@@ -37,7 +37,7 @@ export function BasicCoursesModal({
   onDismissForever,
   mode = "intro",
   pendingCourseSlug = "fundamentos-instalacion-seguridad",
-  pendingCourseTitle = "Fundamentos de Instalación y Seguridad ORVA",
+  pendingCourseTitle = "Fundamentos de Instalación y Seguridad KROVAL",
 }: BasicCoursesModalProps) {
   const router = useRouter()
   const isGate = mode === "gate"
@@ -74,7 +74,7 @@ export function BasicCoursesModal({
               ) : (
                 <>
                   <GraduationCap className="h-3 w-3" aria-hidden="true" />
-                  <span>ESCUELA ORVA · INDUCCIÓN OFICIAL</span>
+                  <span>ESCUELA KROVAL · INDUCCIÓN OFICIAL</span>
                 </>
               )}
             </Badge>
@@ -93,11 +93,11 @@ export function BasicCoursesModal({
                 <DialogTitle className="font-display text-lg sm:text-xl font-bold text-[#0B0B0D] dark:text-[#E2E8F0]">
                   {isGate
                     ? "Debes completar el curso primero"
-                    : "Bienvenido al Equipo Técnico ORVA"}
+                    : "Bienvenido al Equipo Técnico KROVAL"}
                 </DialogTitle>
                 <DialogDescription className="text-xs sm:text-sm text-[#334155] dark:text-[#CBD5E1] mt-1">
                   {isGate
-                    ? "Para aceptar o cotizar un trabajo disponible, completa el curso obligatorio de certificación en Escuela ORVA."
+                    ? "Para aceptar o cotizar un trabajo disponible, completa el curso obligatorio de certificación en Escuela KROVAL."
                     : "Realiza el curso oficial de inducción o explora los trabajos disponibles antes de comenzar."}
                 </DialogDescription>
               </div>
@@ -141,7 +141,7 @@ export function BasicCoursesModal({
               </div>
               <div className="flex items-center gap-1.5 font-semibold text-[#0B0B0D] dark:text-[#E2E8F0]">
                 <ShieldCheck className="h-3.5 w-3.5 text-[#5A29E4] dark:text-[#E2E8F0]" aria-hidden="true" />
-                <span>Certificado Técnico ORVA</span>
+                <span>Certificado Técnico KROVAL</span>
               </div>
             </div>
           </div>
@@ -197,7 +197,7 @@ export function BasicCoursesModal({
             onClick={handleBrowseCatalog}
             className="w-full text-xs"
           >
-            Ver catálogo completo de Escuela ORVA
+            Ver catálogo completo de Escuela KROVAL
           </Button>
         </div>
       </DialogContent>

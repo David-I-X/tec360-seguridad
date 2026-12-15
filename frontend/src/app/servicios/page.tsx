@@ -279,7 +279,7 @@ function MyServicesContent() {
             <span>Volver al Inicio</span>
           </Link>
           <p className="font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-[#334155] dark:text-[#CBD5E1]">
-            ORVA // CENTRO DE CONTROL
+            KROVAL // CENTRO DE CONTROL
           </p>
           <h1 className="text-2xl sm:text-3xl font-display font-extrabold tracking-tight text-[#0B0B0D] dark:text-[#E2E8F0] mt-0.5">
             Mis Servicios
@@ -335,7 +335,7 @@ function MyServicesContent() {
                 {liveMissionService.technician?.full_name && (
                   <span className="flex items-center gap-1.5 font-semibold text-[#0B0B0D] dark:text-[#E2E8F0]">
                     <User className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                    <span>Técnico Certificado ORVA: {liveMissionService.technician.full_name}</span>
+                    <span>Técnico Certificado KROVAL: {liveMissionService.technician.full_name}</span>
                   </span>
                 )}
               </div>
@@ -727,7 +727,7 @@ function MyServicesContent() {
                               {service.technician.full_name}
                             </p>
                             <p className="text-[10px] font-mono font-medium truncate text-[#334155] dark:text-[#CBD5E1]">
-                              Técnico Certificado ORVA
+                              Técnico Certificado KROVAL
                             </p>
                           </div>
                         </div>

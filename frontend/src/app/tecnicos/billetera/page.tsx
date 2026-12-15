@@ -58,7 +58,7 @@ function getTransactionMeta(txn: CreditTransaction) {
     return {
       icon: Gift,
       railClass: "border-l-[3px] border-l-[#E9A100] dark:border-l-[3px] dark:border-l-[#E9A100]",
-      label: "Bono de bienvenida ORVA",
+      label: "Bono de bienvenida KROVAL",
     }
   }
   if (type === "recharge" || type === "refund") {
@@ -122,7 +122,7 @@ function WelcomeBonusModal({
         <DialogHeader className="shrink-0 p-6 pb-2 pr-12 text-center sm:text-center items-center space-y-3">
           <Badge variant="amber">
             <Gift className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>BONO DE BIENVENIDA ORVA</span>
+            <span>BONO DE BIENVENIDA KROVAL</span>
           </Badge>
 
           <div className="w-14 h-14 rounded-none bg-[#5A29E4] border border-[#0B0B0D] dark:border-[#E2E8F0] flex items-center justify-center mx-auto text-[#FFFFFF]">
@@ -268,14 +268,14 @@ export default function BilleteraPage() {
             </Button>
             <div>
               <p className="font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-[#334155] dark:text-[#CBD5E1]">
-                ORVA // BILLETERA OPERATIVA
+                KROVAL // BILLETERA OPERATIVA
               </p>
               <h1 className="font-display text-xl sm:text-2xl font-extrabold tracking-tight text-[#0B0B0D] dark:text-[#E2E8F0] flex items-center gap-2 mt-0.5">
                 <Wallet className="w-5 h-5 shrink-0" aria-hidden="true" />
                 <span>Mi Billetera y Custodia Escrow</span>
               </h1>
               <p className="text-xs font-mono text-[#334155] dark:text-[#CBD5E1] mt-0.5">
-                Portal de Especialista Certificado ORVA · Saldo para comisiones y liquidaciones
+                Portal de Especialista Certificado KROVAL · Saldo para comisiones y liquidaciones
               </p>
             </div>
           </div>
@@ -300,7 +300,7 @@ export default function BilleteraPage() {
                 polarity="light"
                 className="h-3.5 w-[4px] dark:border-[#E2E8F0]"
               />
-              <span>Cuenta Activa · ORVA</span>
+              <span>Cuenta Activa · KROVAL</span>
             </div>
           </div>
         </div>
@@ -367,7 +367,7 @@ export default function BilleteraPage() {
               <span>POLÍTICA DE CRÉDITOS</span>
             </Badge>
             <span>
-              Al iniciar en ORVA recibes $200.000 COP en créditos de bienvenida. Cada servicio aceptado descuenta el 10% de comisión.
+              Al iniciar en KROVAL recibes $200.000 COP en créditos de bienvenida. Cada servicio aceptado descuenta el 10% de comisión.
             </span>
           </div>
           <span className="inline-flex items-center gap-1.5 text-[#0B0B0D] dark:text-[#E2E8F0] font-bold shrink-0">
@@ -646,7 +646,7 @@ export default function BilleteraPage() {
           <div className="pt-2 border-t border-[#64748B] flex flex-wrap items-center justify-between gap-2 text-[10px] font-mono text-[#334155] dark:text-[#CBD5E1] tabular-telemetry">
             <span className="inline-flex items-center gap-1.5">
               <Lock className="w-3 h-3" aria-hidden="true" />
-              <span>Sistema de créditos protegido por ORVA Escrow Architecture</span>
+              <span>Sistema de créditos protegido por KROVAL Escrow Architecture</span>
             </span>
             <span>Mostrando {filtered.length} movimiento(s)</span>
           </div>

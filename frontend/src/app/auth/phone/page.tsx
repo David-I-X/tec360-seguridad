@@ -234,7 +234,8 @@ function PhoneAuthContent() {
       } else if (err.code === "auth/billing-not-enabled") {
         errorMessage = "Para enviar SMS de producción, Firebase requiere activar el Plan Blaze (gratuito hasta 10.000 SMS/mes). Para pruebas de desarrollo, agrega tu número en Firebase Console en 'Números de teléfono para pruebas'."
       } else if (err.code === "auth/too-many-requests") {
-        errorMessage = "Demasiados intentos en poco tiempo. Por favor espera unos minutos."
+        errorMessage =
+          "Firebase bloqueó temporalmente esta línea por demasiados intentos (puede tardar varias horas). Intenta más tarde o usa otra línea."
       } else if (err.code === "auth/invalid-phone-number") {
         errorMessage = `El número telefónico no tiene un formato válido para SMS en ${currentCountry.name}.`
       } else if (err.code === "auth/quota-exceeded") {

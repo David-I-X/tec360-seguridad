@@ -49,7 +49,7 @@ export default function EliminarCuentaPage() {
           </h1>
           <p className="text-[#334155] dark:text-[#CBD5E1] text-sm">
             Portal oficial de Habeas Data y Supresión de Datos · <strong>TrackTec S.A.S.</strong> (Plataforma{" "}
-            <strong>ORVA</strong>, antes Tec360)
+            <strong>KROVAL</strong>, antes Tec360)
           </p>
         </div>
 

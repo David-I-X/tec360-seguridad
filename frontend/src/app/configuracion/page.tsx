@@ -211,7 +211,7 @@ function ConfigContent() {
               Configuración de Cuenta
             </h1>
             <p className="text-sm text-[#334155] dark:text-[#CBD5E1] mt-1.5">
-              Personaliza tu perfil operativo y alertas de seguridad ORVA.
+              Personaliza tu perfil operativo y alertas de seguridad KROVAL.
             </p>
           </div>
         </div>
@@ -313,7 +313,7 @@ function ConfigContent() {
                   </h2>
                 </div>
                 <p className="text-sm text-[#334155] dark:text-[#CBD5E1] mt-1">
-                  Identidad del usuario registrado en la plataforma ORVA.
+                  Identidad del usuario registrado en la plataforma KROVAL.
                 </p>
               </div>
 

@@ -280,7 +280,7 @@ export default function AdminGpsPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           external_reference: extRefs[rechargeId] || "RECARGA-MANUAL-ADMIN",
-          notes: "Recargada y verificada desde panel administrativo ORVA",
+          notes: "Recargada y verificada desde panel administrativo KROVAL",
         }),
       })
       if (!res.ok) {
@@ -353,11 +353,11 @@ export default function AdminGpsPage() {
       aria-labelledby={`${baseId}-admin-title`}
       className="space-y-6 font-sans text-[#0B0B0D] dark:text-[#E2E8F0]"
     >
-      {/* Encabezado Ejecutivo ORVA v4.5 */}
+      {/* Encabezado Ejecutivo KROVAL v4.5 */}
       <div className="bg-[#FFFFFF] dark:bg-[#16181D] border border-[#64748B] rounded-none p-5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
         <div className="space-y-1.5">
           <p className="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#334155] dark:text-[#CBD5E1]">
-            Consola GPS Admin · ORVA Live
+            Consola GPS Admin · KROVAL Live
           </p>
           <h1
             id={`${baseId}-admin-title`}
@@ -405,11 +405,11 @@ export default function AdminGpsPage() {
           aria-live="polite"
           className="bg-[#FFFFFF] dark:bg-[#16181D] border border-[#64748B] rounded-none p-8 text-center font-mono text-xs uppercase tracking-widest text-[#334155] dark:text-[#CBD5E1]"
         >
-          Cargando telemetría y suscripciones ORVA GPS...
+          Cargando telemetría y suscripciones KROVAL GPS...
         </div>
       ) : (
         <>
-          {/* KPIs planos (0px) ORVA v4.5 */}
+          {/* KPIs planos (0px) KROVAL v4.5 */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <div className="bg-[#FFFFFF] dark:bg-[#16181D] border border-[#64748B] border-l-[3px] border-l-[#5A29E4] dark:border-l-[3px] dark:border-l-[#E2E8F0] rounded-none p-4 space-y-1">
               <div className="flex items-center justify-between font-mono text-[11px] font-bold uppercase tracking-[0.08em] text-[#334155] dark:text-[#CBD5E1]">
@@ -663,7 +663,7 @@ export default function AdminGpsPage() {
                       htmlFor={`${baseId}-calc-margin`}
                       className="block font-mono text-[11px] font-bold uppercase text-[#334155] dark:text-[#CBD5E1]"
                     >
-                      Margen ORVA / mes
+                      Margen KROVAL / mes
                     </label>
                     <input
                       id={`${baseId}-calc-margin`}
@@ -871,7 +871,7 @@ export default function AdminGpsPage() {
                   >
                     <span className="inline-flex items-center gap-2 font-display text-base font-bold uppercase text-[#0B0B0D] dark:text-[#E2E8F0]">
                       <Cpu className="w-4 h-4 text-[#5A29E4] dark:text-[#E2E8F0] shrink-0" aria-hidden="true" />
-                      <span>Modelos GPS Homologados (12 Puertos ORVA)</span>
+                      <span>Modelos GPS Homologados (12 Puertos KROVAL)</span>
                     </span>
                   </caption>
                   <thead className="bg-[#E8ECF4] dark:bg-[#121317] border-b border-[#64748B] font-mono text-[#334155] dark:text-[#CBD5E1] text-xs uppercase">

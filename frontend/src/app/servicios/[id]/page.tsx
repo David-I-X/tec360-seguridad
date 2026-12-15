@@ -829,7 +829,7 @@ function ServiceDetailContent() {
                     <span className="text-[10px] font-mono uppercase font-bold tracking-[0.12em] text-[#334155] dark:text-[#CBD5E1]">
                       {service.service_type === "vehicle_recovery"
                         ? "EQUIPO DE REACCIÓN CERTIFICADO"
-                        : "ESPECIALISTA CERTIFICADO ORVA"}
+                        : "ESPECIALISTA CERTIFICADO KROVAL"}
                     </span>
                     {service.technician.user_id && (
                       <Link
@@ -1102,7 +1102,7 @@ function ServiceDetailContent() {
                       />
                       <div className="min-w-0">
                         <h2 className="text-xs font-bold text-[#0B0B0D] dark:text-[#E2E8F0]">
-                          Garantía ORVA (30 Días)
+                          Garantía KROVAL (30 Días)
                         </h2>
                         <p className="text-[10px] text-[#334155] dark:text-[#CBD5E1]">
                           Cobertura completa en mano de obra e instalación

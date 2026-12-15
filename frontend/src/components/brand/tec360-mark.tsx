@@ -28,7 +28,7 @@ export {
 export function Tec360Isotipo({
   className = "w-8 h-8",
   alertMode = false,
-  title = "ORVA",
+  title = "KROVAL",
 }: {
   className?: string
   alertMode?: boolean
@@ -55,7 +55,7 @@ export function Tec360Isotipo({
 export function OrvaIsotipo({
   className = "w-8 h-8",
   alertMode = false,
-  title = "ORVA",
+  title = "KROVAL",
 }: {
   className?: string
   alertMode?: boolean

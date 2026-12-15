@@ -89,7 +89,7 @@ const VEHICLE_PROFILES: VehicleProfile[] = [
     voltage: "13.9 V",
     baseSpeed: 54,
     imgSrc: "/images/landing/orva-suv-studio.jpg",
-    imgAlt: "SUV blindada en estudio monocromático equipada con telemetría ORVA Live",
+    imgAlt: "SUV blindada en estudio monocromático equipada con telemetría KROVAL Live",
     imgWidth: 1376,
     imgHeight: 768,
   },
@@ -102,7 +102,7 @@ const VEHICLE_PROFILES: VehicleProfile[] = [
     voltage: "12.7 V",
     baseSpeed: 62,
     imgSrc: "/images/landing/orva-moto-studio.jpg",
-    imgAlt: "Motocicleta táctica en estudio monocromático equipada con telemetría ORVA Live",
+    imgAlt: "Motocicleta táctica en estudio monocromático equipada con telemetría KROVAL Live",
     imgWidth: 1376,
     imgHeight: 768,
   },
@@ -115,7 +115,7 @@ const VEHICLE_PROFILES: VehicleProfile[] = [
     voltage: "24.4 V",
     baseSpeed: 48,
     imgSrc: "/images/landing/hero-fleet-trio-v4.png",
-    imgAlt: "Flota mixta ORVA Flotas de carga pesada, SUV y motocicleta",
+    imgAlt: "Flota mixta KROVAL Flotas de carga pesada, SUV y motocicleta",
     imgWidth: 1376,
     imgHeight: 768,
   },
@@ -134,7 +134,7 @@ interface TelemetryModule {
 const TELEMETRY_MODULES: TelemetryModule[] = [
   {
     code: "MOD-01",
-    title: "ORVA LIVE · TELEMETRÍA TRACCAR 4G",
+    title: "KROVAL LIVE · TELEMETRÍA TRACCAR 4G",
     spec: "PULSO 10S · ANTI-JAMMER",
     detail: "Transmisión satelital continua con memoria interna en túneles o zonas sin cobertura.",
     tone: "violet",
@@ -143,7 +143,7 @@ const TELEMETRY_MODULES: TelemetryModule[] = [
   },
   {
     code: "MOD-02",
-    title: "ORVA 24/7 · CORTE SEGURO 0 KM/H",
+    title: "KROVAL 24/7 · CORTE SEGURO 0 KM/H",
     spec: "GPRS + SMS · 1.1S",
     detail: "Bloqueo progresivo sin daños al motor ni a la ECU mediante doble canal redundante.",
     tone: "red",
@@ -152,7 +152,7 @@ const TELEMETRY_MODULES: TelemetryModule[] = [
   },
   {
     code: "MOD-03",
-    title: "ORVA CAMPO · DIAGNÓSTICO OBD-II",
+    title: "KROVAL CAMPO · DIAGNÓSTICO OBD-II",
     spec: "VOLTAJE + SALUD ECU",
     detail: "Lectura en vivo de alternador, desconexión de borne y códigos de falla mecánicos.",
     tone: "amber",
@@ -161,7 +161,7 @@ const TELEMETRY_MODULES: TelemetryModule[] = [
   },
   {
     code: "MOD-04",
-    title: "ORVA 24/7 · TOKEN POLICIAL 24H",
+    title: "KROVAL 24/7 · TOKEN POLICIAL 24H",
     spec: "ACCESO TEMPORAL AUDITADO",
     detail: "Genera un enlace de rastreo de solo lectura válido por 24 horas para autoridades o seguros.",
     tone: "red",
@@ -174,13 +174,13 @@ const OPERATION_STEPS = [
   {
     step: "01 / SOLICITUD EN 1 VISTA",
     detail:
-      "Eliges servicio ORVA Live u ORVA Campo, ubicación en mapa y horario sin formularios fragmentados.",
+      "Eliges servicio KROVAL Live u KROVAL Campo, ubicación en mapa y horario sin formularios fragmentados.",
     metric: "TIEMPO DE RESERVA < 45S",
   },
   {
     step: "02 / DESPACHO CERTIFICADO",
     detail:
-      "Un técnico certificado verificado por ORVA Pro acude a tu ubicación con seguimiento satelital en ruta.",
+      "Un técnico certificado verificado por KROVAL Pro acude a tu ubicación con seguimiento satelital en ruta.",
     metric: "LLEGADA EN SITIO < 30 MIN",
   },
   {
@@ -192,12 +192,12 @@ const OPERATION_STEPS = [
 ]
 
 const ORVA_MODULES = [
-  { name: "ORVA", role: "Marca madre · App cliente y respaldo", tone: "violet" as const },
-  { name: "ORVA LIVE", role: "Instalaciones OEM + GPS Traccar 10s", tone: "violet" as const },
-  { name: "ORVA CAMPO", role: "Mecánica en sitio y despacho < 30 min", tone: "amber" as const },
-  { name: "ORVA 24/7", role: "Corte seguro 0 km/h y enlace policial", tone: "red" as const },
-  { name: "ORVA FLOTAS", role: "Portal B2B carga pesada, SUV y moto", tone: "violet" as const },
-  { name: "ORVA PRO", role: "Red técnica · RECAUDO DIRECTO · CERO DISPERSIONES", tone: "amber" as const },
+  { name: "KROVAL", role: "Marca madre · App cliente y respaldo", tone: "violet" as const },
+  { name: "KROVAL LIVE", role: "Instalaciones OEM + GPS Traccar 10s", tone: "violet" as const },
+  { name: "KROVAL CAMPO", role: "Mecánica en sitio y despacho < 30 min", tone: "amber" as const },
+  { name: "KROVAL 24/7", role: "Corte seguro 0 km/h y enlace policial", tone: "red" as const },
+  { name: "KROVAL FLOTAS", role: "Portal B2B carga pesada, SUV y moto", tone: "violet" as const },
+  { name: "KROVAL PRO", role: "Red técnica · RECAUDO DIRECTO · CERO DISPERSIONES", tone: "amber" as const },
 ]
 
 export function Features() {
@@ -325,7 +325,7 @@ export function Features() {
       </section>
 
       {/* ════════════════════════════════════════════════════════════════
-          SECTION 03: ORVA LIVE OPERATIONAL CONSOLE & CLONED CONTROLS
+          SECTION 03: KROVAL LIVE OPERATIONAL CONSOLE & CLONED CONTROLS
          ════════════════════════════════════════════════════════════════ */}
       <section
         id="telemetria"
@@ -346,7 +346,7 @@ export function Features() {
                   secondaryConsoleInk
                 )}
               >
-                03 / ORVA LIVE · TELEMETRÍA TRACCAR &amp; CONTROL UNIFICADO
+                03 / KROVAL LIVE · TELEMETRÍA TRACCAR &amp; CONTROL UNIFICADO
               </span>
               <h2 className="font-display font-black uppercase text-2xl sm:text-4xl tracking-[-0.03em]">
                 PARIDAD OPERATIVA WEB + APP
@@ -417,7 +417,7 @@ export function Features() {
                         : "bg-[#121317] text-[#E2E8F0] border-[#64748B]"
                     )}
                   >
-                    {isEngineCut ? "BLOQUEO 0 KM/H ACTIVO" : "ORVA LIVE ACTIVO"}
+                    {isEngineCut ? "BLOQUEO 0 KM/H ACTIVO" : "KROVAL LIVE ACTIVO"}
                   </div>
                 </div>
 
@@ -594,7 +594,7 @@ export function Features() {
                     onClick={() => {
                       setSelectedModCode("MOD-04")
                       setTokenNotice(
-                        `ENLACE ORVA 24/7 GENERADO PARA ${activeVehicle.plate} · SOLO LECTURA TRACCAR`
+                        `ENLACE KROVAL 24/7 GENERADO PARA ${activeVehicle.plate} · SOLO LECTURA TRACCAR`
                       )
                     }}
                   />
@@ -625,7 +625,7 @@ export function Features() {
       </section>
 
       {/* ════════════════════════════════════════════════════════════════
-          SECTION 04: OPERATIONAL PROTOCOL & ORVA MODULAR ARCHITECTURE
+          SECTION 04: OPERATIONAL PROTOCOL & KROVAL MODULAR ARCHITECTURE
          ════════════════════════════════════════════════════════════════ */}
       <section
         id="protocolo"
@@ -662,7 +662,7 @@ export function Features() {
             ))}
           </div>
 
-          {/* 6-Module ORVA Brand Ecosystem Bar */}
+          {/* 6-Module KROVAL Brand Ecosystem Bar */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
             {ORVA_MODULES.map((mod) => (
               <div
@@ -685,7 +685,7 @@ export function Features() {
       </section>
 
       {/* ════════════════════════════════════════════════════════════════
-          SECTION 05: ORVA FLOTAS & ORVA PRO + ARCHITECTURAL FOOTER
+          SECTION 05: KROVAL FLOTAS & KROVAL PRO + ARCHITECTURAL FOOTER
          ════════════════════════════════════════════════════════════════ */}
       <section
         id="b2b-flotas"
@@ -695,15 +695,15 @@ export function Features() {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center border border-[#64748B] bg-[#0B0B0D] p-6 sm:p-10">
             <div className="lg:col-span-8 flex flex-col gap-4">
               <span className="font-mono text-[11px] font-bold uppercase tracking-[0.14em] text-[#CBD5E1]">
-                05 / ORVA FLOTAS &amp; ORVA PRO · B2B
+                05 / KROVAL FLOTAS &amp; KROVAL PRO · B2B
               </span>
               <h2 className="font-display font-black uppercase text-2xl sm:text-4xl tracking-[-0.03em] leading-[1.02]">
                 GESTIÓN DE FLOTAS Y RECAUDO DIRECTO PARA TALLERES
               </h2>
               <p className="text-sm sm:text-base text-[#CBD5E1] max-w-[60ch] leading-relaxed">
                 Unifica camiones de carga pesada, SUVs ejecutivas y motocicletas
-                de despacho bajo un mismo tablero ORVA Live con geocercas,
-                auditoría de rutas y red de talleres ORVA Pro (RECAUDO DIRECTO ·
+                de despacho bajo un mismo tablero KROVAL Live con geocercas,
+                auditoría de rutas y red de talleres KROVAL Pro (RECAUDO DIRECTO ·
                 CERO DISPERSIONES).
               </p>
             </div>
@@ -739,7 +739,7 @@ export function Features() {
 
             <div className="flex flex-wrap items-center gap-6 font-mono text-xs">
               <a
-                href="https://wa.me/573052156601?text=Hola%20ORVA%2C%20requiero%20informaci%C3%B3n%20operativa"
+                href="https://wa.me/573052156601?text=Hola%20KROVAL%2C%20requiero%20informaci%C3%B3n%20operativa"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="hover:text-white text-[#E2E8F0] underline-offset-4 hover:underline py-1.5 inline-flex items-center"

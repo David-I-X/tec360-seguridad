@@ -183,7 +183,7 @@ export default function AjusteMonto() {
             </Button>
             <div className="min-w-0">
               <p className="font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-[#334155] dark:text-[#CBD5E1]">
-                ORVA // REVISIÓN EN SITIO
+                KROVAL // REVISIÓN EN SITIO
               </p>
               <div className="flex flex-wrap items-center gap-2 mt-0.5">
                 <h1 className="font-display text-xl sm:text-2xl font-extrabold tracking-tight text-[#0B0B0D] dark:text-[#E2E8F0]">
@@ -207,7 +207,7 @@ export default function AjusteMonto() {
                 Expediente #{serviceId.substring(0, 8)}
               </p>
               <h2 className="font-display text-sm font-bold text-[#0B0B0D] dark:text-[#E2E8F0] leading-tight truncate">
-                {serviceInfo?.title || "Servicio Técnico ORVA"}
+                {serviceInfo?.title || "Servicio Técnico KROVAL"}
               </h2>
               <p className="text-xs font-mono text-[#334155] dark:text-[#CBD5E1] mt-0.5">
                 Vehículo:{" "}
@@ -381,7 +381,7 @@ export default function AjusteMonto() {
               <p className="text-[11px] font-mono leading-relaxed">
                 El cliente recibirá una notificación en su pantalla para autorizar este ajuste. Una
                 vez aprobado, el nuevo valor se suma automáticamente a la liquidación final Escrow
-                ORVA.
+                KROVAL.
               </p>
             </div>
 

@@ -29,7 +29,7 @@ function DashboardContent() {
           Acceso Restringido
         </h1>
         <p className="text-[#334155] dark:text-[#CBD5E1]">
-          Solo los técnicos certificados ORVA pueden consultar esta consola.
+          Solo los técnicos certificados KROVAL pueden consultar esta consola.
         </p>
       </div>
     )

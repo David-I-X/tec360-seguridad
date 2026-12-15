@@ -46,7 +46,7 @@ export default function OfflinePage() {
         </Button>
 
         <p className="mt-6 font-mono text-[11px] uppercase tracking-[0.08em] text-[#334155] dark:text-[#CBD5E1]">
-          ORVA — Reconectando automáticamente...
+          KROVAL — Reconectando automáticamente...
         </p>
       </div>
     </div>

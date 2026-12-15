@@ -217,7 +217,7 @@ function TechnicianQuotationsContent() {
           </Button>
           <div>
             <p className="font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-[#334155] dark:text-[#CBD5E1]">
-              ORVA // PRESUPUESTOS
+              KROVAL // PRESUPUESTOS
             </p>
             <div className="flex flex-wrap items-center gap-2 mt-0.5">
               <h1 className="font-display text-2xl font-extrabold tracking-tight text-[#0B0B0D] dark:text-[#E2E8F0]">
@@ -461,7 +461,7 @@ function TechnicianQuotationsContent() {
                   <strong className="text-[#0B0B0D] dark:text-[#E2E8F0] font-mono tabular-telemetry">
                     ${selectedQuotation.counter_amount?.toLocaleString("es-CO")} COP
                   </strong>{" "}
-                  bajo custodia Escrow ORVA.
+                  bajo custodia Escrow KROVAL.
                 </p>
               </div>
 

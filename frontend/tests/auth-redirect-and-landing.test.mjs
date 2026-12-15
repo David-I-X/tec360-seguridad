@@ -110,3 +110,44 @@ test("Global service accepted notifier is mounted in web layout and mobile _layo
   assert.match(mobileBanner, /expo-haptics/)
   assert.match(mobileBanner, /VER TÉCNICO EN VIVO →/)
 })
+
+test("Web rebrand uses KROVAL visible branding without standalone user-visible ORVA", () => {
+  const targetFiles = [
+    "components/hero.tsx",
+    "components/features.tsx",
+    "components/navbar.tsx",
+    "app/layout.tsx",
+    "app/page.tsx",
+    "components/brand/tec360-logo.tsx",
+  ]
+  for (const rel of targetFiles) {
+    const raw = readSrc(rel)
+    assert.match(raw, /\bKROVAL\b/, `${rel} must display KROVAL branding`)
+    const withoutCodeIdentifiers = raw
+      .replace(/\bORVA_MODULES\b/g, "")
+      .replace(/\bOrva[A-Z]\w*/g, "")
+      .replace(/\borva_[a-zA-Z0-9_]+/g, "")
+      .replace(/\borva-[a-zA-Z0-9_-]+/g, "")
+    assert.doesNotMatch(
+      withoutCodeIdentifiers,
+      /\bORVA\b/,
+      `${rel} must not retain user-visible ORVA text`
+    )
+  }
+
+  const manifest = fs.readFileSync(path.join(frontendRoot, "public", "manifest.json"), "utf8")
+  assert.match(manifest, /"name":\s*"KROVAL/, "manifest.json name must use KROVAL")
+  assert.match(manifest, /"short_name":\s*"KROVAL"/, "manifest.json short_name must use KROVAL")
+  assert.doesNotMatch(manifest, /\bORVA\b/, "manifest.json must not retain ORVA")
+})
+
+test("Web OTP verification enforces autofill, 15s spam hint, and clear too-many-requests guidance", () => {
+  const verifySrc = readSrc("app/auth/verify/page.tsx")
+  const phoneSrc = readSrc("app/auth/phone/page.tsx")
+
+  assert.match(verifySrc, /autoComplete="one-time-code"/)
+  assert.match(verifySrc, /15000/)
+  assert.match(verifySrc, /Spam y bloqueados/)
+  assert.match(verifySrc, /auth\/too-many-requests[\s\S]{0,160}varias horas/)
+  assert.match(phoneSrc, /auth\/too-many-requests[\s\S]{0,160}varias horas/)
+})

@@ -110,7 +110,7 @@ function ReviewCard({ review }: { review: TechnicianReview }) {
         <div className="flex-1 space-y-1.5 min-w-0">
           <div className="flex items-center justify-between gap-2">
             <p className="font-bold text-[#0B0B0D] dark:text-[#E2E8F0] truncate">
-              {review.client_name || "Cliente ORVA"}
+              {review.client_name || "Cliente KROVAL"}
             </p>
             <Badge variant="amber" className="tabular-telemetry shrink-0">
               <Star className="w-3 h-3 fill-current" aria-hidden="true" />
@@ -248,7 +248,7 @@ function TechnicianProfileContent() {
 
         <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-none bg-[#FFFFFF] dark:bg-[#16181D] border border-[#64748B] border-l-[3px] border-l-[#E9A100] dark:border-l-[3px] dark:border-l-[#E9A100] text-xs font-mono font-bold text-[#0B0B0D] dark:text-[#E2E8F0]">
           <StatusLed tone="amber" polarity="light" className="h-3.5 w-[4px] dark:border-[#E2E8F0]" />
-          <span>Técnico Certificado ORVA</span>
+          <span>Técnico Certificado KROVAL</span>
         </div>
       </div>
 

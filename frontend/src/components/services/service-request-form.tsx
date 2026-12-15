@@ -753,7 +753,7 @@ export function ServiceRequestForm() {
                     {/* 3. Has GPS? */}
                     <div className="space-y-3">
                         <span className="text-xs font-mono font-bold text-[#0B0B0D] dark:text-[#E2E8F0] uppercase tracking-wide block">
-                            3. ¿Tiene GPS ORVA / Traccar activo?
+                            3. ¿Tiene GPS KROVAL / Traccar activo?
                         </span>
                         <div role="radiogroup" aria-label="Estado de GPS" className="grid grid-cols-3 gap-2">
                             {(["yes", "no", "unknown"] as const).map((opt) => {

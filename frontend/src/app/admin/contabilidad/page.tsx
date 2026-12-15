@@ -291,7 +291,7 @@ export default function ContabilidadPage() {
   if (loading) {
     return (
       <div className="space-y-6">
-        <h1 className="sr-only">Contabilidad y Facturación Electrónica DIAN ORVA</h1>
+        <h1 className="sr-only">Contabilidad y Facturación Electrónica DIAN KROVAL</h1>
         <div
           role="status"
           aria-live="polite"
@@ -323,7 +323,7 @@ export default function ContabilidadPage() {
             </Badge>
           </div>
           <p className="text-xs font-mono text-[#334155] dark:text-[#CBD5E1] mt-1">
-            Emisión de CUFE, XML normativos, IVA (19%) y libro contable P&amp;L ORVA.
+            Emisión de CUFE, XML normativos, IVA (19%) y libro contable P&amp;L KROVAL.
           </p>
         </div>
 
@@ -485,7 +485,7 @@ export default function ContabilidadPage() {
               {[
                 { id: "all", label: `Todas (${invoices.length})` },
                 { id: "mandate", label: "Mandato Cliente" },
-                { id: "commission", label: "Comisión ORVA" },
+                { id: "commission", label: "Comisión KROVAL" },
               ].map((btn) => (
                 <button
                   key={btn.id}
@@ -517,7 +517,7 @@ export default function ContabilidadPage() {
             >
               <table className="w-full text-left text-xs font-mono">
                 <caption id="dian-invoices-caption" className="sr-only">
-                  Facturas electrónicas DIAN con CUFE emitidas en ORVA
+                  Facturas electrónicas DIAN con CUFE emitidas en KROVAL
                 </caption>
                 <thead>
                   <tr className="border-b border-[#64748B] text-[#0B0B0D] dark:text-[#E2E8F0] uppercase tracking-wider bg-[#E8ECF4] dark:bg-[#121317]">
@@ -566,7 +566,7 @@ export default function ContabilidadPage() {
                             {isCommission ? (
                               <Badge variant="default">
                                 <Wrench className="w-3 h-3" aria-hidden="true" />
-                                Comisión ORVA
+                                Comisión KROVAL
                               </Badge>
                             ) : (
                               <Badge variant="secondary">
@@ -643,7 +643,7 @@ export default function ContabilidadPage() {
             >
               <table className="w-full text-left text-xs font-mono">
                 <caption id="ledger-table-caption" className="sr-only">
-                  Libro contable de ingresos y egresos ORVA
+                  Libro contable de ingresos y egresos KROVAL
                 </caption>
                 <thead>
                   <tr className="border-b border-[#64748B] text-[#0B0B0D] dark:text-[#E2E8F0] uppercase tracking-wider bg-[#E8ECF4] dark:bg-[#121317]">
@@ -804,7 +804,7 @@ export default function ContabilidadPage() {
               <div className="p-3.5 rounded-[2px] bg-[#E8ECF4] dark:bg-[#121317] border border-[#64748B] border-l-[3px] border-l-[#5A29E4] dark:border-l-[3px] dark:border-l-[#5A29E4] text-xs font-mono text-[#0B0B0D] dark:text-[#E2E8F0] flex items-start gap-2.5">
                 <Scale className="w-4 h-4 text-[#5A29E4] dark:text-[#E2E8F0] shrink-0 mt-0.5" aria-hidden="true" />
                 <span>
-                  <strong>Régimen Tributario DIAN:</strong> Las facturas de mandato para servicios no computan renta directa en ORVA; únicamente la comisión de intermediación conforma la base gravable.
+                  <strong>Régimen Tributario DIAN:</strong> Las facturas de mandato para servicios no computan renta directa en KROVAL; únicamente la comisión de intermediación conforma la base gravable.
                 </span>
               </div>
             </section>
@@ -827,7 +827,7 @@ export default function ContabilidadPage() {
             >
               <table className="w-full text-left text-xs font-mono">
                 <caption id="contacts-table-caption" className="sr-only">
-                  Directorio fiscal de contactos sincronizados en ORVA
+                  Directorio fiscal de contactos sincronizados en KROVAL
                 </caption>
                 <thead>
                   <tr className="border-b border-[#64748B] text-[#0B0B0D] dark:text-[#E2E8F0] uppercase tracking-wider bg-[#E8ECF4] dark:bg-[#121317]">
@@ -899,7 +899,7 @@ export default function ContabilidadPage() {
               Registrar Gasto Operativo
             </DialogTitle>
             <DialogDescription className="text-xs">
-              Ingresa el egreso para asentarlo en el libro contable ORVA.
+              Ingresa el egreso para asentarlo en el libro contable KROVAL.
             </DialogDescription>
           </DialogHeader>
 

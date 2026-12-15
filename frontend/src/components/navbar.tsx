@@ -43,8 +43,8 @@ import { OrvaLogo } from "@/components/brand/tec360-logo"
 
 const landingSections = [
   { href: "#servicios", label: "SERVICIOS" },
-  { href: "#telemetria", label: "ORVA LIVE" },
-  { href: "#b2b-flotas", label: "ORVA FLOTAS" },
+  { href: "#telemetria", label: "KROVAL LIVE" },
+  { href: "#b2b-flotas", label: "KROVAL FLOTAS" },
 ]
 
 export function Navbar() {
@@ -239,7 +239,7 @@ export function Navbar() {
           <Link
             href="/"
             className="flex items-center py-1 shrink-0"
-            aria-label="ORVA — Inicio"
+            aria-label="KROVAL — Inicio"
           >
             <OrvaLogo size="sm" tone={isLanding ? "platinum" : "adaptive"} />
           </Link>
@@ -488,7 +488,7 @@ export function Navbar() {
                       <DropdownMenuItem asChild>
                         <Link href="/escuela" className="cursor-pointer">
                           <GraduationCap className="mr-2 h-4 w-4" aria-hidden="true" />
-                          Academia ORVA Pro
+                          Academia KROVAL Pro
                         </Link>
                       </DropdownMenuItem>
                     </>
@@ -612,7 +612,7 @@ export function Navbar() {
               <div className="flex flex-col p-5 gap-2">
                 <div className="flex items-center justify-between pb-3 mb-1 border-b border-[#64748B]">
                   <span className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#334155] dark:text-[#CBD5E1]">
-                    NAVEGACIÓN ORVA
+                    NAVEGACIÓN KROVAL
                   </span>
                   <button
                     type="button"

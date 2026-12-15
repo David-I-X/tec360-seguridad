@@ -374,7 +374,7 @@ export function VehicleInspectionModal({
                     </div>
                     <p className="text-[11px] text-left leading-relaxed">
                       Si el cliente no confirma en 15 minutos, podrás iniciar el trabajo
-                      automáticamente por protocolo de seguridad ORVA.
+                      automáticamente por protocolo de seguridad KROVAL.
                     </p>
                   </div>
 

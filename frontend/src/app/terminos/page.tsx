@@ -18,9 +18,9 @@ import { OrvaLogo } from "@/components/brand/tec360-logo"
 import { Badge } from "@/components/ui/badge"
 
 export const metadata: Metadata = {
-  title: "Términos y Condiciones de Uso | ORVA",
+  title: "Términos y Condiciones de Uso | KROVAL",
   description:
-    "Términos y condiciones de uso y contratación de la plataforma tecnológica ORVA (antes Tec360), operada por TrackTec S.A.S. en Colombia. Marco legal Ley 1480 de 2011 y Ley 527 de 1999.",
+    "Términos y condiciones de uso y contratación de la plataforma tecnológica KROVAL (antes Tec360), operada por TrackTec S.A.S. en Colombia. Marco legal Ley 1480 de 2011 y Ley 527 de 1999.",
 }
 
 export default function TerminosPage() {
@@ -49,7 +49,7 @@ export default function TerminosPage() {
             Términos y Condiciones de Uso
           </h1>
           <p className="text-[#334155] dark:text-[#CBD5E1] text-sm sm:text-base max-w-2xl mx-auto leading-relaxed">
-            Plataforma <strong className="text-[#0B0B0D] dark:text-[#E2E8F0]">ORVA (antes Tec360 Seguridad)</strong> ·
+            Plataforma <strong className="text-[#0B0B0D] dark:text-[#E2E8F0]">KROVAL (antes Tec360 Seguridad)</strong> ·
             Operada por <strong className="text-[#0B0B0D] dark:text-[#E2E8F0]">TrackTec S.A.S.</strong>
             <br />
             En cumplimiento de la Ley 1480 de 2011 (Estatuto del Consumidor), Ley 527 de 1999 (Comercio Electrónico) y
@@ -69,7 +69,7 @@ export default function TerminosPage() {
               </h2>
               <p>
                 Los presentes Términos y Condiciones regulan el acceso, navegación y uso de la plataforma tecnológica{" "}
-                <strong className="text-[#0B0B0D] dark:text-[#E2E8F0]">ORVA (antes Tec360)</strong> (sitio web{" "}
+                <strong className="text-[#0B0B0D] dark:text-[#E2E8F0]">KROVAL (antes Tec360)</strong> (sitio web{" "}
                 <a
                   href="https://tec-360.tech"
                   className="font-semibold text-[#0B0B0D] dark:text-[#E2E8F0] underline underline-offset-4 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B0B0D] dark:focus-visible:outline-[#E2E8F0]"
@@ -104,7 +104,7 @@ export default function TerminosPage() {
               <strong className="text-[#0B0B0D] dark:text-[#E2E8F0]">artículo 53 de la Ley 1480 de 2011</strong> y a la
               doctrina vinculante de la Superintendencia de Industria y Comercio (SIC),{" "}
               <strong className="text-[#0B0B0D] dark:text-[#E2E8F0]">
-                ORVA (antes Tec360) opera y califica jurídicamente como un &ldquo;Portal de Contacto&rdquo;
+                KROVAL (antes Tec360) opera y califica jurídicamente como un &ldquo;Portal de Contacto&rdquo;
               </strong>{" "}
               e intermediario telemático (SaaS).
             </p>
@@ -143,7 +143,7 @@ export default function TerminosPage() {
               </h2>
             </div>
             <p>
-              Los Técnicos registrados en ORVA son profesionales autónomos que actúan como contratistas independientes.{" "}
+              Los Técnicos registrados en KROVAL son profesionales autónomos que actúan como contratistas independientes.{" "}
               <strong className="text-[#0B0B0D] dark:text-[#E2E8F0]">
                 No existe relación laboral, vínculo de subordinación continuada ni contrato de trabajo
               </strong>{" "}
@@ -384,7 +384,7 @@ export default function TerminosPage() {
             </div>
             <p>
               Todos los derechos de propiedad intelectual e industrial sobre la plataforma{" "}
-              <strong className="text-[#0B0B0D] dark:text-[#E2E8F0]">ORVA</strong> y el historial{" "}
+              <strong className="text-[#0B0B0D] dark:text-[#E2E8F0]">KROVAL</strong> y el historial{" "}
               <strong className="text-[#0B0B0D] dark:text-[#E2E8F0]">Tec360</strong> —incluyendo código fuente, código
               objeto, interfaces de usuario, arquitectura de bases de datos, algoritmos de emparejamiento, diseños,
               logotipos y signos distintivos (Clases 35 y 42 de Niza)— son de titularidad exclusiva de{" "}
