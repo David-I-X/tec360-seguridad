@@ -6,6 +6,7 @@ import Link from "next/link"
 import { ArrowRight, Phone, ShieldCheck, Radio, ArrowLeft } from "lucide-react"
 import { motion, useReducedMotion } from "framer-motion"
 import { useAuth } from "@/lib/auth-context"
+import { consumePostAuthRedirect } from "@/lib/auth-redirect"
 import { OrvaLogo } from "@/components/brand/tec360-logo"
 import { StatusLed } from "@/components/ui/button"
 
@@ -16,10 +17,21 @@ export default function LoginPage() {
 
   useEffect(() => {
     if (isAuthenticated && user) {
-      if (user.role === "technician" || user.role === "reaction_team") {
+      if (user.role === "company_admin") {
+        consumePostAuthRedirect()
+        router.push("/taller/dashboard")
+      } else if (user.role === "technician" || user.role === "reaction_team") {
+        consumePostAuthRedirect()
         router.push("/tecnicos/dashboard")
       } else {
-        router.push("/servicios")
+        const savedRedirect = consumePostAuthRedirect()
+        if (savedRedirect) {
+          router.push(savedRedirect)
+        } else if (!user.full_name) {
+          router.push("/servicios/nuevo")
+        } else {
+          router.push("/servicios")
+        }
       }
     }
   }, [isAuthenticated, user, router])

@@ -4,7 +4,7 @@
  */
 
 // Build WebSocket URL from API URL
-function getWsUrl(): string {
+export function getWsUrl(): string {
     if (typeof window !== "undefined") {
         const hostname = window.location.hostname
         const wsProto = window.location.protocol === "https:" ? "wss:" : "ws:"

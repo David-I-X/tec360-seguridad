@@ -4,13 +4,6 @@ import React from "react"
 import Link from "next/link"
 import { StatusLed } from "@/components/ui/button"
 
-const HERO_SPECS = [
-  { code: "01 / RED GPS", value: "ORVA LIVE 10S" },
-  { code: "02 / BLOQUEO", value: "CORTE HÍBRIDO GPRS+SMS 1.1S" },
-  { code: "03 / REACCIÓN", value: "ENLACE POLICIAL 24H" },
-  { code: "04 / CAMPO", value: "TÉCNICOS CERTIFICADOS" },
-]
-
 export function Hero() {
   return (
     <section
@@ -18,20 +11,6 @@ export function Hero() {
       className="relative bg-[#0B0B0D] text-[#E2E8F0] pt-24 pb-8 sm:pb-10 overflow-hidden"
     >
       <div className="max-w-7xl mx-auto px-4 md:px-8 flex flex-col gap-6 sm:gap-8">
-        {/* Top Swiss Telemetry Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#64748B] font-mono text-[10px] sm:text-[11px] uppercase tracking-[0.14em] text-[#CBD5E1]">
-          <div className="flex items-center gap-2">
-            <span
-              className="inline-block w-2 h-2 bg-[#5A29E4] border border-[#E2E8F0]"
-              aria-hidden="true"
-            />
-            <span>01 / ARQUITECTURA DE SEGURIDAD VEHICULAR · COLOMBIA</span>
-          </div>
-          <div className="tabular-telemetry text-[#E2E8F0]">
-            LAT 6.2088° N · LON 75.5671° W · ORVA LIVE ACTIVO
-          </div>
-        </div>
-
         {/* Display Header + Cloned Tactile Monochromatic Controls */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-end">
           <div className="lg:col-span-7 flex flex-col gap-2">
@@ -45,8 +24,7 @@ export function Hero() {
 
           <div className="lg:col-span-5 flex flex-col gap-5">
             <p className="text-sm sm:text-base text-[#CBD5E1] leading-[1.6] max-w-[46ch]">
-              Instalación GPS oculta OEM, corte seguro a 0 km/h y mecánica en
-              sitio para SUVs blindadas, motocicletas y flotas de carga pesada.
+              Instalamos GPS oculto y cámaras, hacemos mecánica rápida a domicilio (batería, frenos y desvare) y recuperamos tu vehículo 24/7 en carros, motos y flotas.
             </p>
 
             {/* Cloned Tactile Monochromatic Controls Web + App */}
@@ -99,23 +77,6 @@ export function Hero() {
             }}
             aria-hidden="true"
           />
-        </div>
-
-        {/* Bottom Architectural Bridge Strip */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 border border-[#64748B] gap-px bg-[#64748B]">
-          {HERO_SPECS.map((item) => (
-            <div
-              key={item.code}
-              className="bg-[#16181D] px-4 py-3 flex flex-col gap-0.5 font-mono"
-            >
-              <span className="text-[10px] uppercase tracking-[0.14em] text-[#CBD5E1]">
-                {item.code}
-              </span>
-              <span className="text-xs font-bold uppercase tracking-[0.08em] text-[#E2E8F0] tabular-telemetry">
-                {item.value}
-              </span>
-            </div>
-          ))}
         </div>
       </div>
     </section>

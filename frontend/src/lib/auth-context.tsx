@@ -19,6 +19,7 @@ import {
   hasCompletedOnboarding as checkHasCompletedOnboarding,
   clearTokens,
 } from "./api"
+import { consumePostAuthRedirect, savePostAuthRedirect } from "./auth-redirect"
 
 // ============================================
 // TIPOS
@@ -292,8 +293,11 @@ export function ProtectedRoute({
   useEffect(() => {
     if (isLoading) return
 
-    // Si no está autenticado, redirigir a login
+    // Si no está autenticado, redirigir a login preservando la intención (ej. ?tipo=mecanica)
     if (!isAuthenticated) {
+      if (typeof window !== "undefined") {
+        savePostAuthRedirect(`${window.location.pathname}${window.location.search}`)
+      }
       router.push(redirectTo)
       return
     }
@@ -379,14 +383,21 @@ export function PublicOnlyRoute({
       } else {
         // Role-aware redirect
         if (user?.role === "company_admin") {
+          consumePostAuthRedirect()
           router.push("/taller/dashboard")
         } else if (user?.role === "technician" || user?.role === "reaction_team") {
+          consumePostAuthRedirect()
           router.push("/tecnicos/dashboard")
-        } else if (!user?.full_name) {
-          // New client without profile — go straight to service creation (includes onboarding)
-          router.push("/servicios/nuevo")
         } else {
-          router.push("/servicios")
+          const savedRedirect = consumePostAuthRedirect()
+          if (savedRedirect) {
+            router.push(savedRedirect)
+          } else if (!user?.full_name) {
+            // New client without profile — go straight to service creation (includes onboarding)
+            router.push("/servicios/nuevo")
+          } else {
+            router.push("/servicios")
+          }
         }
       }
     }

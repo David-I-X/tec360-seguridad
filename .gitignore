@@ -120,3 +120,4 @@ brand-workspace/**/*.lock*
 .security-audit/
 
 test-results/
+tools/artemis/

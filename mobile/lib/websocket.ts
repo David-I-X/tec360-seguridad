@@ -3,9 +3,13 @@
  * Reused from frontend/src/lib/websocket.ts (API is identical in React Native)
  */
 
-const WS_BASE = (process.env.EXPO_PUBLIC_API_URL || "https://tec-360.tech/api")
+export const WS_BASE = (process.env.EXPO_PUBLIC_API_URL || "https://tec-360.tech/api")
   .replace(/^http/, "ws")
   .replace(/\/api\/?$/, "");
+
+export function getMobileWsBase(): string {
+  return WS_BASE;
+}
 
 export type WebSocketMessage =
   | { type: "location_update"; data: { lat: number; lng: number; lon: number } }

@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useMemo, useId, useRef } from "react"
 import NextImage from "next/image"
-import { useRouter } from "next/navigation"
+import { useRouter, useSearchParams } from "next/navigation"
 import { useForm, useWatch, type Resolver } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import * as z from "zod"
@@ -126,6 +126,7 @@ const PILLAR_MODES = ["normal", "mechanics", "recovery"] as const
 
 export function ServiceRequestForm() {
     const router = useRouter()
+    const searchParams = useSearchParams()
     const baseId = useId()
     const tabRefs = useRef<Record<"normal" | "mechanics" | "recovery", HTMLButtonElement | null>>({
         normal: null,
@@ -185,10 +186,8 @@ export function ServiceRequestForm() {
     })
 
     useEffect(() => {
-        if (typeof window === "undefined") return
-        const params = new URLSearchParams(window.location.search)
-        const tipo = (params.get("tipo") || params.get("type") || "").toLowerCase()
-        const plateParam = params.get("plate")
+        const tipo = (searchParams.get("tipo") || searchParams.get("type") || "").toLowerCase()
+        const plateParam = searchParams.get("plate")
 
         if (tipo === "mecanica" || tipo === "mechanics") {
             setFormMode("mechanics")
@@ -208,7 +207,7 @@ export function ServiceRequestForm() {
             setRecVehiclePlate(cleanPlate)
             form.setValue("vehicle_plate", cleanPlate)
         }
-    }, [form])
+    }, [form, searchParams])
 
     useEffect(() => {
         let active = true

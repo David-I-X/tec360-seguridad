@@ -1,5 +1,6 @@
 "use client"
 
+import { Suspense } from "react"
 import Link from "next/link"
 import { ArrowLeft } from "lucide-react"
 import { ProtectedRoute, useAuth } from "@/lib/auth-context"
@@ -70,7 +71,19 @@ export default function NewServicePage() {
           </div>
 
           <div className="bg-[#FFFFFF] dark:bg-[#16181D] border border-[#64748B] rounded-none p-4 sm:p-6 md:p-8">
-            <ServiceRequestContent />
+            <Suspense
+              fallback={
+                <div
+                  role="status"
+                  className="flat-readout-light dark:flat-readout-dark border-l-[3px] border-l-[#5A29E4] dark:border-l-[3px] dark:border-l-[#5A29E4] p-10 flex items-center justify-center gap-3 font-mono text-xs font-bold uppercase tracking-[0.12em] text-[#0B0B0D] dark:text-[#E2E8F0]"
+                >
+                  <StatusLed tone="violet" className="border-[#0B0B0D] dark:border-[#E2E8F0]" />
+                  <span>CARGANDO CONSOLA OPERATIVA...</span>
+                </div>
+              }
+            >
+              <ServiceRequestContent />
+            </Suspense>
           </div>
         </div>
       </div>

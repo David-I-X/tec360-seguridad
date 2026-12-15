@@ -5,6 +5,7 @@ import { ThemeProvider } from "@/components/theme-provider"
 import { AuthProvider } from "@/lib/auth-context"
 import { ServiceWorkerRegistration } from "@/components/pwa/sw-register"
 import { PushAutoRegister } from "@/components/pwa/push-auto-register"
+import { GlobalServiceAcceptedBanner } from "@/components/notifications/global-service-accepted-banner"
 import { Navbar } from "@/components/navbar"
 import { AnalyticsProvider } from "@/components/analytics/analytics-provider"
 import { Toaster } from "@/components/ui/toaster"
@@ -193,6 +194,7 @@ export default function RootLayout({
           <AuthProvider>
             <Navbar />
             {children}
+            <GlobalServiceAcceptedBanner />
             <PushAutoRegister />
           </AuthProvider>
           <Toaster />

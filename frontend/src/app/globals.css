@@ -705,3 +705,49 @@ dialog::backdrop {
   overscroll-behavior: contain;
   background-color: rgba(11, 11, 13, 0.8);
 }
+
+/* Global Service Accepted Popover & Subtle LED Halo (modern-web-guidance) */
+.orva-accepted-popover {
+  margin: 0;
+  opacity: 1;
+  transform: translateY(0);
+}
+
+@supports selector(:popover-open) {
+  .orva-accepted-popover:not(:popover-open) {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .orva-accepted-popover {
+    transition:
+      opacity 0.22s ease-out,
+      transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+      display,
+      overlay;
+    transition-behavior: allow-discrete;
+  }
+
+  @starting-style {
+    .orva-accepted-popover:is(:popover-open, .\:popover-open) {
+      opacity: 0;
+      transform: translateY(-12px);
+    }
+  }
+
+  @keyframes orva-led-pulse {
+    0% {
+      transform: scale(1);
+      opacity: 0.75;
+    }
+    100% {
+      transform: scale(2.1);
+      opacity: 0;
+    }
+  }
+
+  .orva-led-pulse {
+    animation: orva-led-pulse 1.1s cubic-bezier(0.22, 1, 0.36, 1) 2;
+  }
+}

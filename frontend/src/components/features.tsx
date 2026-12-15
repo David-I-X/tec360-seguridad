@@ -24,9 +24,6 @@ export const SERVICE_VIDEOS: Record<
 
 interface PillarCard {
   id: "instalacion" | "mecanica" | "recuperacion"
-  subBrand: string
-  badgeLabel: string
-  badgeClass: string
   title: string
   summary: string
   readoutValue: string
@@ -38,41 +35,32 @@ interface PillarCard {
 const PILLAR_CARDS: PillarCard[] = [
   {
     id: "instalacion",
-    subBrand: "ORVA LIVE",
-    badgeLabel: "01 / INSTALACIONES",
-    badgeClass: "bg-[#5A29E4] text-white border-[1.5px] border-[#0B0B0D]",
-    title: "GPS Oculto & Dashcam OEM",
+    title: "Instalación de GPS y Cámaras",
     summary:
-      "Instalación certificada con arnés de fábrica, sensor de voltaje y rastreo Traccar cada 10s.",
-    readoutValue: "COBERTURA: SUV · CARGA · MOTO",
+      "Instalamos GPS oculto y cámara en tu carro, moto o camión sin dañar cables, para que lo ubiques en vivo desde tu celular.",
+    readoutValue: "Carros, motos y carga pesada",
     ledTone: "violet",
-    ctaLabel: "SOLICITAR SERVICIO →",
+    ctaLabel: "INSTALAR GPS O CÁMARA →",
     ctaHref: "/servicios/nuevo?tipo=instalacion",
   },
   {
     id: "mecanica",
-    subBrand: "ORVA CAMPO",
-    badgeLabel: "02 / MECÁNICA",
-    badgeClass: "bg-[#E9A100] text-[#0B0B0D] border-[1.5px] border-[#0B0B0D]",
-    title: "Auxilio y Diagnóstico en Sitio",
+    title: "Mecánico a Domicilio",
     summary:
-      "Técnicos certificados a domicilio para escáner OBD-II, batería, alternador y frenos.",
-    readoutValue: "LLEGADA PROMEDIO: < 30 MIN · EN SITIO",
+      "Un técnico certificado llega donde estés para revisar batería, frenos, llantas o fallas eléctricas y sacarte de apuros.",
+    readoutValue: "Llegada promedio en menos de 30 min",
     ledTone: "amber",
-    ctaLabel: "SOLICITAR SERVICIO →",
+    ctaLabel: "PEDIR MECÁNICO AHORA →",
     ctaHref: "/servicios/nuevo?tipo=mecanica",
   },
   {
     id: "recuperacion",
-    subBrand: "ORVA 24/7",
-    badgeLabel: "03 / RECUPERACIÓN 24/7",
-    badgeClass: "bg-[#D91E36] text-white border-[1.5px] border-[#0B0B0D]",
-    title: "Corte Seguro & Reacción",
+    title: "Apagado Seguro y Recuperación",
     summary:
-      "Desaceleración controlada a 0 km/h híbrida GPRS+SMS, TOKEN 24H y enlace policial.",
-    readoutValue: "EJECUCIÓN: 1.1S · ENLACE POLICIAL 24/7",
+      "Si te roban el vehículo, detenemos el motor de forma segura desde tu celular y coordinamos la búsqueda 24/7 con la policía.",
+    readoutValue: "Respuesta inmediata · Apoyo policial 24/7",
     ledTone: "red",
-    ctaLabel: "CORTE 0 KM/H →",
+    ctaLabel: "ACTIVAR RECUPERACIÓN →",
     ctaHref: "/servicios/nuevo?tipo=recuperacion",
   },
 ]
@@ -256,44 +244,19 @@ export function Features() {
         <div className="max-w-7xl mx-auto polarity-monolith">
           {/* Top Atmospheric Decompression Gradient Band */}
           <div
-            className="h-16 sm:h-24 rounded-t-[14px] sm:rounded-t-[16px] border-x-[1.5px] border-t-[1.5px] border-[#64748B] polarity-ramp-down"
+            className="h-12 sm:h-16 rounded-t-[14px] sm:rounded-t-[16px] border-x-[1.5px] border-t-[1.5px] border-[#64748B] polarity-ramp-down"
             aria-hidden="true"
           />
 
-          {/* Overlapping Gunmetal Telemetry Bridge Bar */}
-          <div className="-mt-9 sm:-mt-11 -mb-5 sm:-mb-6 relative z-20 max-w-6xl mx-auto px-3 sm:px-6">
-            <div className="rounded-[8px] border-[1.5px] border-[#64748B] bg-[#16181D] px-4 py-3 shadow-[0_8px_16px_rgba(7,8,10,0.8)] flex flex-wrap items-center justify-between gap-2 font-mono text-[10px] sm:text-[11px] uppercase tracking-[0.12em]">
-              <div className="flex items-center gap-2.5 text-[#E2E8F0] font-bold">
-                <span
-                  className="inline-block w-2 h-2 bg-[#5A29E4] border border-[#E2E8F0] shrink-0"
-                  aria-hidden="true"
-                />
-                <span>TELEMETRÍA TRACCAR ACTIVA · LAT 6.2088° N · LON 75.5671° W</span>
-              </div>
-              <span className="text-[#CBD5E1] font-bold">
-                ORVA LIVE 10S · BLOQUEO REMOTO 1.1S
-              </span>
-            </div>
-          </div>
-
           {/* Inset Silver-Gray Monolith (#D8DEE9) seamless between ramps */}
-          <div className="border-x-[1.5px] border-[#64748B] bg-[#D8DEE9] text-[#0B0B0D] p-5 sm:p-8 md:p-12 pt-10 sm:pt-12">
+          <div className="border-x-[1.5px] border-[#64748B] bg-[#D8DEE9] text-[#0B0B0D] p-5 sm:p-8 md:p-12 pt-8 sm:pt-10">
             {/* Monolith Header */}
             <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 pb-8 border-b border-[#64748B]">
               <div className="flex flex-col gap-3">
-                <div className="flex flex-wrap items-center gap-3">
-                  <OrvaLogo size="md" tone="obsidian" />
-                  <span className="font-mono text-[11px] font-bold uppercase tracking-[0.14em] text-[#334155]">
-                    02 / ARQUITECTURA DE PROTECCIÓN
-                  </span>
-                </div>
+                <OrvaLogo size="md" tone="obsidian" />
                 <h2 className="font-display font-black uppercase text-3xl sm:text-4xl md:text-[2.75rem] leading-[0.98] tracking-[-0.035em] text-[#0B0B0D]">
                   TRES LÍNEAS. CERO FRICCIÓN.
                 </h2>
-              </div>
-
-              <div className="flat-readout-light px-4 py-2.5 font-mono text-[11px] uppercase tracking-[0.12em] text-[#334155]">
-                LECTURA DIRECTA · <strong className="text-[#0B0B0D]">ACCIÓN INMEDIATA</strong>
               </div>
             </div>
 
@@ -305,18 +268,12 @@ export function Features() {
                   className="neu-surface-light rounded-[8px] p-6 flex flex-col justify-between gap-6"
                 >
                   <div className="flex flex-col gap-4">
-                    <div className="flex items-center justify-between gap-2">
-                      <span
-                        className={cn(
-                          "px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.12em]",
-                          card.badgeClass
-                        )}
-                      >
-                        {card.badgeLabel}
-                      </span>
-                      <span className="font-mono text-[10px] font-bold uppercase tracking-[0.12em] text-[#334155]">
-                        {card.subBrand}
-                      </span>
+                    <div className="flex items-center">
+                      <StatusLed
+                        tone={card.ledTone}
+                        polarity="light"
+                        className="w-7 h-2.5 border-[#0B0B0D]"
+                      />
                     </div>
 
                     <h3 className="font-display font-bold text-xl sm:text-2xl tracking-[-0.02em] text-[#0B0B0D]">

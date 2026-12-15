@@ -4,6 +4,7 @@ import { StatusBar } from 'expo-status-bar';
 import 'react-native-reanimated';
 import { AuthProvider, useAuth } from '@/lib/auth-context';
 import { ThemeProvider, useAppTheme } from '@/lib/theme-context';
+import { ServiceAcceptedBanner } from '@/components/ServiceAcceptedBanner';
 import {
   registerForPushNotificationsAsync,
   sendPushTokenToBackend,
@@ -71,6 +72,7 @@ function AppShell() {
         <Stack.Screen name="(client)" />
         <Stack.Screen name="(tech)" />
       </Stack>
+      <ServiceAcceptedBanner />
       <StatusBar style={isDark ? 'light' : 'dark'} />
     </>
   );

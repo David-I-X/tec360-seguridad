@@ -690,4 +690,35 @@ test("Codework: Mobile auth surfaces Firebase billing/config errors and restrict
   assert.match(verifySrc, /provider === 'legacy' && __DEV__/, "verify.tsx must only call legacy verifyOTP when provider === 'legacy' && __DEV__")
 })
 
+test("Codework: Android QA kit (ARTEMIS gitignore, critical journeys, and emulator launcher script)", () => {
+  const rootGitignore = fs.readFileSync(path.resolve(mobileRoot, "..", ".gitignore"), "utf8")
+  assert.match(rootGitignore, /tools\/artemis\//, ".gitignore must exclude cloned tools/artemis/")
+
+  const journeysPath = path.join(mobileRoot, "qa/critical-journeys.md")
+  assert.ok(fs.existsSync(journeysPath), "mobile/qa/critical-journeys.md must exist")
+  const journeys = read("qa/critical-journeys.md")
+  for (const kw of ["Firebase", "Onboarding", "Bre-B", "MainActivity", "GPS", "logcat"]) {
+    assert.ok(journeys.includes(kw), `critical-journeys.md must document ${kw} check`)
+  }
+
+  const runnerPath = path.join(mobileRoot, "qa/run-android-qa.ps1")
+  assert.ok(fs.existsSync(runnerPath), "mobile/qa/run-android-qa.ps1 must exist")
+  const runner = read("qa/run-android-qa.ps1")
+  assert.match(runner, /com\.tec360\.seguridad/, "run-android-qa.ps1 must launch com.tec360.seguridad")
+  assert.match(runner, /tec360-seguridad-latest\.apk/, "run-android-qa.ps1 must install tec360-seguridad-latest.apk")
+})
+
+test("Codework: Mobile global ServiceAcceptedBanner listens to /api/ws/user and respects reduced motion", () => {
+  const layoutSrc = read("app/_layout.tsx")
+  const bannerSrc = read("components/ServiceAcceptedBanner.tsx")
+  const wsSrc = read("lib/websocket.ts")
+
+  assert.match(layoutSrc, /<ServiceAcceptedBanner\s*\/>/, "app/_layout.tsx must mount ServiceAcceptedBanner globally")
+  assert.match(wsSrc, /export function getMobileWsBase/, "mobile/lib/websocket.ts must export getMobileWsBase")
+  assert.match(bannerSrc, /\/api\/ws\/user\?token=/, "ServiceAcceptedBanner must subscribe to /api/ws/user")
+  assert.match(bannerSrc, /useReducedMotion/, "ServiceAcceptedBanner must honor useReducedMotion")
+  assert.match(bannerSrc, /minHeight:\s*44/, "ServiceAcceptedBanner controls must meet 44pt touch target")
+})
+
+
 
