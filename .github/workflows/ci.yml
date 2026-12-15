@@ -163,7 +163,7 @@ jobs:
           NEXT_PUBLIC_FIREBASE_APP_ID: "1:483030234278:web:f3a8e0137db97088b7f067"
       - name: Upload test artifacts
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: playwright-report
           path: frontend/playwright-report/
