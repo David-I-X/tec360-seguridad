@@ -22,7 +22,6 @@ import { ServicePinMarker, TecMapView, type TecMapViewRef } from '@/components/m
 import { NeuButton, StatusLed } from '@/components/neu';
 import {
   COLORS,
-  DOCK_CLEARANCE,
   MONO_FONT,
   NEU,
   RADIUS,
@@ -134,6 +133,7 @@ export default function NewServiceScreen() {
   const [step, setStep] = useState(0);
   const [isLoading, setIsLoading] = useState(false);
   const [isLocating, setIsLocating] = useState(false);
+  const [stepError, setStepError] = useState('');
   const [formMode, setFormMode] = useState<FormMode>(initialMode);
   const [suppliesProvider, setSuppliesProvider] = useState<'client' | 'technician'>('client');
   const [suppliesNotes, setSuppliesNotes] = useState('');
@@ -147,6 +147,7 @@ export default function NewServiceScreen() {
     if (mode === 'mechanics' || mode === 'recovery' || mode === 'normal') {
       setFormMode(mode);
       setServiceType('');
+      setStepError('');
       setStep(0);
     }
   }, [mode]);
@@ -197,7 +198,10 @@ export default function NewServiceScreen() {
   const [recDescription, setRecDescription] = useState('');
 
   const accentBorder = isDark ? '#E2E8F0' : '#0B0B0D';
-  const accentFg = isDark ? palette.text : palette.primary;
+  const accentFg = formMode === 'normal' && !isDark ? palette.primary : palette.text;
+  const isMechanics = formMode === 'mechanics';
+  const activeModeColor = isMechanics ? COLORS.amber : COLORS.primary;
+  const activeModeLed: 'amber' | 'violet' = isMechanics ? 'amber' : 'violet';
   const raisedCardStyle = polarity === 'light' ? NEU.raisedLight : NEU.raised;
   const raisedSmSurface = isDark ? NEU.raisedSm : NEU.raisedLight;
   const insetSurface = isDark ? NEU.inset : NEU.insetLight;
@@ -403,9 +407,12 @@ export default function NewServiceScreen() {
   }, [scheduleMode, todayTimeType, formattedSelectedTime, selectedDayObj]);
 
   const handleNextStep = () => {
+    setStepError('');
     if (step === 0) {
       if (!serviceType) {
-        Alert.alert('Tipo de servicio', 'Por favor selecciona qué servicio necesitas.');
+        const msg = 'Por favor selecciona qué servicio necesitas.';
+        setStepError(msg);
+        Alert.alert('Tipo de servicio', msg);
         return;
       }
       setStep(1);
@@ -413,15 +420,37 @@ export default function NewServiceScreen() {
     }
     if (step === 1) {
       if (!vehicleType) {
-        Alert.alert('Vehículo requerido', 'Por favor selecciona el tipo de vehículo.');
+        const msg = 'Por favor selecciona el tipo de vehículo.';
+        setStepError(msg);
+        Alert.alert('Vehículo requerido', msg);
+        return;
+      }
+      if (vehicleModel.trim().length < 2) {
+        const msg = 'Por favor ingresa el modelo del vehículo (mín. 2 caracteres).';
+        setStepError(msg);
+        Alert.alert('Modelo requerido', msg);
+        return;
+      }
+      if (vehiclePlate.trim().length < 5) {
+        const msg = 'Por favor ingresa una placa válida (mín. 5 caracteres).';
+        setStepError(msg);
+        Alert.alert('Placa requerida', msg);
         return;
       }
       setStep(2);
       return;
     }
     if (step === 2) {
-      if (!address.trim()) {
-        Alert.alert('Dirección requerida', 'Por favor ingresa o confirma la dirección del servicio.');
+      if (address.trim().length < 5) {
+        const msg = 'Por favor ingresa o confirma una dirección válida (mín. 5 caracteres).';
+        setStepError(msg);
+        Alert.alert('Dirección requerida', msg);
+        return;
+      }
+      if (city.trim().length < 2) {
+        const msg = 'Por favor ingresa la ciudad del servicio.';
+        setStepError(msg);
+        Alert.alert('Ciudad requerida', msg);
         return;
       }
       setStep(3);
@@ -433,15 +462,46 @@ export default function NewServiceScreen() {
   };
 
   const handleSubmit = async () => {
+    setStepError('');
     const trimmedAddress = address.trim();
-    const targetCity = (city || 'Medellín').trim();
+    const targetCity = city.trim();
+    const trimmedModel = vehicleModel.trim();
+    const trimmedPlate = vehiclePlate.trim();
 
     if (!serviceType) {
-      Alert.alert('Tipo de servicio', 'Por favor selecciona qué servicio necesitas.');
+      const msg = 'Por favor selecciona qué servicio necesitas.';
+      setStepError(msg);
+      Alert.alert('Tipo de servicio', msg);
       return;
     }
-    if (!trimmedAddress) {
-      Alert.alert('Dirección requerida', 'Por favor ingresa o confirma la dirección del servicio.');
+    if (!vehicleType) {
+      const msg = 'Por favor selecciona el tipo de vehículo.';
+      setStepError(msg);
+      Alert.alert('Vehículo requerido', msg);
+      return;
+    }
+    if (trimmedModel.length < 2) {
+      const msg = 'Por favor ingresa el modelo del vehículo (mín. 2 caracteres).';
+      setStepError(msg);
+      Alert.alert('Modelo requerido', msg);
+      return;
+    }
+    if (trimmedPlate.length < 5) {
+      const msg = 'Por favor ingresa una placa válida (mín. 5 caracteres).';
+      setStepError(msg);
+      Alert.alert('Placa requerida', msg);
+      return;
+    }
+    if (trimmedAddress.length < 5) {
+      const msg = 'Por favor ingresa o confirma una dirección válida (mín. 5 caracteres).';
+      setStepError(msg);
+      Alert.alert('Dirección requerida', msg);
+      return;
+    }
+    if (targetCity.length < 2) {
+      const msg = 'Por favor ingresa la ciudad del servicio.';
+      setStepError(msg);
+      Alert.alert('Ciudad requerida', msg);
       return;
     }
 
@@ -456,8 +516,20 @@ export default function NewServiceScreen() {
 
     const numericPrice = parseInt(estimatedPrice.replace(/\D/g, ''), 10) || 0;
     if (numericPrice < 30000) {
-      Alert.alert('Precio requerido', 'Por favor ingresa un precio ofrecido de al menos $30.000 COP.');
+      const msg = 'Por favor ingresa un precio ofrecido de al menos $30.000 COP.';
+      setStepError(msg);
+      Alert.alert('Precio requerido', msg);
       return;
+    }
+
+    if (scheduleMode === 'asap' && todayTimeType === 'choose_time' && !isCustomTime) {
+      const chosenSlot = TIME_SLOTS.find((s) => s.id === selectedSlot);
+      if (!chosenSlot || isSlotPast(chosenSlot)) {
+        const msg = 'La franja horaria seleccionada ya pasó. Elige una franja disponible o una hora exacta.';
+        setStepError(msg);
+        Alert.alert('Horario no disponible', msg);
+        return;
+      }
     }
 
     let targetDate: Date;
@@ -491,7 +563,7 @@ export default function NewServiceScreen() {
     const localISO = `${targetDate.getFullYear()}-${pad(targetDate.getMonth() + 1)}-${pad(targetDate.getDate())}T${pad(targetHours)}:${pad(targetMinutes)}:00`;
 
     const formattedDateForTitle = `${pad(targetDate.getDate())}/${pad(targetDate.getMonth() + 1)}/${targetDate.getFullYear()}`;
-    const finalTitle = `${serviceLabel}${vehicleModel ? ` - ${vehicleModel}` : ''} - ${formattedDateForTitle}`;
+    const finalTitle = `${serviceLabel} - ${trimmedModel} - ${formattedDateForTitle}`;
 
     setIsLoading(true);
     try {
@@ -509,9 +581,9 @@ export default function NewServiceScreen() {
           scheduled_date: localISO,
           estimated_price: numericPrice,
           client_notes: clientNotes ? clientNotes.trim() : description || undefined,
-          vehicle_type: vehicleType || undefined,
-          vehicle_model: vehicleModel || undefined,
-          vehicle_plate: vehiclePlate ? vehiclePlate.trim() : undefined,
+          vehicle_type: vehicleType,
+          vehicle_model: trimmedModel,
+          vehicle_plate: trimmedPlate,
           service_metadata: {
             service_category: formMode === 'mechanics' ? 'quick_mechanics' : 'installations',
             supplies_provider: suppliesProvider,
@@ -565,12 +637,23 @@ export default function NewServiceScreen() {
   };
 
   const handleRecoverySubmit = async () => {
-    if (!recVehicleType || !recVehicleModel || !recVehiclePlate) {
-      Alert.alert('Campos requeridos', 'Completa tipo de vehículo, modelo y placa.');
+    setStepError('');
+    if (!recVehicleType || recVehicleModel.trim().length < 2 || recVehiclePlate.trim().length < 5) {
+      const msg = 'Completa tipo de vehículo, modelo (mín. 2 caracteres) y placa válida (mín. 5 caracteres).';
+      setStepError(msg);
+      Alert.alert('Campos requeridos', msg);
       return;
     }
-    if (recHasGps !== 'yes' && !recAddress) {
-      Alert.alert('Requerido', 'Ingresa la última ubicación vista.');
+    if (recHasGps !== 'yes' && recAddress.trim().length < 5) {
+      const msg = 'Ingresa la última ubicación vista (mín. 5 caracteres).';
+      setStepError(msg);
+      Alert.alert('Ubicación requerida', msg);
+      return;
+    }
+    if (recTimeFrame === 'other' && recStolenDate.trim().length < 4) {
+      const msg = 'Ingresa la fecha aproximada del suceso.';
+      setStepError(msg);
+      Alert.alert('Fecha requerida', msg);
       return;
     }
 
@@ -590,9 +673,12 @@ export default function NewServiceScreen() {
         [recStolenDate, recStolenTime].filter(Boolean).join(' ') || 'Fecha por precisar';
     }
 
+    const trimmedRecModel = recVehicleModel.trim();
+    const trimmedRecPlate = recVehiclePlate.trim();
+
     setIsLoading(true);
     try {
-      const recTitle = `Recuperación - ${recVehicleType === 'motorcycle' ? 'Moto' : 'Carro'} ${recVehicleModel} (${recVehiclePlate})`;
+      const recTitle = `Recuperación - ${recVehicleType === 'motorcycle' ? 'Moto' : 'Carro'} ${trimmedRecModel} (${trimmedRecPlate})`;
       const res = await fetchWithAuth('/services', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -606,8 +692,8 @@ export default function NewServiceScreen() {
           service_lon: Number(lng) || -75.5636,
           scheduled_date: new Date().toISOString(),
           vehicle_type: recVehicleType,
-          vehicle_model: recVehicleModel,
-          vehicle_plate: recVehiclePlate,
+          vehicle_model: trimmedRecModel,
+          vehicle_plate: trimmedRecPlate,
           service_metadata: {
             has_gps: recHasGps,
             gps_brand: recGpsBrand || null,
@@ -692,6 +778,7 @@ export default function NewServiceScreen() {
             if (formMode !== 'normal') {
               setFormMode('normal');
               setServiceType('');
+              setStepError('');
               setStep(0);
             }
           }}
@@ -720,6 +807,7 @@ export default function NewServiceScreen() {
             if (formMode !== 'mechanics') {
               setFormMode('mechanics');
               setServiceType('');
+              setStepError('');
               setStep(0);
             }
           }}
@@ -744,7 +832,10 @@ export default function NewServiceScreen() {
               borderLeftColor: formMode === 'recovery' ? COLORS.red : palette.border,
             },
           ]}
-          onPress={() => setFormMode('recovery')}
+          onPress={() => {
+            setStepError('');
+            setFormMode('recovery');
+          }}
           accessibilityRole="tab"
           accessibilityState={{ selected: formMode === 'recovery' }}
           accessibilityLabel="Equipo Reacción"
@@ -762,7 +853,7 @@ export default function NewServiceScreen() {
           <ScrollView
             style={styles.form}
             keyboardShouldPersistTaps="handled"
-            contentContainerStyle={{ paddingBottom: DOCK_CLEARANCE }}
+            contentContainerStyle={{ paddingBottom: 16 }}
           >
             <View
               style={[
@@ -857,7 +948,10 @@ export default function NewServiceScreen() {
               placeholder="Ej: Honda CB 190R"
               placeholderTextColor={palette.textSecondary}
               value={recVehicleModel}
-              onChangeText={setRecVehicleModel}
+              onChangeText={(text) => {
+                setStepError('');
+                setRecVehicleModel(text);
+              }}
               accessibilityLabel="Modelo del vehículo"
             />
 
@@ -867,7 +961,10 @@ export default function NewServiceScreen() {
               placeholder="ABC123"
               placeholderTextColor={palette.textSecondary}
               value={recVehiclePlate}
-              onChangeText={(t) => setRecVehiclePlate(t.toUpperCase())}
+              onChangeText={(t) => {
+                setStepError('');
+                setRecVehiclePlate(t.toUpperCase());
+              }}
               autoCapitalize="characters"
               accessibilityLabel="Placa del vehículo"
             />
@@ -916,10 +1013,13 @@ export default function NewServiceScreen() {
                       {
                         borderColor: active ? accentBorder : palette.border,
                         borderLeftWidth: active ? 3 : 1,
-                        borderLeftColor: active ? COLORS.primary : palette.border,
+                        borderLeftColor: active ? COLORS.red : palette.border,
                       },
                     ]}
-                    onPress={() => setRecHasGps(opt)}
+                    onPress={() => {
+                      setStepError('');
+                      setRecHasGps(opt);
+                    }}
                     accessibilityRole="radio"
                     accessibilityState={{ selected: active }}
                     accessibilityLabel={label}
@@ -945,7 +1045,10 @@ export default function NewServiceScreen() {
                   placeholder="Barrio, calle, referencia..."
                   placeholderTextColor={palette.textSecondary}
                   value={recAddress}
-                  onChangeText={setRecAddress}
+                  onChangeText={(text) => {
+                    setStepError('');
+                    setRecAddress(text);
+                  }}
                   accessibilityLabel="Última ubicación vista"
                 />
                 <Pressable
@@ -1033,14 +1136,17 @@ export default function NewServiceScreen() {
               <View style={styles.rowGap10}>
                 <View style={styles.flexOne}>
                   <Text style={[styles.inputLabel, { color: palette.textSecondary }]}>
-                    Fecha aproximada
+                    Fecha aproximada *
                   </Text>
                   <TextInput
                     style={[renderInputStyle, TABULAR_NUMS, styles.monoText]}
                     placeholder="DD/MM/AAAA"
                     placeholderTextColor={palette.textSecondary}
                     value={recStolenDate}
-                    onChangeText={setRecStolenDate}
+                    onChangeText={(text) => {
+                      setStepError('');
+                      setRecStolenDate(text);
+                    }}
                     accessibilityLabel="Fecha aproximada"
                   />
                 </View>
@@ -1074,13 +1180,30 @@ export default function NewServiceScreen() {
             />
           </ScrollView>
 
+          {stepError ? (
+            <View
+              accessibilityRole="alert"
+              style={[
+                styles.stepErrorBanner,
+                {
+                  backgroundColor: palette.bgFlat,
+                  borderColor: palette.border,
+                  borderLeftColor: COLORS.red,
+                },
+              ]}
+            >
+              <Ionicons name="alert-circle-outline" size={16} color={COLORS.red} />
+              <Text style={[styles.stepErrorText, { color: palette.text }]}>{stepError}</Text>
+            </View>
+          ) : null}
+
           <View
             style={[
               styles.bottomActions,
               {
                 backgroundColor: palette.bg,
                 borderTopColor: palette.border,
-                paddingBottom: Math.max(insets.bottom, 16) + 84,
+                paddingBottom: 8,
               },
             ]}
           >
@@ -1168,7 +1291,7 @@ export default function NewServiceScreen() {
           <ScrollView
             style={styles.form}
             keyboardShouldPersistTaps="handled"
-            contentContainerStyle={{ paddingBottom: DOCK_CLEARANCE }}
+            contentContainerStyle={{ paddingBottom: 16 }}
           >
             {step === 0 ? (
               <View>
@@ -1176,7 +1299,7 @@ export default function NewServiceScreen() {
                   <View
                     style={[
                       styles.mechanicsBadge,
-                      { backgroundColor: COLORS.amber, borderColor: '#0B0B0D' },
+                      { backgroundColor: COLORS.amber, borderColor: palette.border },
                     ]}
                   >
                     <Ionicons name="time-outline" size={15} color={COLORS.onAmber} />
@@ -1188,8 +1311,8 @@ export default function NewServiceScreen() {
 
                 <Text style={[styles.sectionTitle, { color: palette.text }]}>
                   {formMode === 'mechanics'
-                    ? '¿Qué servicio de mecánica necesitas?'
-                    : '¿Qué servicio necesitas?'}
+                    ? '¿Qué servicio de mecánica necesitas? *'
+                    : '¿Qué servicio necesitas? *'}
                 </Text>
 
                 <View
@@ -1209,15 +1332,18 @@ export default function NewServiceScreen() {
                           {
                             borderColor: active ? accentBorder : palette.border,
                             borderLeftWidth: active ? 3 : 1,
-                            borderLeftColor: active ? COLORS.primary : palette.border,
+                            borderLeftColor: active ? activeModeColor : palette.border,
                           },
                         ]}
-                        onPress={() => setServiceType(t.key)}
+                        onPress={() => {
+                          setStepError('');
+                          setServiceType(t.key);
+                        }}
                         accessibilityRole="radio"
                         accessibilityState={{ selected: active }}
                         accessibilityLabel={t.label}
                       >
-                        <StatusLed tone={active ? 'violet' : 'neutral'} polarity={polarity} />
+                        <StatusLed tone={active ? activeModeLed : 'neutral'} polarity={polarity} />
                         <Ionicons name={t.icon} size={22} color={accentFg} />
                         <Text style={[styles.typeLabel, { color: palette.text }]}>{t.label}</Text>
                         {t.sub ? (
@@ -1262,7 +1388,7 @@ export default function NewServiceScreen() {
                             suppliesProvider === 'client' ? accentBorder : palette.border,
                           borderLeftWidth: suppliesProvider === 'client' ? 3 : 1,
                           borderLeftColor:
-                            suppliesProvider === 'client' ? COLORS.primary : palette.border,
+                            suppliesProvider === 'client' ? activeModeColor : palette.border,
                         },
                       ]}
                       onPress={() => setSuppliesProvider('client')}
@@ -1294,7 +1420,7 @@ export default function NewServiceScreen() {
                             suppliesProvider === 'technician' ? accentBorder : palette.border,
                           borderLeftWidth: suppliesProvider === 'technician' ? 3 : 1,
                           borderLeftColor:
-                            suppliesProvider === 'technician' ? COLORS.primary : palette.border,
+                            suppliesProvider === 'technician' ? activeModeColor : palette.border,
                         },
                       ]}
                       onPress={() => setSuppliesProvider('technician')}
@@ -1378,15 +1504,18 @@ export default function NewServiceScreen() {
                           {
                             borderColor: active ? accentBorder : palette.border,
                             borderLeftWidth: active ? 3 : 1,
-                            borderLeftColor: active ? COLORS.primary : palette.border,
+                            borderLeftColor: active ? activeModeColor : palette.border,
                           },
                         ]}
-                        onPress={() => setVehicleType(vt.value)}
+                        onPress={() => {
+                          setStepError('');
+                          setVehicleType(vt.value);
+                        }}
                         accessibilityRole="radio"
                         accessibilityState={{ selected: active }}
                         accessibilityLabel={vt.label}
                       >
-                        <StatusLed tone={active ? 'violet' : 'neutral'} polarity={polarity} />
+                        <StatusLed tone={active ? activeModeLed : 'neutral'} polarity={polarity} />
                         <Ionicons name={vt.icon} size={22} color={accentFg} />
                         <Text style={[styles.typeLabel, { color: palette.text }]}>{vt.label}</Text>
                       </Pressable>
@@ -1394,23 +1523,29 @@ export default function NewServiceScreen() {
                   })}
                 </View>
 
-                <Text style={[styles.inputLabel, { color: palette.textSecondary }]}>Modelo</Text>
+                <Text style={[styles.inputLabel, { color: palette.textSecondary }]}>Modelo *</Text>
                 <TextInput
                   style={renderInputStyle}
                   placeholder="Ej: Toyota Hilux 2023"
                   placeholderTextColor={palette.textSecondary}
                   value={vehicleModel}
-                  onChangeText={setVehicleModel}
+                  onChangeText={(text) => {
+                    setStepError('');
+                    setVehicleModel(text);
+                  }}
                   accessibilityLabel="Modelo del vehículo"
                 />
 
-                <Text style={[styles.inputLabel, { color: palette.textSecondary }]}>Placa</Text>
+                <Text style={[styles.inputLabel, { color: palette.textSecondary }]}>Placa *</Text>
                 <TextInput
                   style={[renderInputStyle, TABULAR_NUMS, styles.monoText]}
                   placeholder="Ej: ABC-123"
                   placeholderTextColor={palette.textSecondary}
                   value={vehiclePlate}
-                  onChangeText={(t) => setVehiclePlate(t.toUpperCase())}
+                  onChangeText={(t) => {
+                    setStepError('');
+                    setVehiclePlate(t.toUpperCase());
+                  }}
                   autoCapitalize="characters"
                   accessibilityLabel="Placa del vehículo"
                 />
@@ -1460,7 +1595,7 @@ export default function NewServiceScreen() {
                       {
                         backgroundColor: palette.bgFlat,
                         borderColor: palette.border,
-                        borderLeftColor: COLORS.primary,
+                        borderLeftColor: activeModeColor,
                       },
                     ]}
                   >
@@ -1483,10 +1618,13 @@ export default function NewServiceScreen() {
                   label="USAR MI UBICACIÓN ACTUAL →"
                   icon="location"
                   tone="surface"
-                  ledTone="violet"
+                  ledTone={activeModeLed}
                   loading={isLocating}
                   style={styles.mb12}
-                  onPress={() => getLocationAndGeocode(setAddress, setCity)}
+                  onPress={() => {
+                    setStepError('');
+                    getLocationAndGeocode(setAddress, setCity);
+                  }}
                 />
 
                 <View style={[styles.mapWrap, { borderColor: palette.border }]}>
@@ -1543,7 +1681,7 @@ export default function NewServiceScreen() {
                     { backgroundColor: palette.bgFlat, borderColor: palette.border },
                   ]}
                 >
-                  <StatusLed tone="violet" polarity={polarity} />
+                  <StatusLed tone={activeModeLed} polarity={polarity} />
                   <Text style={[styles.coordsText, TABULAR_NUMS, { color: palette.text }]}>
                     Punto fijado: {lat.toFixed(4)}, {lng.toFixed(4)}
                   </Text>
@@ -1557,7 +1695,10 @@ export default function NewServiceScreen() {
                   placeholder="Calle, número, barrio"
                   placeholderTextColor={palette.textSecondary}
                   value={address}
-                  onChangeText={setAddress}
+                  onChangeText={(text) => {
+                    setStepError('');
+                    setAddress(text);
+                  }}
                   accessibilityLabel="Dirección o referencia"
                 />
 
@@ -1567,7 +1708,10 @@ export default function NewServiceScreen() {
                   placeholder="Medellín"
                   placeholderTextColor={palette.textSecondary}
                   value={city}
-                  onChangeText={setCity}
+                  onChangeText={(text) => {
+                    setStepError('');
+                    setCity(text);
+                  }}
                   accessibilityLabel="Ciudad"
                 />
               </View>
@@ -1592,7 +1736,7 @@ export default function NewServiceScreen() {
                         borderColor: scheduleMode === 'asap' ? accentBorder : palette.border,
                         borderLeftWidth: scheduleMode === 'asap' ? 3 : 1,
                         borderLeftColor:
-                          scheduleMode === 'asap' ? COLORS.primary : palette.border,
+                          scheduleMode === 'asap' ? activeModeColor : palette.border,
                       },
                     ]}
                     onPress={() => {
@@ -1605,7 +1749,7 @@ export default function NewServiceScreen() {
                   >
                     <View style={styles.rowCenterGap6}>
                       <StatusLed
-                        tone={scheduleMode === 'asap' ? 'violet' : 'neutral'}
+                        tone={scheduleMode === 'asap' ? activeModeLed : 'neutral'}
                         polarity={polarity}
                       />
                       <Ionicons name="flash-outline" size={16} color={accentFg} />
@@ -1627,7 +1771,7 @@ export default function NewServiceScreen() {
                           scheduleMode === 'scheduled' ? accentBorder : palette.border,
                         borderLeftWidth: scheduleMode === 'scheduled' ? 3 : 1,
                         borderLeftColor:
-                          scheduleMode === 'scheduled' ? COLORS.primary : palette.border,
+                          scheduleMode === 'scheduled' ? activeModeColor : palette.border,
                       },
                     ]}
                     onPress={() => setScheduleMode('scheduled')}
@@ -1637,7 +1781,7 @@ export default function NewServiceScreen() {
                   >
                     <View style={styles.rowCenterGap6}>
                       <StatusLed
-                        tone={scheduleMode === 'scheduled' ? 'violet' : 'neutral'}
+                        tone={scheduleMode === 'scheduled' ? activeModeLed : 'neutral'}
                         polarity={polarity}
                       />
                       <Ionicons name="calendar-outline" size={16} color={accentFg} />
@@ -1667,7 +1811,7 @@ export default function NewServiceScreen() {
                               todayTimeType === 'asap' ? accentBorder : palette.border,
                             borderLeftWidth: todayTimeType === 'asap' ? 3 : 1,
                             borderLeftColor:
-                              todayTimeType === 'asap' ? COLORS.primary : palette.border,
+                              todayTimeType === 'asap' ? activeModeColor : palette.border,
                           },
                         ]}
                         onPress={() => setTodayTimeType('asap')}
@@ -1676,7 +1820,7 @@ export default function NewServiceScreen() {
                         accessibilityLabel="Lo antes posible (~1 hora)"
                       >
                         <StatusLed
-                          tone={todayTimeType === 'asap' ? 'violet' : 'neutral'}
+                          tone={todayTimeType === 'asap' ? activeModeLed : 'neutral'}
                           polarity={polarity}
                         />
                         <Ionicons name="flash-outline" size={15} color={accentFg} />
@@ -1702,7 +1846,7 @@ export default function NewServiceScreen() {
                               todayTimeType === 'choose_time' ? accentBorder : palette.border,
                             borderLeftWidth: todayTimeType === 'choose_time' ? 3 : 1,
                             borderLeftColor:
-                              todayTimeType === 'choose_time' ? COLORS.primary : palette.border,
+                              todayTimeType === 'choose_time' ? activeModeColor : palette.border,
                           },
                         ]}
                         onPress={() => {
@@ -1720,7 +1864,7 @@ export default function NewServiceScreen() {
                         accessibilityLabel="Elegir hora de hoy"
                       >
                         <StatusLed
-                          tone={todayTimeType === 'choose_time' ? 'violet' : 'neutral'}
+                          tone={todayTimeType === 'choose_time' ? activeModeLed : 'neutral'}
                           polarity={polarity}
                         />
                         <Ionicons name="time-outline" size={15} color={accentFg} />
@@ -1737,7 +1881,7 @@ export default function NewServiceScreen() {
                           {
                             backgroundColor: palette.bgFlat,
                             borderColor: palette.border,
-                            borderLeftColor: COLORS.primary,
+                            borderLeftColor: activeModeColor,
                           },
                         ]}
                       >
@@ -1774,7 +1918,7 @@ export default function NewServiceScreen() {
                               {
                                 borderColor: isSelected ? accentBorder : palette.border,
                                 borderLeftWidth: isSelected ? 3 : 1,
-                                borderLeftColor: isSelected ? COLORS.primary : palette.border,
+                                borderLeftColor: isSelected ? activeModeColor : palette.border,
                               },
                             ]}
                             onPress={() => setSelectedDateKey(d.dateKey)}
@@ -1889,7 +2033,7 @@ export default function NewServiceScreen() {
                                           borderColor: isSelected ? accentBorder : palette.border,
                                           borderLeftWidth: isSelected ? 3 : 1,
                                           borderLeftColor: isSelected
-                                            ? COLORS.primary
+                                            ? activeModeColor
                                             : palette.border,
                                           opacity: isPast ? 0.38 : 1,
                                         },
@@ -1902,6 +2046,7 @@ export default function NewServiceScreen() {
                                           );
                                           return;
                                         }
+                                        setStepError('');
                                         setSelectedSlot(slot.id);
                                       }}
                                       accessibilityRole="radio"
@@ -1909,7 +2054,7 @@ export default function NewServiceScreen() {
                                       accessibilityLabel={`${period} ${slot.label}`}
                                     >
                                       <StatusLed
-                                        tone={isSelected ? 'violet' : 'neutral'}
+                                        tone={isSelected ? activeModeLed : 'neutral'}
                                         polarity={polarity}
                                       />
                                       <Text
@@ -1958,7 +2103,7 @@ export default function NewServiceScreen() {
                                     {
                                       borderColor: active ? accentBorder : palette.border,
                                       borderLeftWidth: active ? 3 : 1,
-                                      borderLeftColor: active ? COLORS.primary : palette.border,
+                                      borderLeftColor: active ? activeModeColor : palette.border,
                                     },
                                   ]}
                                   onPress={() => setCustomHour(h)}
@@ -1967,7 +2112,7 @@ export default function NewServiceScreen() {
                                   accessibilityLabel={`Hora ${h}`}
                                 >
                                   <StatusLed
-                                    tone={active ? 'violet' : 'neutral'}
+                                    tone={active ? activeModeLed : 'neutral'}
                                     polarity={polarity}
                                   />
                                   <Text
@@ -2005,7 +2150,7 @@ export default function NewServiceScreen() {
                                   {
                                     borderColor: active ? accentBorder : palette.border,
                                     borderLeftWidth: active ? 3 : 1,
-                                    borderLeftColor: active ? COLORS.primary : palette.border,
+                                    borderLeftColor: active ? activeModeColor : palette.border,
                                   },
                                 ]}
                                 onPress={() => setCustomMinute(m)}
@@ -2014,7 +2159,7 @@ export default function NewServiceScreen() {
                                 accessibilityLabel={`${m} minutos`}
                               >
                                 <StatusLed
-                                  tone={active ? 'violet' : 'neutral'}
+                                  tone={active ? activeModeLed : 'neutral'}
                                   polarity={polarity}
                                 />
                                 <Text
@@ -2050,7 +2195,7 @@ export default function NewServiceScreen() {
                                   {
                                     borderColor: active ? accentBorder : palette.border,
                                     borderLeftWidth: active ? 3 : 1,
-                                    borderLeftColor: active ? COLORS.primary : palette.border,
+                                    borderLeftColor: active ? activeModeColor : palette.border,
                                   },
                                 ]}
                                 onPress={() => setCustomPeriod(p)}
@@ -2059,7 +2204,7 @@ export default function NewServiceScreen() {
                                 accessibilityLabel={p}
                               >
                                 <StatusLed
-                                  tone={active ? 'violet' : 'neutral'}
+                                  tone={active ? activeModeLed : 'neutral'}
                                   polarity={polarity}
                                 />
                                 <Text style={[styles.customAmPmText, { color: palette.text }]}>
@@ -2085,7 +2230,7 @@ export default function NewServiceScreen() {
                     <View style={styles.rowCenterGap6}>
                       <Ionicons name="cash-outline" size={18} color={accentFg} />
                       <Text style={[styles.priceSectionTitle, { color: palette.text }]}>
-                        Precio ofrecido
+                        Precio ofrecido *
                       </Text>
                     </View>
                     <Text
@@ -2111,7 +2256,10 @@ export default function NewServiceScreen() {
                       style={[styles.priceInputField, TABULAR_NUMS, { color: palette.text }]}
                       keyboardType="numeric"
                       value={formatCOP(estimatedPrice)}
-                      onChangeText={(val) => setEstimatedPrice(val.replace(/\D/g, ''))}
+                      onChangeText={(val) => {
+                        setStepError('');
+                        setEstimatedPrice(val.replace(/\D/g, ''));
+                      }}
                       placeholder="60.000"
                       placeholderTextColor={palette.textSecondary}
                       maxLength={11}
@@ -2145,16 +2293,19 @@ export default function NewServiceScreen() {
                             {
                               borderColor: isSelected ? accentBorder : palette.border,
                               borderLeftWidth: isSelected ? 3 : 1,
-                              borderLeftColor: isSelected ? COLORS.primary : palette.border,
+                              borderLeftColor: isSelected ? activeModeColor : palette.border,
                             },
                           ]}
-                          onPress={() => setEstimatedPrice(p)}
+                          onPress={() => {
+                            setStepError('');
+                            setEstimatedPrice(p);
+                          }}
                           accessibilityRole="radio"
                           accessibilityState={{ selected: isSelected }}
                           accessibilityLabel={`Ofrecer $${formatCOP(p)} pesos`}
                         >
                           <StatusLed
-                            tone={isSelected ? 'violet' : 'neutral'}
+                            tone={isSelected ? activeModeLed : 'neutral'}
                             polarity={polarity}
                           />
                           <Text
@@ -2193,7 +2344,7 @@ export default function NewServiceScreen() {
                     {
                       backgroundColor: palette.surface,
                       borderColor: palette.border,
-                      borderLeftColor: COLORS.primary,
+                      borderLeftColor: activeModeColor,
                     },
                   ]}
                 >
@@ -2276,13 +2427,30 @@ export default function NewServiceScreen() {
             ) : null}
           </ScrollView>
 
+          {stepError ? (
+            <View
+              accessibilityRole="alert"
+              style={[
+                styles.stepErrorBanner,
+                {
+                  backgroundColor: palette.bgFlat,
+                  borderColor: palette.border,
+                  borderLeftColor: COLORS.red,
+                },
+              ]}
+            >
+              <Ionicons name="alert-circle-outline" size={16} color={COLORS.red} />
+              <Text style={[styles.stepErrorText, { color: palette.text }]}>{stepError}</Text>
+            </View>
+          ) : null}
+
           <View
             style={[
               styles.bottomActions,
               {
                 backgroundColor: palette.bg,
                 borderTopColor: palette.border,
-                paddingBottom: Math.max(insets.bottom, 16) + 84,
+                paddingBottom: 8,
               },
             ]}
           >
@@ -2296,7 +2464,10 @@ export default function NewServiceScreen() {
                     opacity: pressed ? 0.85 : 1,
                   },
                 ]}
-                onPress={() => setStep((s) => s - 1)}
+                onPress={() => {
+                  setStepError('');
+                  setStep((s) => s - 1);
+                }}
                 accessibilityRole="button"
                 accessibilityLabel="Paso anterior"
               >
@@ -2307,7 +2478,7 @@ export default function NewServiceScreen() {
             <NeuButton
               label={step < 3 ? 'SIGUIENTE →' : 'CONFIRMAR SERVICIO →'}
               tone="surface"
-              ledTone={formMode === 'mechanics' ? 'amber' : 'violet'}
+              ledTone={activeModeLed}
               loading={isLoading}
               style={styles.flexOne}
               onPress={step < 3 ? handleNextStep : handleSubmit}
@@ -2765,11 +2936,29 @@ const styles = StyleSheet.create({
   summaryLabel: { fontSize: 12, fontWeight: '600' },
   summaryValue: { fontSize: 12, fontWeight: '700', flex: 1, textAlign: 'right' },
 
+  stepErrorBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginHorizontal: 20,
+    marginBottom: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderWidth: 1,
+    borderLeftWidth: 3,
+    borderRadius: RADIUS.sharp,
+  },
+  stepErrorText: {
+    flex: 1,
+    fontSize: 12,
+    lineHeight: 17,
+    fontWeight: '600',
+  },
   bottomActions: {
     flexDirection: 'row',
     gap: SPACING.md,
     paddingHorizontal: 20,
-    paddingTop: 12,
+    paddingTop: 10,
     borderTopWidth: 1,
   },
   backBtn: {

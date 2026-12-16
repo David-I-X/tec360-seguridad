@@ -748,5 +748,38 @@ test("Codework: Mobile OTP verification enforces sms-otp autofill, 15s spam hint
   assert.match(loginSrc, /auth\/too-many-requests[\s\S]{0,160}varias horas/, "login.tsx must warn that Firebase block can last varias horas")
 })
 
+test("Codework+Brandingwork: Mobile new-service compacts bottomActions, binds amber LEDs in mechanics mode, and enforces required fields", () => {
+  const src = read("app/(client)/new-service.tsx")
+
+  assert.doesNotMatch(
+    src,
+    /paddingBottom:\s*Math\.max\(insets\.bottom,\s*16\)\s*\+\s*84/,
+    "new-service.tsx bottomActions must not add +84 extra dock gap on top of NeuTabBar"
+  )
+  assert.match(src, /bottomActions:\s*\{[\s\S]*?paddingTop:\s*10/, "new-service.tsx bottomActions must use compact paddingTop: 10")
+  assert.match(
+    src,
+    /const\s+activeModeColor\s*=\s*isMechanics\s*\?\s*COLORS\.amber\s*:\s*COLORS\.primary/,
+    "new-service.tsx must derive activeModeColor from formMode === 'mechanics'"
+  )
+  assert.match(
+    src,
+    /const\s+activeModeLed:\s*'amber'\s*\|\s*'violet'\s*=\s*isMechanics\s*\?\s*'amber'\s*:\s*'violet'/,
+    "new-service.tsx must derive activeModeLed from formMode === 'mechanics'"
+  )
+  assert.match(src, /borderLeftColor:\s*active\s*\?\s*activeModeColor\s*:\s*palette\.border/)
+  assert.match(src, /<StatusLed\s+tone=\{active\s*\?\s*activeModeLed\s*:\s*'neutral'\}/)
+  assert.match(src, /recHasGps[\s\S]{0,900}borderLeftColor:\s*active\s*\?\s*COLORS\.red\s*:\s*palette\.border/)
+  assert.match(src, /vehicleModel\.trim\(\)\.length\s*<\s*2/)
+  assert.match(src, /vehiclePlate\.trim\(\)\.length\s*<\s*5/)
+  assert.match(src, /trimmedAddress\.length\s*<\s*5/)
+  assert.match(src, /targetCity\.length\s*<\s*2/)
+  assert.match(src, /recVehicleModel\.trim\(\)\.length\s*<\s*2/)
+  assert.match(src, /recVehiclePlate\.trim\(\)\.length\s*<\s*5/)
+  assert.match(src, /Modelo \*/)
+  assert.match(src, /Placa \*/)
+  assert.match(src, /Precio ofrecido \*/)
+})
+
 
 

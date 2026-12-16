@@ -88,9 +88,9 @@ function getDefaultTime(): string {
 }
 
 const serviceSchema = z.object({
-    service_type: z.string().min(1, "Selecciona un tipo de servicio"),
+    service_type: z.string().trim().min(1, "Selecciona un tipo de servicio"),
     description: z.string().optional(),
-    address: z.string().min(5, "Ingresa una referencia de dirección"),
+    address: z.string().trim().min(5, "Ingresa una referencia de dirección (mín. 5 caracteres)"),
     estimated_price: z
         .number({
             required_error: "Ingresa el precio ofrecido",
@@ -103,10 +103,10 @@ const serviceSchema = z.object({
         })
         .refine((d) => startOfDay(d) >= TODAY, "No puedes seleccionar fechas pasadas")
         .refine((d) => startOfDay(d) <= MAX_DATE, "Máximo 5 días desde hoy"),
-    scheduled_time: z.string().min(1, "Selecciona una hora"),
-    vehicle_type: z.string().min(1, "Selecciona un tipo de vehículo"),
-    vehicle_model: z.string().min(1, "Ingresa el modelo del vehículo"),
-    vehicle_plate: z.string().min(1, "Ingresa la placa del vehículo"),
+    scheduled_time: z.string().trim().min(1, "Selecciona una hora"),
+    vehicle_type: z.string().trim().min(1, "Selecciona un tipo de vehículo"),
+    vehicle_model: z.string().trim().min(2, "Ingresa el modelo del vehículo (mín. 2 caracteres)"),
+    vehicle_plate: z.string().trim().min(5, "Ingresa una placa válida (mín. 5 caracteres)"),
     lat: z.number().optional(),
     lng: z.number().optional(),
 })
@@ -159,6 +159,10 @@ export function ServiceRequestForm() {
     const [recLng, setRecLng] = useState<number | undefined>(undefined)
     const [recSubmitting, setRecSubmitting] = useState(false)
     const [recError, setRecError] = useState("")
+    const [recInvalidField, setRecInvalidField] = useState<"plate" | "model" | "address" | null>(null)
+    const recPlateRef = useRef<HTMLInputElement | null>(null)
+    const recModelRef = useRef<HTMLInputElement | null>(null)
+    const recAddressRef = useRef<HTMLInputElement | null>(null)
 
     const defaultTime = useMemo(() => getDefaultTime(), [])
 
@@ -294,8 +298,15 @@ export function ServiceRequestForm() {
             isValid = await form.trigger("service_type")
         } else if (step === 1) {
             isValid = await form.trigger(["vehicle_type", "vehicle_model", "vehicle_plate"])
+            if (!isValid) {
+                if (form.getFieldState("vehicle_model").invalid) form.setFocus("vehicle_model")
+                else if (form.getFieldState("vehicle_plate").invalid) form.setFocus("vehicle_plate")
+            }
         } else if (step === 2) {
             isValid = await form.trigger("address")
+            if (!isValid) {
+                form.setFocus("address")
+            }
         } else {
             isValid = await form.trigger()
         }
@@ -435,14 +446,31 @@ export function ServiceRequestForm() {
     async function onRecoverySubmit() {
         setRecSubmitting(true)
         setRecError("")
+        setRecInvalidField(null)
         try {
-            if (!recVehicleType || !recVehicleModel.trim() || !recVehiclePlate.trim()) {
-                setRecError("Completa tipo, modelo y placa del vehículo")
+            if (!recVehicleType) {
+                setRecError("Selecciona el tipo de vehículo")
                 setRecSubmitting(false)
                 return
             }
-            if (recHasGps !== "yes" && !recAddress.trim()) {
-                setRecError("Ingresa la última ubicación vista o usa el botón de ubicación actual")
+            if (recVehiclePlate.trim().length < 5) {
+                setRecInvalidField("plate")
+                setRecError("Ingresa una placa válida (mín. 5 caracteres)")
+                recPlateRef.current?.focus()
+                setRecSubmitting(false)
+                return
+            }
+            if (recVehicleModel.trim().length < 2) {
+                setRecInvalidField("model")
+                setRecError("Ingresa el modelo del vehículo (mín. 2 caracteres)")
+                recModelRef.current?.focus()
+                setRecSubmitting(false)
+                return
+            }
+            if (recHasGps !== "yes" && recAddress.trim().length < 5) {
+                setRecInvalidField("address")
+                setRecError("Ingresa la última ubicación vista (mín. 5 caracteres) o usa tu ubicación actual")
+                recAddressRef.current?.focus()
                 setRecSubmitting(false)
                 return
             }
@@ -507,6 +535,10 @@ export function ServiceRequestForm() {
 
     const inputClass =
         "bg-[#E8ECF4] dark:bg-[#121317] border-[#64748B] text-[#0B0B0D] dark:text-[#E2E8F0] placeholder:text-[#334155] dark:placeholder:text-[#CBD5E1] rounded-[6px] font-mono text-sm"
+
+    const isMechanics = formMode === "mechanics"
+    const wizardLedTone = isMechanics ? "amber" : "violet"
+    const wizardBorderClass = isMechanics ? "border-l-[#E9A100]" : "border-l-[#5A29E4]"
 
     return (
         <div className="max-w-2xl mx-auto">
@@ -618,11 +650,17 @@ export function ServiceRequestForm() {
 
             {/* ========== RECOVERY FORM (TESLER SIMPLIFICADO) ========== */}
             {formMode === "recovery" ? (
-                <div
+                <form
                     role="tabpanel"
                     id={`${baseId}-panel-recovery`}
                     aria-labelledby={`${baseId}-tab-recovery`}
+                    aria-label="Activar Recuperación Vehicular"
                     tabIndex={0}
+                    noValidate
+                    onSubmit={(e) => {
+                        e.preventDefault()
+                        void onRecoverySubmit()
+                    }}
                     className="rounded-none border border-[#64748B] border-l-[3px] border-l-[#D91E36] bg-[#FFFFFF] dark:bg-[#16181D] p-5 sm:p-7 space-y-5"
                 >
                     <div className="border-b border-[#64748B] pb-4 space-y-1.5">
@@ -680,7 +718,12 @@ export function ServiceRequestForm() {
                         <label className="text-xs font-mono font-bold text-[#0B0B0D] dark:text-[#E2E8F0] uppercase tracking-wide block mb-2">
                             1. Tipo de Vehículo *
                         </label>
-                        <div role="radiogroup" aria-label="Tipo de vehículo" className="grid grid-cols-2 gap-3">
+                        <div
+                            role="radiogroup"
+                            aria-label="Tipo de vehículo"
+                            aria-required="true"
+                            className="grid grid-cols-2 gap-3"
+                        >
                             {[
                                 { value: "motorcycle", label: "Moto", icon: Bike },
                                 { value: "car", label: "Carro", icon: Car },
@@ -725,12 +768,21 @@ export function ServiceRequestForm() {
                                 2. Placa *
                             </label>
                             <Input
+                                ref={recPlateRef}
                                 id={`${baseId}-rec-plate`}
+                                name="rec_vehicle_plate"
+                                required
+                                aria-required="true"
+                                aria-invalid={recInvalidField === "plate"}
                                 placeholder="ABC123"
                                 className={cn(inputClass, "uppercase tracking-wider font-bold")}
                                 maxLength={10}
                                 value={recVehiclePlate}
-                                onChange={(e) => setRecVehiclePlate(e.target.value.toUpperCase())}
+                                onChange={(e) => {
+                                    setRecInvalidField(null)
+                                    setRecError("")
+                                    setRecVehiclePlate(e.target.value.toUpperCase())
+                                }}
                             />
                         </div>
                         <div>
@@ -741,11 +793,20 @@ export function ServiceRequestForm() {
                                 Modelo *
                             </label>
                             <Input
+                                ref={recModelRef}
                                 id={`${baseId}-rec-model`}
+                                name="rec_vehicle_model"
+                                required
+                                aria-required="true"
+                                aria-invalid={recInvalidField === "model"}
                                 placeholder="Ej: Honda CB 190R"
                                 className={inputClass}
                                 value={recVehicleModel}
-                                onChange={(e) => setRecVehicleModel(e.target.value)}
+                                onChange={(e) => {
+                                    setRecInvalidField(null)
+                                    setRecError("")
+                                    setRecVehicleModel(e.target.value)
+                                }}
                             />
                         </div>
                     </div>
@@ -796,11 +857,20 @@ export function ServiceRequestForm() {
                                         aria-hidden="true"
                                     />
                                     <Input
+                                        ref={recAddressRef}
                                         id={`${baseId}-rec-address`}
+                                        name="rec_address"
+                                        required
+                                        aria-required="true"
+                                        aria-invalid={recInvalidField === "address"}
                                         className={cn(inputClass, "pl-9 bg-[#FFFFFF] dark:bg-[#16181D]")}
                                         placeholder="Ej: Barrio Castilla, frente al centro comercial..."
                                         value={recAddress}
-                                        onChange={(e) => setRecAddress(e.target.value)}
+                                        onChange={(e) => {
+                                            setRecInvalidField(null)
+                                            setRecError("")
+                                            setRecAddress(e.target.value)
+                                        }}
                                     />
                                 </div>
                                 <button
@@ -927,8 +997,7 @@ export function ServiceRequestForm() {
                     )}
 
                     <button
-                        type="button"
-                        onClick={onRecoverySubmit}
+                        type="submit"
                         disabled={recSubmitting}
                         className="w-full h-12 neu-raised-light dark:neu-raised-dark rounded-[6px] px-5 font-mono text-xs font-bold uppercase tracking-[0.12em] text-[#0B0B0D] dark:text-[#E2E8F0] inline-flex items-center justify-center gap-3 cursor-pointer disabled:opacity-50"
                     >
@@ -942,7 +1011,7 @@ export function ServiceRequestForm() {
                             <span>ACTIVAR EQUIPO DE REACCIÓN 24/7 →</span>
                         )}
                     </button>
-                </div>
+                </form>
             ) : (
                 /* ========== NORMAL / MECHANICS WIZARD ========== */
                 <div
@@ -959,7 +1028,9 @@ export function ServiceRequestForm() {
                             <div
                                 className={cn(
                                     "absolute left-4 top-4 h-[2px] transition-all duration-300 -z-0",
-                                    formMode === "mechanics" ? "bg-[#E9A100]" : "bg-[#5A29E4]"
+                                    isMechanics
+                                        ? "bg-[#0B0B0D] dark:bg-[#E9A100]"
+                                        : "bg-[#5A29E4] dark:bg-[#E2E8F0]"
                                 )}
                                 style={{
                                     width: `calc((100% - 2rem) * ${step / (steps.length - 1)})`,
@@ -977,10 +1048,8 @@ export function ServiceRequestForm() {
                                                 "w-8 h-8 rounded-[6px] flex items-center justify-center font-mono text-xs font-bold border transition-colors",
                                                 isDoneOrActive
                                                     ? cn(
-                                                          "bg-[#FFFFFF] dark:bg-[#232429] text-[#0B0B0D] dark:text-[#E2E8F0]",
-                                                          formMode === "mechanics"
-                                                              ? "border-[#E9A100]"
-                                                              : "border-[#5A29E4]"
+                                                          "bg-[#FFFFFF] dark:bg-[#232429] text-[#0B0B0D] dark:text-[#E2E8F0] border-[#0B0B0D] dark:border-[#E2E8F0] border-l-[3px]",
+                                                          wizardBorderClass
                                                       )
                                                     : "bg-[#E8ECF4] dark:bg-[#121317] border-[#64748B] text-[#334155] dark:text-[#CBD5E1]"
                                             )}
@@ -1005,7 +1074,7 @@ export function ServiceRequestForm() {
 
                     <div className="rounded-none border border-[#64748B] bg-[#FFFFFF] dark:bg-[#16181D] p-5 sm:p-7">
                         <Form {...form}>
-                            <form onSubmit={form.handleSubmit(onSubmit)}>
+                            <form onSubmit={form.handleSubmit(onSubmit)} noValidate>
                                 <AnimatePresence mode="wait">
                                     {/* Step 0: Service Type */}
                                     {step === 0 && (
@@ -1028,8 +1097,8 @@ export function ServiceRequestForm() {
                                                 )}
                                                 <h2 className="font-display text-xl sm:text-2xl font-black uppercase tracking-[-0.02em] text-[#0B0B0D] dark:text-[#E2E8F0]">
                                                     {formMode === "mechanics"
-                                                        ? "¿Qué servicio de mecánica necesitas?"
-                                                        : "¿Qué instalación o mantenimiento necesitas?"}
+                                                        ? "¿Qué servicio de mecánica necesitas? *"
+                                                        : "¿Qué instalación o mantenimiento necesitas? *"}
                                                 </h2>
                                                 <p className="text-xs sm:text-sm text-[#334155] dark:text-[#CBD5E1]">
                                                     Selecciona una especialidad para continuar.
@@ -1103,12 +1172,15 @@ export function ServiceRequestForm() {
                                                                     className={cn(
                                                                         "inline-flex items-center gap-2 px-3 py-1.5 rounded-[6px] font-mono text-xs font-bold uppercase cursor-pointer",
                                                                         active
-                                                                            ? "neu-inset-light dark:neu-inset-dark border-l-[3px] border-l-[#5A29E4]"
+                                                                            ? cn(
+                                                                                  "neu-inset-light dark:neu-inset-dark border-l-[3px]",
+                                                                                  wizardBorderClass
+                                                                              )
                                                                             : "neu-raised-light dark:neu-raised-dark"
                                                                     )}
                                                                 >
                                                                     <StatusLed
-                                                                        tone={active ? "violet" : "neutral"}
+                                                                        tone={active ? wizardLedTone : "neutral"}
                                                                         className="border-[#0B0B0D] dark:border-[#E2E8F0]"
                                                                     />
                                                                     <span>{v.plate}</span>
@@ -1129,10 +1201,14 @@ export function ServiceRequestForm() {
                                                 name="vehicle_type"
                                                 render={({ field }) => (
                                                     <FormItem>
+                                                        <FormLabel className="font-mono text-xs uppercase text-[#0B0B0D] dark:text-[#E2E8F0]">
+                                                            Tipo de Vehículo *
+                                                        </FormLabel>
                                                         <FormControl>
                                                             <div
                                                                 role="radiogroup"
                                                                 aria-label="Tipo de vehículo"
+                                                                aria-required="true"
                                                                 className="grid grid-cols-3 gap-3"
                                                             >
                                                                 {vehicleTypes.map((vt) => {
@@ -1150,14 +1226,17 @@ export function ServiceRequestForm() {
                                                                             className={cn(
                                                                                 "flex flex-col items-center justify-center gap-2 p-4 rounded-[6px] transition-all cursor-pointer",
                                                                                 active
-                                                                                    ? "neu-inset-light dark:neu-inset-dark border-l-[3px] border-l-[#5A29E4]"
+                                                                                    ? cn(
+                                                                                          "neu-inset-light dark:neu-inset-dark border-l-[3px]",
+                                                                                          wizardBorderClass
+                                                                                      )
                                                                                     : "neu-raised-light dark:neu-raised-dark"
                                                                             )}
                                                                         >
                                                                             <StatusLed
                                                                                 tone={
                                                                                     active
-                                                                                        ? "violet"
+                                                                                        ? wizardLedTone
                                                                                         : "neutral"
                                                                                 }
                                                                                 className="border-[#0B0B0D] dark:border-[#E2E8F0]"
@@ -1185,7 +1264,7 @@ export function ServiceRequestForm() {
                                                 render={({ field }) => (
                                                     <FormItem>
                                                         <FormLabel className="font-mono text-xs uppercase text-[#0B0B0D] dark:text-[#E2E8F0]">
-                                                            Modelo del Vehículo
+                                                            Modelo del Vehículo *
                                                         </FormLabel>
                                                         <FormControl>
                                                             <div className="relative">
@@ -1194,6 +1273,8 @@ export function ServiceRequestForm() {
                                                                     aria-hidden="true"
                                                                 />
                                                                 <Input
+                                                                    required
+                                                                    aria-required="true"
                                                                     className={cn(inputClass, "pl-9")}
                                                                     placeholder="Ej: Mazda 3 2020, Honda CB190R, Kenworth T800..."
                                                                     {...field}
@@ -1211,7 +1292,7 @@ export function ServiceRequestForm() {
                                                 render={({ field }) => (
                                                     <FormItem>
                                                         <FormLabel className="font-mono text-xs uppercase text-[#0B0B0D] dark:text-[#E2E8F0]">
-                                                            Placa del Vehículo
+                                                            Placa del Vehículo *
                                                         </FormLabel>
                                                         <FormControl>
                                                             <div className="relative">
@@ -1220,6 +1301,8 @@ export function ServiceRequestForm() {
                                                                     aria-hidden="true"
                                                                 />
                                                                 <Input
+                                                                    required
+                                                                    aria-required="true"
                                                                     className={cn(
                                                                         inputClass,
                                                                         "pl-9 uppercase tracking-wider font-bold"
@@ -1280,7 +1363,7 @@ export function ServiceRequestForm() {
                                                 render={({ field }) => (
                                                     <FormItem>
                                                         <FormLabel className="font-mono text-xs uppercase text-[#0B0B0D] dark:text-[#E2E8F0]">
-                                                            Referencia / Dirección Exacta
+                                                            Referencia / Dirección Exacta *
                                                         </FormLabel>
                                                         <FormControl>
                                                             <div className="relative">
@@ -1289,6 +1372,8 @@ export function ServiceRequestForm() {
                                                                     aria-hidden="true"
                                                                 />
                                                                 <Input
+                                                                    required
+                                                                    aria-required="true"
                                                                     className={cn(inputClass, "pl-9")}
                                                                     placeholder="Ej: Frente al parque, edificio Torre Norte..."
                                                                     {...field}
@@ -1386,7 +1471,10 @@ export function ServiceRequestForm() {
                                                                     className={cn(
                                                                         "flex flex-col items-start gap-1.5 p-3.5 rounded-[6px] text-left transition-all cursor-pointer",
                                                                         isScheduled || showDayPicker
-                                                                            ? "neu-inset-light dark:neu-inset-dark border-l-[3px] border-l-[#5A29E4]"
+                                                                            ? cn(
+                                                                                  "neu-inset-light dark:neu-inset-dark border-l-[3px]",
+                                                                                  wizardBorderClass
+                                                                              )
                                                                             : "neu-raised-light dark:neu-raised-dark"
                                                                     )}
                                                                 >
@@ -1394,7 +1482,7 @@ export function ServiceRequestForm() {
                                                                         <StatusLed
                                                                             tone={
                                                                                 isScheduled || showDayPicker
-                                                                                    ? "violet"
+                                                                                    ? wizardLedTone
                                                                                     : "neutral"
                                                                             }
                                                                             className="border-[#0B0B0D] dark:border-[#E2E8F0]"
@@ -1443,7 +1531,10 @@ export function ServiceRequestForm() {
                                                                                 className={cn(
                                                                                     "flex-1 min-w-[72px] flex flex-col items-center py-2 px-1 rounded-[6px] transition-all text-center cursor-pointer",
                                                                                     isSelected
-                                                                                        ? "neu-inset-light dark:neu-inset-dark border-l-[3px] border-l-[#5A29E4]"
+                                                                                        ? cn(
+                                                                                              "neu-inset-light dark:neu-inset-dark border-l-[3px]",
+                                                                                              wizardBorderClass
+                                                                                          )
                                                                                         : "neu-raised-light dark:neu-raised-dark"
                                                                                 )}
                                                                             >
@@ -1481,11 +1572,13 @@ export function ServiceRequestForm() {
                                                     <FormItem className="flex flex-col">
                                                         <FormLabel className="text-xs font-mono font-bold text-[#0B0B0D] dark:text-[#E2E8F0] uppercase tracking-wide flex items-center gap-1.5">
                                                             <Clock className="h-3.5 w-3.5" aria-hidden="true" />
-                                                            <span>Hora preferida</span>
+                                                            <span>Hora preferida *</span>
                                                         </FormLabel>
                                                         <FormControl>
                                                             <Input
                                                                 type="time"
+                                                                required
+                                                                aria-required="true"
                                                                 className={cn(inputClass, "h-10")}
                                                                 {...field}
                                                             />
@@ -1501,7 +1594,7 @@ export function ServiceRequestForm() {
                                                 render={({ field }) => (
                                                     <FormItem className="space-y-2.5">
                                                         <FormLabel className="text-xs font-mono font-bold text-[#0B0B0D] dark:text-[#E2E8F0] uppercase tracking-wide">
-                                                            Precio ofrecido (COP)
+                                                            Precio ofrecido (COP) *
                                                         </FormLabel>
                                                         <div
                                                             role="radiogroup"
@@ -1522,7 +1615,10 @@ export function ServiceRequestForm() {
                                                                         className={cn(
                                                                             "px-3 py-1.5 rounded-[6px] font-mono text-xs font-bold tabular-nums cursor-pointer",
                                                                             active
-                                                                                ? "neu-inset-light dark:neu-inset-dark border-l-[3px] border-l-[#5A29E4]"
+                                                                                ? cn(
+                                                                                      "neu-inset-light dark:neu-inset-dark border-l-[3px]",
+                                                                                      wizardBorderClass
+                                                                                  )
                                                                                 : "neu-raised-light dark:neu-raised-dark"
                                                                         )}
                                                                     >
@@ -1538,6 +1634,8 @@ export function ServiceRequestForm() {
                                                                 </span>
                                                                 <Input
                                                                     type="number"
+                                                                    required
+                                                                    aria-required="true"
                                                                     min={30000}
                                                                     step={5000}
                                                                     className={cn(

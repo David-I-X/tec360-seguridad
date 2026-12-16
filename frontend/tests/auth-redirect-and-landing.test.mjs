@@ -151,3 +151,21 @@ test("Web OTP verification enforces autofill, 15s spam hint, and clear too-many-
   assert.match(verifySrc, /auth\/too-many-requests[\s\S]{0,160}varias horas/)
   assert.match(phoneSrc, /auth\/too-many-requests[\s\S]{0,160}varias horas/)
 })
+
+test("ServiceRequestForm enforces strict required fields and uses amber pills/LEDs in mechanics mode", () => {
+  const src = readSrc("components/services/service-request-form.tsx")
+
+  assert.match(src, /vehicle_model:\s*z[\s\S]{0,120}\.trim\(\)\.min\(2/)
+  assert.match(src, /vehicle_plate:\s*z[\s\S]{0,120}\.trim\(\)\.min\(5/)
+  assert.match(src, /address:\s*z[\s\S]{0,120}\.trim\(\)\.min\(5/)
+  assert.match(src, /aria-required="true"/)
+  assert.match(src, /\brequired\b/)
+  assert.match(src, /Modelo del Vehículo \*/)
+  assert.match(src, /Placa del Vehículo \*/)
+  assert.match(src, /Referencia \/ Dirección Exacta \*/)
+  assert.match(src, /Hora preferida \*/)
+  assert.match(src, /Precio ofrecido \(COP\) \*/)
+  assert.match(src, /const\s+isMechanics\s*=\s*formMode\s*===\s*"mechanics"/)
+  assert.match(src, /const\s+wizardLedTone\s*=\s*isMechanics\s*\?\s*"amber"\s*:\s*"violet"/)
+  assert.match(src, /const\s+wizardBorderClass\s*=\s*isMechanics\s*\?\s*"border-l-\[#E9A100\]"\s*:\s*"border-l-\[#5A29E4\]"/)
+})
